@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline Viomi section audit, based on PiotrMachowski's Viomi parser.
 Unknown section boundaries are inferred from the repeated map ID, not decoded.
-No network, writes or robot commands.
+Reads local archives only. Optionally writes separate PNG and SVG previews.
 """
 import argparse
 from collections import Counter
@@ -10,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import struct
+import sys
 import zlib
 
 LIMIT = 32 * 1024 * 1024
@@ -44,7 +45,7 @@ class Reader:
             raise ValueError(f"Invalid count {n} at offset {self.pos-4}")
         return n
 
-def audit(raw):
+def parse_map(raw):
     stream=zlib.decompressobj()
     data=stream.decompress(raw,LIMIT+1)
     if len(data)>LIMIT or not stream.eof or stream.unused_data or len(data)<8:
@@ -59,6 +60,7 @@ def audit(raw):
          "uncompressed_bytes":len(data),"sections":{},
          "unknown_flag_bits":hex(flags&~sum(bit for bit,_ in SECTIONS)),
          "restore_supported":False}
+    pixels = None
     for i,name in enumerate(active):
         start=r.pos
         try:
@@ -73,7 +75,8 @@ def audit(raw):
                 r.take(20)
                 if not (0<h<=16384 and 0<w<=16384 and h*w<=LIMIT):
                     raise ValueError("Invalid image dimensions")
-                counts=Counter(r.take(h*w))
+                pixels = r.take(h*w)
+                counts = Counter(pixels)
                 rooms=Counter()
                 for pixel,n in counts.items():
                     if 10<=pixel<=109:
@@ -147,7 +150,10 @@ def audit(raw):
             break
     out["remaining_bytes"]=len(data)-r.pos
     out["layout_consumed"]=not out.get("parse_error") and out["remaining_bytes"]==0 and out["unknown_flag_bits"]=="0x0"
-    return out
+    return out, pixels
+
+def audit(raw):
+    return parse_map(raw)[0]
 
 def self_test():
     p=lambda *v:struct.pack("<"+"I"*len(v),*v)
@@ -175,19 +181,36 @@ def self_test():
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("file",type=Path,nargs="?")
+    parser.add_argument("files", type=Path, nargs="*", metavar="ARCHIVE")
+    parser.add_argument("--preview-dir", type=Path, metavar="DIR",
+                        help="write offline PNG and SVG previews of each archive to DIR")
     parser.add_argument("--self-test",action="store_true")
     args=parser.parse_args()
     if args.self_test:
         self_test()
-    if args.file:
-        with args.file.open("rb") as f:
-            raw=f.read(LIMIT+1)
-        if len(raw)>LIMIT:
-            parser.error("Compressed map exceeds limit")
-        print(json.dumps(audit(raw),ensure_ascii=False,indent=2))
-    elif not args.self_test:
+    if not args.files and (not args.self_test or args.preview_dir):
         parser.error("Supply saved map or --self-test")
+    if len(args.files) > 1 and not args.preview_dir:
+        parser.error("Use --preview-dir for multiple archives")
+
+    failed = False
+    for archive in args.files:
+        try:
+            with archive.open("rb") as f:
+                raw = f.read(LIMIT + 1)
+            if len(raw) > LIMIT:
+                raise ValueError("Compressed map exceeds limit")
+            report, pixels = parse_map(raw)
+            if args.preview_dir:
+                from viomi_archive_preview import write_previews
+                for path in write_previews(archive, args.preview_dir, report, pixels):
+                    print(path)
+            else:
+                print(json.dumps(report, ensure_ascii=False, indent=2))
+        except (OSError, ValueError, zlib.error) as exc:
+            print(f"{archive}: {exc}", file=sys.stderr)
+            failed = True
+    return int(failed)
 
 if __name__=="__main__":
-    main()
+    sys.exit(main())
