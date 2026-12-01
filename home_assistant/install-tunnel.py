@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Move the running OpenAI MCP tunnel in Advanced SSH & Web Terminal to an HA app."""
+"""Migrate or locally configure the OpenAI MCP tunnel as a Home Assistant app."""
+import getpass
+import io
 import json
 import os
 from pathlib import Path
@@ -7,6 +9,7 @@ import signal
 import socket
 import sys
 import time
+import warnings
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
@@ -20,6 +23,7 @@ KEY = "CONTROL_PLANE_API_KEY"
 URL = "MCP_SERVER_URL"
 PLAIN = "HARPOON_ALLOW_PLAINTEXT_HTTP"
 FIELDS = (ID, KEY, URL, PLAIN)
+DEFAULT_URL = "http://homeassistant.local:8123/api/mcp"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -94,6 +98,104 @@ def manifest(url, allow_http):
                 environment={URL: url, PLAIN: allow_http, "HEALTH_LISTEN_ADDR": f"127.0.0.1:{PORT}"})
 
 
+def validate_url(url):
+    try:
+        address = urlsplit(url)
+        valid = (address.scheme in ("http", "https") and address.hostname
+                 and not address.username and not address.password
+                 and not any(c.isspace() or ord(c) < 32 for c in url))
+        address.port  # Also reject an invalid port without echoing the supplied URL.
+    except ValueError:
+        valid = False
+    if not valid:
+        raise RuntimeError("Nieobsługiwany adres MCP.")
+    return address
+
+
+def read_api_key(tty):
+    # getpass normally falls back to visible input if echo cannot be disabled.
+    # Turn that warning into an error before the fallback reads anything.
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            return getpass.getpass("Klucz API (wpis niewidoczny): ", stream=tty).strip()
+    except getpass.GetPassWarning:
+        raise RuntimeError("Nie można ukryć klucza. Uruchom --configure w interaktywnym terminalu.") from None
+
+
+def open_terminal():
+    # A TTY cannot use the seekable buffer that open(..., "r+") creates.
+    return io.TextIOWrapper(io.FileIO("/dev/tty", "r+"), encoding="utf-8", write_through=True)
+
+
+def configure_settings(folder, settings):
+    """Complete only missing values; never execute shell input or print credentials."""
+    cfg = folder / "config.yaml"
+    existing = json.loads(cfg.read_text()) if cfg.is_file() else {}
+    current = existing.get("environment", {})
+    states = {item["slug"]: item["state"] for item in api("/addons")["addons"]}
+    if SLUG in states and not existing:
+        raise RuntimeError("Nazwa dodatku jest już zajęta.")
+    saved = api(APP + "/info").get("options", {}) if SLUG in states else {}
+    values = dict(settings)
+    if saved.get(ID) and values.get(ID) and saved[ID] != values[ID]:
+        raise RuntimeError("Dodatek używa innego tunelu. Przerwano przed wprowadzeniem zmian.")
+    for key in (URL, PLAIN):
+        if key in values and key in current and values[key] != current[key]:
+            raise RuntimeError("Istniejąca konfiguracja dodatku różni się od konfiguracji tunelu.")
+        if key not in values and key in current:
+            values[key] = current[key]
+    for key in (ID, KEY):
+        if not values.get(key) and saved.get(key):
+            values[key] = saved[key]
+
+    def validate_public():
+        tunnel_id = values.get(ID, "")
+        if (not tunnel_id.startswith("tunnel_") or len(tunnel_id) <= len("tunnel_")
+                or any(c.isspace() or ord(c) < 32 for c in tunnel_id)):
+            raise RuntimeError("Nieprawidłowy identyfikator tunelu; powinien zaczynać się od tunnel_.")
+        address = validate_url(values[URL])
+        if PLAIN not in values:
+            values[PLAIN] = "true" if values[URL] == DEFAULT_URL else "false"
+        if values[PLAIN] not in ("true", "false"):
+            raise RuntimeError("HARPOON_ALLOW_PLAINTEXT_HTTP musi mieć wartość true lub false.")
+        if address.scheme == "http" and values[PLAIN] != "true":
+            raise RuntimeError("Ten adres HTTP wymaga HARPOON_ALLOW_PLAINTEXT_HTTP=true. Ustaw tę opcję jawnie albo użyj HTTPS.")
+        if existing and existing != manifest(values[URL], values[PLAIN]):
+            raise RuntimeError("Istniejąca konfiguracja dodatku różni się od konfiguracji tunelu.")
+
+    if any(not values.get(key) for key in (ID, KEY, URL)):
+        try:
+            # Use the terminal even when the script itself came from a pipe.
+            with open_terminal() as tty:
+                if not tty.isatty():
+                    raise OSError("no tty")
+
+                def ask(prompt):
+                    tty.write(prompt)
+                    tty.flush()
+                    line = tty.readline()
+                    if not line:
+                        raise EOFError
+                    return line.strip()
+
+                if not values.get(ID):
+                    values[ID] = ask("Identyfikator tunelu (tunnel_…): ")
+                if not values.get(URL):
+                    values[URL] = ask(f"Adres MCP [{DEFAULT_URL}]: ") or DEFAULT_URL
+                validate_public()
+                if not values.get(KEY):
+                    values[KEY] = read_api_key(tty)
+        except (EOFError, KeyboardInterrupt):
+            raise RuntimeError("Przerwano konfigurację. Nie wprowadzono zmian.") from None
+        except OSError:
+            raise RuntimeError("Brak interaktywnego terminala. Uruchom --configure w Advanced SSH & Web Terminal.") from None
+    validate_public()
+    if not values.get(KEY) or any(c.isspace() or ord(c) < 32 for c in values[KEY]):
+        raise RuntimeError("Klucz API jest pusty albo ma nieprawidłowe znaki.")
+    return values
+
+
 def wait_ready():
     for _ in range(90):
         try:
@@ -113,10 +215,8 @@ def install(folder, settings):
     url = settings.get(URL) or current.get(URL)
     allow_http = settings.get(PLAIN, current.get(PLAIN, "false"))
     if not url:
-        raise RuntimeError("Brak działającego tunelu w tej sesji dodatku i brak zapisanej konfiguracji.")
-    address = urlsplit(url)
-    if address.scheme not in ("http", "https") or not address.hostname or address.username or address.password:
-        raise RuntimeError("Nieobsługiwany adres MCP.")
+        raise RuntimeError("Brak działającego tunelu i zapisanej konfiguracji. Uruchom ten skrypt z --configure.")
+    validate_url(url)
     wanted = manifest(url, allow_http)
     if existing and existing != wanted:
         raise RuntimeError("Istniejąca konfiguracja dodatku różni się od konfiguracji tunelu.")
@@ -128,7 +228,7 @@ def install(folder, settings):
         raise RuntimeError("Dodatek używa innego tunelu. Przerwano przed wprowadzeniem zmian.")
     options = {k: settings.get(k) or saved.get(k) for k in (ID, KEY)}
     if not options[KEY] or not (options[ID] or "").startswith("tunnel_"):
-        raise RuntimeError("Nie znaleziono ustawień. Uruchom polecenie w drugim oknie tego samego dodatku z działającym tunelem.")
+        raise RuntimeError("Brak danych tunelu. Użyj --configure albo uruchom skrypt w drugim oknie dodatku z działającym tunelem.")
     running = states.get(SLUG) == "started"
     if running and any(options[k] != saved.get(k) for k in options):
         raise RuntimeError("Działający dodatek ma inne dane dostępowe. Zachowano obie sesje.")
@@ -153,7 +253,7 @@ def install(folder, settings):
         info = api(APP + "/info")
         if info.get("boot") != "auto" or info.get("state") != "started":
             raise RuntimeError("Supervisor nie potwierdził autostartu i działania dodatku.")
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, KeyboardInterrupt):
         if not running:
             api(APP + "/stop", {})
         raise
@@ -166,13 +266,26 @@ def process_identity(process):
     return start_time, os.readlink(process / "exe")
 
 
-def main():
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args in (["--help"], ["-h"]):
+        print("Bez opcji: przenieś działający tunel. --configure: uzupełnij dane lokalnie; klucz wpisuje się niewidocznie.")
+        return
+    if args not in ([], ["--configure"]):
+        raise RuntimeError("Dozwolona opcja: --configure. Nie podawaj klucza API w poleceniu.")
+    configure = args == ["--configure"]
     if not os.environ.get("SUPERVISOR_TOKEN"):
         raise RuntimeError("Uruchom w Advanced SSH & Web Terminal w Home Assistant.")
     root = next((p for p in map(Path, ("/addons", "/local_apps")) if p.is_dir()), None)
     if not root:
         raise RuntimeError("Ten terminal nie udostępnia katalogu lokalnych dodatków.")
     process = runtime_process()
+    if configure and process:
+        raise RuntimeError("Tunel już działa w tym terminalu. Uruchom ten skrypt bez --configure, aby go przenieść.")
+    if configure:
+        settings = configure_settings(root / "chatgpt_tunnel", migrate_settings(None))
+        if runtime_process():
+            raise RuntimeError("W terminalu uruchomiono tunel. Uruchom ten skrypt bez --configure, aby go przenieść.")
     identity = process_identity(process) if process else None
     handle = None
     if process and hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal"):
@@ -180,7 +293,7 @@ def main():
     try:
         if process and process_identity(process) != identity:
             raise RuntimeError("Proces tunelu zmienił się. Uruchom instalator ponownie.")
-        install(root / "chatgpt_tunnel", migrate_settings(process))
+        install(root / "chatgpt_tunnel", settings if configure else migrate_settings(process))
         if process:
             try:
                 for sig in (signal.SIGTERM, signal.SIGCONT):
@@ -190,7 +303,8 @@ def main():
                         os.kill(int(process.name), sig)
             except (FileNotFoundError, ProcessLookupError):
                 pass
-        print("Tunel gotowy. Autostart włączony. Możesz zamknąć terminal.")
+        print("Dodatek tunelu uruchomiony. Autostart włączony. Możesz zamknąć terminal.")
+        print("Połączenie z ChatGPT wymaga osobnego sprawdzenia.")
     finally:
         if handle is not None:
             os.close(handle)
@@ -199,5 +313,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except KeyboardInterrupt:
+        sys.exit("Przerwano instalator. Nie potwierdzono ukończenia konfiguracji.")
     except (OSError, RuntimeError, ValueError) as error:
         sys.exit(str(error))
