@@ -1,5 +1,11 @@
 # Home Assistant · Stable diagnostics and Adaptive preview
 
+## Stały dostęp przez tunel
+
+[Instalacja tunelu z autostartem i odzyskanie konfiguracji po zatrzymaniu procesu](TUNNEL.md).
+Tryb `install-tunnel.py --configure` pozwala skonfigurować dodatek bez
+działającego wcześniej procesu, z kluczem podawanym lokalnie przez ukryte pole.
+
 ## Aktualny sposób wdrożenia — bez dodatkowych zakładek
 
 Zgodnie z rzeczywistym układem pulpitu `Dom`, użytkownik chce wszystkie
