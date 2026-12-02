@@ -22,3 +22,14 @@ Target: viomi.vacuum.v8 / 3.5.3_0017, stock firmware, one active floor. Goal: re
 4. Keep current HA floor archives read-only and separate from native map slots. Do not enable a floor-switch UI that implies restore works.
 
 Status: no proven stock V8 native map import, no robot write commands executed in this investigation.
+
+## Follow-up: app archives and temporary-map behavior
+
+- VEVS public catalog lists V8 1001041.zip (version 84, build 9026946) and V7 1000369.zip (version 147, build 9106438): https://mi.vevs.me/mihome/public?cgi=pluglist . Catalog is metadata only.
+- Independent historical translated bundles on AndroidFileHost: V8 https://androidfilehost.com/?fid=17248734326145723760 (2021-01-28, MD5 5a8157778a9d3437d5f7d84a90970029); V7 https://androidfilehost.com/?fid=17248734326145739818 (2021-02-20, MD5 f37e55408663165baec399a0df924ff0). Download pages confirmed; archive bytes not acquired. Do not install either package for research; inspect only offline.
+- A 2020 openHAB thread quotes a V7 command list including add_map, map_plan, set_cardoper: https://community.openhab.org/t/xiaomi-robot-vacuum-binding/31317?page=84 . Not evidence of support or parameters for V8. The same thread reports no result when querying map_plan as a property on a V8. Do not send unknown mutating commands.
+- Two independent user comments in https://www.robotworld.pl/xiaomi-mi-robot-vacuum-mop-pro-white/dyskusja (January and February 2022) describe disabling remember-map before upstairs cleaning, then returning the robot to the downstairs dock and reenabling remember-map. This is a practical fallback, not proof of two persistent maps or guaranteed preservation on this particular unit. The observation of zero ID maps is consistent with temporary mapping but not proof.
+- https://python-miio.readthedocs.io/en/latest/_modules/miio/integrations/viomi/vacuum/viomivacuum.html confirms set_remember([0/1]) and selection-only set_map([id]). No native upload of SLAM data in these methods.
+- Xiaomi's own HA integration issue https://github.com/XiaoMi/ha_xiaomi_home/issues/1446 confirms legacy V8 cloud state updates are affected by retirement of old protocol translation (Dec 2025). Keep the existing local polling integration.
+
+Next step: obtain the two bundle archives; compare literal RPC call sites and parameter construction around add_map, map_plan, set_cardoper, set_newmap, get_map, set_map. No native restore verified, and no robot writes performed.
