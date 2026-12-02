@@ -171,6 +171,74 @@ def summarize(value, method, params):
     return result
 
 
+# Only known metadata is printed verbatim. Unknown values remain typed.
+DETAIL_SCALARS = {"code","errno","error_code","errorCode","status","state",
+                  "map_id","mapID","mapid","map_num","cur","count","has_map",
+                  "has_newmap","remember_map"}
+DETAIL_CONTAINERS = {"result","data","error","errors","maps","map_list",
+                     "mapList","map","response","details"}
+ERROR_WORDS = {
+    "timeout": r"time[ _-]?out|timed out",
+    "unsupported": r"not supported|unsupported|not support|method not found|unknown method",
+    "offline": r"offline|not online",
+    "invalid_params": r"invalid param|bad param|parameter error",
+    "no_response": r"no response|no reply",
+    "permission": r"permission denied|unauthorized|forbidden",
+}
+
+def response_shape(value, depth=0, field=""):
+    """Never emit unknown string values, account IDs, URLs or credentials."""
+    if depth >= 6:
+        return {"type":type(value).__name__}
+    if isinstance(value,dict):
+        fields={}
+        hidden=0
+        for k,v in list(value.items())[:50]:
+            if not isinstance(k,str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,40}",k):
+                hidden+=1
+                continue
+            if re.search(r"token|secret|password|security|cookie|nonce|sign|url|uid|user|account|mac|did|device",k,re.I):
+                fields[k]={"type":type(v).__name__,"redacted":True}
+            elif k in DETAIL_CONTAINERS or k in DETAIL_SCALARS or k in {"message","msg","reason","description"}:
+                fields[k]=response_shape(v,depth+1,k)
+            elif k=="id" and field in {"maps","map_list","mapList","map"}:
+                fields[k]=response_shape(v,depth+1,"map_id")
+            else:
+                fields[k]={"type":type(v).__name__}
+                if isinstance(v,(list,dict,str)):
+                    fields[k]["length"]=len(v)
+        return {"type":"object","field_count":len(value),"fields":fields,
+                "omitted_key_count":hidden+max(0,len(value)-50)}
+    if isinstance(value,list):
+        return {"type":"list","count":len(value),
+                "items":[response_shape(v,depth+1,field) for v in value[:5]]}
+    if field in DETAIL_SCALARS and (type(value) in (int,bool) or
+            isinstance(value,str) and re.fullmatch(r"-?[0-9]{1,20}",value)):
+        return {"type":type(value).__name__,"value":value}
+    if isinstance(value,str):
+        tags=[k for k,p in ERROR_WORDS.items() if re.search(p,value,re.I)] if field in {"error","message","msg","reason","description"} else []
+        return {"type":"str","length":len(value),**({"error_tags":tags} if tags else {})}
+    return {"type":type(value).__name__}
+
+
+def probe_details(root):
+    server,did,session=load_session(root)
+    report={"read_only":True,"endpoints":{}}
+    for endpoint in ("v2","legacy"):
+        result={}
+        report["endpoints"][endpoint]=result
+        for method,params,label in (("get_prop",["sw_info"],"sw_info"),("get_map",[],"get_map")):
+            try:
+                raw=rpc(server,did,session,endpoint,method,params)
+                result[label]={"summary":summarize(raw,method,params),
+                               "structure":response_shape(raw)}
+            except urllib.error.HTTPError as e:
+                result[label]={"http_status":e.code}
+            except Exception as e:
+                result[label]={"error_type":type(e).__name__}
+    return report
+
+
 def probe(root):
     server,did,session=load_session(root)
     def run(endpoint,method,params):
@@ -204,6 +272,10 @@ def self_test():
     assert json.loads(rc4(key,base64.b64decode(fields["data"])))=={"method":"get_map","params":[]}
     assert summarize({"code":0,"result":[{"id":123,"cur":True,"name":"private"}]},"get_map",[])["maps"]==[{"id":123,"cur":True}]
     assert summarize({"code":0,"result":{"result":["3.5.3_0017"]}},"get_prop",["sw_info"])["value"]=="3.5.3_0017"
+    detail=response_shape({"code":0,"result":{"error":{"code":-32601,"message":"method not found"},"token":"PRIVATE","device_id":"PRIVATE"}})
+    assert detail["fields"]["result"]["fields"]["error"]["fields"]["code"]["value"]==-32601
+    assert detail["fields"]["result"]["fields"]["error"]["fields"]["message"]["error_tags"]==["unsupported"]
+    assert "PRIVATE" not in json.dumps(detail)
     print("PASS: RC4 vector, request encoding and sanitized response")
 
 
@@ -211,12 +283,13 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config-dir",type=Path,default=Path("/config"))
     parser.add_argument("--self-test",action="store_true")
+    parser.add_argument("--details",action="store_true",help="Compare get_map response structures on both cloud endpoints")
     args=parser.parse_args()
     if args.self_test:
         self_test()
         return
     try:
-        print(json.dumps(probe(args.config_dir),indent=2,allow_nan=False))
+        print(json.dumps((probe_details if args.details else probe)(args.config_dir),indent=2,allow_nan=False))
     except (ValueError,KeyError,OSError) as exc:
         # Only known validation messages above are safe; other errors are typed.
         raise SystemExit("Local session setup failed ("+type(exc).__name__+"). Check HA config path and map integration session.") from None
