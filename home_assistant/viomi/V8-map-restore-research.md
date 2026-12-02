@@ -33,3 +33,8 @@ Status: no proven stock V8 native map import, no robot write commands executed i
 - Xiaomi's own HA integration issue https://github.com/XiaoMi/ha_xiaomi_home/issues/1446 confirms legacy V8 cloud state updates are affected by retirement of old protocol translation (Dec 2025). Keep the existing local polling integration.
 
 Next step: obtain the two bundle archives; compare literal RPC call sites and parameter construction around add_map, map_plan, set_cardoper, set_newmap, get_map, set_map. No native restore verified, and no robot writes performed.
+
+
+## Cloud transport slot test — 2026-12-02
+
+User supplied screenshot of probe-cloud-map-slots.py report. Slots 0 and 1 are downloadable and have identical original floor/wall geometry and same nonzero image ID, but different raw SHA-256. All normalized Jaccard scores are 1.0. Slot 1 compared to the archived parter reference has same nonzero image ID, differing original geometry, best rotation 0°, floor 0.9904, walls 0.8892, occupied 0.9931. Slot 2: standard URL request code 0 returned URL but GET returned HTTP 404; pro request code -8 with no URL. This proves neither independent floor storage nor restore capability. Slot 1 saved privately in HA. The reported room-cell histogram is 10:1265, 11:6794, 12:7802, 13:4550. Do not equate transport object names with SLAM slots. No write operation or floor change tested. Next: verify map lifecycle and native SLAM storage rather than treating slots 0/1 as separate floors.
