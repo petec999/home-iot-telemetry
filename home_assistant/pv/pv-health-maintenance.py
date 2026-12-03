@@ -408,22 +408,37 @@ Stosunek AC/DC nie jest pomiarem laboratoryjnym sprawności. Wartość wieku Gro
             "stat_types":["change"],"entities":[row(DTS_OK,"DTS - filtr"),row(ZAMEL,"Zamel")]},
     ]
 
+def view_cards(view):
+    for parent in [view]+[s for s in view.get("sections",[]) if isinstance(s,dict)]:
+        for card in parent.get("cards",[]):
+            if isinstance(card,dict):
+                yield card
+
 def transform(config,rename_year):
     result=copy.deepcopy(config)
     counts=Counter()
     for v in result.get("views",[]):
         if not isinstance(v,dict) or v.get("strategy") or v.get("path")=="energy":
             continue
-        for parent in [v]+[s for s in v.get("sections",[]) if isinstance(s,dict)]:
-            for c in parent.get("cards",[]):
-                walk(c,counts,rename_year)
-        if v.get("path")=="pv-telemetria" and isinstance(v.get("cards"),list) and any(
-                isinstance(c,dict) and c.get("title")=="PV telemetry / Grott" for c in v["cards"]):
-            present={c.get("title") for c in v["cards"] if isinstance(c,dict)}
-            for card in health_cards():
-                if card["title"] not in present:
-                    v["cards"].append(card)
-                    counts["health_cards"]+=1
+        for c in view_cards(v):
+            walk(c,counts,rename_year)
+        cards=list(view_cards(v))
+        if not any(c.get("title")=="PV telemetry / Grott" for c in cards):
+            continue
+        present={c.get("title") for c in cards}
+        missing=[c for c in health_cards() if c["title"] not in present]
+        if not missing:
+            continue
+        if v.get("type")=="sections" and isinstance(v.get("sections"),list):
+            v["sections"].append({"type":"grid","cards":[
+                {"type":"heading","heading":"PV Health","heading_style":"title"}
+            ]+missing})
+        elif isinstance(v.get("cards"),list) and v.get("type","masonry")=="masonry":
+            v["cards"].extend(missing)
+        else:
+            print("SKIP health cards: unexpected layout",v.get("title"))
+            continue
+        counts["health_cards"]+=len(missing)
     return result,counts
 
 def self_test():
@@ -440,6 +455,11 @@ def self_test():
     assert cards[2]["entities"]==[DTS_BAD] and cards[3]["entity"]==DTS_BAD
     assert len(cards)==7 and c["health_cards"]==3
     assert transform(new,True)[0]==new
+    merged={"views":[{"title":"Solar","path":"solar","type":"sections",
+        "sections":[{"type":"grid","cards":[{"type":"markdown","title":"PV telemetry / Grott","content":"test"}]}]}]}
+    health,counts=transform(merged,True)
+    assert counts["health_cards"]==3 and len(health["views"][0]["sections"])==2
+    assert transform(health,True)[0]==health
     assert cfg["views"][0]["cards"][1]["entities"][0]==DTS_BAD
     assert set(SPECS)=={"sensor.pv_health_grott_age","sensor.pv_health_solis_age","sensor.pv_health_growatt_efficiency","sensor.pv_health_solis_efficiency","sensor.pv_health_dts_delta","sensor.pv_health_telemetry","sensor.pv_health_forecast"}
     print("PASS: offline dashboard transformation tests")
@@ -479,8 +499,8 @@ def run(apply):
         health_targets=0
         for path,cfg in dashboards.items():
             new,counts=transform(cfg,year_label_valid)
-            health_targets+=sum(1 for v in new.get("views",[]) if isinstance(v,dict) and v.get("path")=="pv-telemetria"
-                                and any(isinstance(c,dict) and c.get("title")=="PV Health - telemetria i liczniki" for c in v.get("cards",[])))
+            health_targets+=sum(1 for v in new.get("views",[]) if isinstance(v,dict)
+                                and any(c.get("title")=="PV Health - telemetria i liczniki" for c in view_cards(v)))
             if new!=cfg:
                 print("PLAN dashboard:",path or "lovelace",dict(counts))
                 plans.append((path,cfg,new))
