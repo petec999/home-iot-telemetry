@@ -138,7 +138,7 @@ CATEGORIES = [
 
 def contains(obj, kind):
     if isinstance(obj, dict):
-        return obj.get("type") == kind or any(contains(v, kind) for k,v in obj.items() if k in ("cards","sections","card"))
+        return obj.get("type") == kind or any(contains(v, kind) for k,v in obj.items() if k in ("views","cards","sections","card"))
     if isinstance(obj, list):
         return any(contains(v, kind) for v in obj)
     return False
@@ -167,7 +167,7 @@ def selftest():
     after=transform(before)
     assert before==snapshot and after["views"][1]==before["views"][1]
     assert after["views"][0]["cards"]==before["views"][0]["cards"]+[CARD]
-    assert transform(after)==after
+    assert transform(after)==after and contains(after, TYPE)
     assert transform({"views":[{"path":"pompa-ciepla","type":"sections","sections":[]} ]})["views"][0]["sections"][0]["cards"]==[CARD]
     try:
         transform({"views":[]})
@@ -260,6 +260,8 @@ def main():
             written=True
         if not same:
             created=client.call("lovelace/resources/create",res_type="module",url=URL)
+            if not isinstance(created, dict) or not created.get("id"):
+                raise RuntimeError("Niepotwierdzony zapis zasobu; sprawdź zasoby i kopię")
         if client.call("lovelace/config",force=True)!=before:
             raise RuntimeError("Równoległa zmiana pulpitu; przerwano")
         if before!=after:
