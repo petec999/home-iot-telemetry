@@ -391,7 +391,8 @@ def pv_score(config, bad):
     return len(refs & (known|bad))
 
 def is_managed_view(v):
-    return v.get("path")==VIEW_PATH and any(c.get("title")==MARKER for c in v.get("cards",[]) if isinstance(c,dict))
+    return any(c.get("title")==MARKER for parent in [v]+[s for s in v.get("sections",[]) if isinstance(s,dict)]
+               for c in parent.get("cards",[]) if isinstance(c,dict))
 
 def create_day_helper():
     r=api(FLOW,{"handler":"template","show_advanced_options":True})
@@ -497,12 +498,15 @@ def run(args):
         for path,cfg in dashboards.items():
             new,counts=clean_config(cfg,bad,replace)
             if path==target:
-                existing=[v for v in new["views"] if isinstance(v,dict) and v.get("path")==VIEW_PATH]
+                existing=[v for v in new["views"] if isinstance(v,dict) and (is_managed_view(v) or v.get("path")==VIEW_PATH)]
+                if len(existing)>1:
+                    raise RuntimeError("Multiple managed or conflicting PV views; no changes made")
                 if existing and not is_managed_view(existing[0]):
                     raise RuntimeError("PV view path collision; no changes made")
                 if not existing:
                     new["views"].append(build_view())
                     counts["new_view"]+=1
+                telemetry_path=(existing[0].get("path") or str(new["views"].index(existing[0]))) if existing else VIEW_PATH
                 # Leave existing managed view untouched (no override of user edits).
             remaining=set(ENTITY_RE.findall(json.dumps(new))) & bad
             if remaining:
@@ -512,7 +516,7 @@ def run(args):
             print("Dashboard:",path or "lovelace","PV score:",pv_score(cfg,bad),"changes:",dict(counts))
             if new!=cfg:
                 plans.append((path,cfg,new))
-        print("Telemetry view:",(target or "lovelace")+"/"+VIEW_PATH)
+        print("Telemetry view:",(target or "lovelace")+"/"+telemetry_path)
         if not args.apply:
             print("AUDIT ONLY. Re-run with --apply.")
             return
@@ -555,7 +559,7 @@ def run(args):
                 print("New display-only day helper remains installed.",file=sys.stderr)
             raise
         print("PASS: dashboard saved and verified. Energy dashboard and integrations unchanged.")
-        print("Refresh browser. No HA restart. Open /"+(target or "lovelace")+"/"+VIEW_PATH)
+        print("Refresh browser. No HA restart. Open /"+(target or "lovelace")+"/"+telemetry_path)
     finally:
         ws.close()
 
