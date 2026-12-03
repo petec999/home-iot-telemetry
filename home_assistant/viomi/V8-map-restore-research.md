@@ -38,3 +38,18 @@ Next step: obtain the two bundle archives; compare literal RPC call sites and pa
 ## Cloud transport slot test — 2026-12-02
 
 User supplied screenshot of probe-cloud-map-slots.py report. Slots 0 and 1 are downloadable and have identical original floor/wall geometry and same nonzero image ID, but different raw SHA-256. All normalized Jaccard scores are 1.0. Slot 1 compared to the archived parter reference has same nonzero image ID, differing original geometry, best rotation 0°, floor 0.9904, walls 0.8892, occupied 0.9931. Slot 2: standard URL request code 0 returned URL but GET returned HTTP 404; pro request code -8 with no URL. This proves neither independent floor storage nor restore capability. Slot 1 saved privately in HA. The reported room-cell histogram is 10:1265, 11:6794, 12:7802, 13:4550. Do not equate transport object names with SLAM slots. No write operation or floor change tested. Next: verify map lifecycle and native SLAM storage rather than treating slots 0/1 as separate floors.
+
+
+## Stock 0017 firmware recovered offline — 2026-12-03
+
+User supplied terminal evidence that the official `viomi.vacuum.v8` firmware archive (MD5 `9f866f4b8c1d3163e49b17c336adc909`) was recovered with a native Alpine bkcrack build. No running bkcrack process remained. Local files reported:
+
+- `/config/viomi-firmware/offline-analysis-1nf03oy4/stock-0017-decrypted.zip`
+- `/config/viomi-firmware/offline-analysis-1nf03oy4/image-00.bin`
+- `/config/viomi-firmware/offline-analysis-1nf03oy4/analysis.json`
+
+The user's report tail includes actual firmware strings `%d_%d_%d_globalSlam.temp`, `CCartographerSlam.cpp`, and Cartographer `SparsePoseGraph` names. This is strong evidence for the Cartographer-based SLAM implementation in 0017 and a candidate temporary native SLAM filename. It does NOT establish the complete native format, a persistent file's directory, a working restore handler, or a method to inject cloud raster data as SLAM state. The original OTA contains factory code, not the user's saved navigation state.
+
+Previous observed map lifecycle: live slot 0 had a different geometry and no room metadata during a run, while slot 1 retained the archived ground-floor ID and similar geometry; after docking, the slots had identical floor/wall geometry and four rooms. A set_uploadmap(2) request was attempted in the prior conversation; the device response was not captured in the transcript. Do not infer native restore or causality from that observation.
+
+Next: inspect actual recovered ELF symbols and storage strings with [audit-native-map-storage.py](https://github.com/petec999/home-iot-telemetry/blob/40573b23fa5ce1a7a66647fc18b48aca2c6122f3/home_assistant/viomi/audit-native-map-storage.py), and compare with the existing protobuf inspector. Both are offline, no device access or firmware execution. The image is on the user's HA host, not the assistant's analysis environment. Neither the new audit's actual firmware result nor a restore operation has been verified.
