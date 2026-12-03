@@ -1,0 +1,34 @@
+name: Haier mode statistics
+on:
+  push:
+    paths:
+      - home_assistant/haier-mode-statistics.js
+      - home_assistant/install-haier-mode-statistics.py
+      - .github/workflows/haier-mode-statistics.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate installer and embedded asset
+        run: |
+          python3 home_assistant/install-haier-mode-statistics.py --self-test
+          python3 - <<'PY'
+          import runpy
+          from pathlib import Path
+          installer = runpy.run_path("home_assistant/install-haier-mode-statistics.py")
+          assert installer["SOURCE"] == Path("home_assistant/haier-mode-statistics.js").read_text()
+          print("PASS: exact embedded asset")
+          PY
+      - name: Validate JavaScript and arithmetic
+        run: |
+          node --check home_assistant/haier-mode-statistics.js
+          node <<'JS'
+          const fs=require('node:fs'),vm=require('node:vm');
+          const context=vm.createContext({HTMLElement:class{},customElements:{get:()=>undefined,define:()=>{}},window:{}});
+          vm.runInContext(fs.readFileSync("home_assistant/haier-mode-statistics.js","utf8"),context);
+          console.log(vm.runInContext("selfTest()",context));
+          JS
