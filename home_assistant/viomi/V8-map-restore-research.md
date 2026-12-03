@@ -106,3 +106,46 @@ The supplied viomi-native-analysis.zip was extracted locally; all five manifest 
 ### Conclusion and next validation gate
 
 Native one-at-a-time floor snapshots are more promising than attempting to enable the incomplete cloud download handler or forcing a second map into the native list. Factory analysis alone cannot supply the live robot's serialized SLAM state. A read-only native filesystem inventory and backup via an authorized access method are needed before designing or testing a restore. No blind map_plan/add_map calls, root exploits, firmware patching, or live filesystem writes have been attempted. Keep the existing cloud export/rendering separately; it is not a verified native backup. Do not claim that multi-floor navigation or native restore works until a backed-up map is restored and navigation, pose, rooms and virtual walls are validated.
+
+
+## 2026-12-03: second static iteration — snapshot consistency and serialization
+
+All results below refer to the supplied factory executables, not live files from the vacuum. No device action or firmware execution was performed.
+
+### Startup consistency is mandatory
+
+- CRobotApp::initialize calls loadCustomerMapList at 0x255f38 and verifyMapListWithLocal at 0x255f40, in that order.
+- verifyMapListWithLocal (0x24ea8c) enumerates the default log directory, filters names containing the literal scheme_data.info (0x90b988), obtains IDs via CCustomerMapList::getAllMapId (call 0x24ebf0), and compares filenames to the formatted IDs. The formatting literal is %u at 0x90ae50.
+- For an unlisted scheme it logs "[CRobotApp] no find in list %s !" (0x90ba04) and invokes mrpt::system::deleteFile at 0x24eea8. This is a startup cleanup path, so restoring only the scheme or restoring files piecemeal while starting the firmware could destroy it. This is not a recommendation to stop or restart a live robot.
+- changeMap calls setCurrentCustomerPlan, getCurrentPlan, updateVirwallFromPlan, setSchemeMapID and saveCustomerMapList (0x2daa34 through 0x2daaa0). Selecting geometry is not enough: the list, current plan and restrictions are associated state.
+
+### Exact serialization evidence
+
+Class names resolved from actual TRuntimeClassId structures in everest-server, rather than inferred from symbol text. Versions are immediate constants returned by the writer functions.
+
+| Class | Version | Writer address | Evidence |
+| --- | --- | --- | --- |
+| CCustomerMapList | 0 | 0x2b54d8 | byte flag, current CCustomerPlan object, uint32 count, serialized plans |
+| CCustomerPlan | 0 | 0x2b5228 | byte, uint32 map ID, byte-counted name, uint16/byte, uint32 current plan ID, uint32 room count and objects, byte plan count and objects |
+| CRoomCleanPlan | 0 | 0x2b5344 | uint32 plan ID, byte-counted name, uint32 field, uint32 wall count and objects, uint32 room count and objects |
+| CCleanRoom | 0 | 0x2b543c | two bytes, byte-counted data, byte, two floats |
+| CCleanVirwall | 0 | 0x2b51b0 | two uint32 fields, uint32 count, CRobotPose2D objects |
+| CRobotPose2D | 0 | 0x6b558c | nested MRPT CPose2D object |
+| CSchemeData | 1 | 0x606368 | two uint32 fields, native occupancy grid, two poses, collections of poses, areas, walls and doors |
+| COccupancyGridMap2D | 5 | 0x163fc in libmrpt-maps.so | 8-bit cell type, width, height, five floats, raw grid bytes, further settings |
+
+The list/plan readFromStream implementations independently confirm field ordering (0x2ba4dc, 0x2b9944, 0x2b9544, 0x2b9334, 0x2b8c08). map ID is the field at object +8 (matchMapID at 0x2b5f8c); active cleaning plan ID is field +32 (getCurrentPlan at 0x2b7a18). Class names are CCustomerMapList, CCustomerPlan, CRoomCleanPlan, CCleanRoom, CCleanVirwall, CRobotPose2D and CSchemeData, as resolved from the class descriptors.
+
+CSchemeData constructor (0x606e10) confirms COccupancyGridMap2D at +16, two CRobotPose2D objects at +544/+608, and containers of poses, CAreaGeneration and CVirtualWall. Thus a cloud raster is not equivalent to this persisted navigation scheme. The linked Cartographer implementation does not imply that these native files are standard Cartographer pbstream files; the actual load/write routines use MRPT serialization.
+
+Upstream framing corroboration: https://github.com/MRPT/mrpt/blob/1.5.7/libs/base/src/utils/CStream.cpp ; CPose2D v0 floats/v1 doubles: https://github.com/MRPT/mrpt/blob/1.5.7/libs/base/src/poses/CPose2D.cpp . The exact vendor libmrpt-base was not included in the uploaded package; framing must ultimately be checked against a real native file.
+
+An offline candidate decoder was written and tested on synthetic nested MRPT objects, malformed/truncated inputs, grid prefixes and ID consistency checks. It is not a restore tool. No actual saved native map file was available for validating the decoder. A copy was provided as a chat attachment/link rather than committed to this repository.
+
+### Distinguish two history paths
+
+- everest-server handleUploadHistoryMapToServer (0x2e4b20) constructs DeviceCleanMapBinDataReportReq, serializes it and sends an internal message with type 814 (0x2e4df0, 0x2e4e20). RobotApp includes the generated protobuf class. A scan of direct ARM BL references to its constructor found only descriptor registration and New(); this is negative evidence, not proof that indirect invocation is impossible.
+- RobotApp handleQueryDeviceCleanMapBinDataReq is still a parse-and-return stub (0x214270–0x21429c). The existing serializeGetHistorymapurl is called from handleEventGetUploadurl, not that stub (0x210da0). The ordinary handleEventPutHistoryMap uploads a file and signals the history-record manager (0x210ed0 and 0x210f10); this cannot be assumed to transport a CSchemeData archive.
+- set_cardoper dispatches card-cleaning control messages, not a proven map restore operation (parseCardOperReq at 0x38a108, handler symbol CAppCleanState::handleCardCleanControlReq at 0x2d9208).
+
+Decision: prioritize a private, read-only snapshot of the live native files via an already authorized access method. Do not send unknown map commands or modify firmware. Even a structurally consistent candidate set is not proof of complete restoration. Need actual files and a controlled restore validation with localization, boundaries and rooms before floor-switch controls are enabled.
