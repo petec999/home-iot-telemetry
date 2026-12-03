@@ -149,7 +149,7 @@ def depends_on(entries, entity):
             continue
         opt = {**e.get("data", {}), **e.get("options", {})}
         if opt.get("source") == entity:
-            result.append(e.get("title", e["entry_id"]))
+            result.append(e.get("title") or e.get("entry_id") or "unnamed utility meter")
     return result
 
 def wait_entity(entity, title):
@@ -246,6 +246,8 @@ def self_test():
     assert numeric({"x": {"state": "1.25", "attributes": {"unit_of_measurement": "kW"}}}, "x", "kW") == 1.25
     assert numeric({"x": {"state": "unavailable", "attributes": {"unit_of_measurement": "kW"}}}, "x", "kW") is None
     assert depends_on({"1": {"domain": "utility_meter", "data": {"source": OLD_DAY}, "title": "test"}}, OLD_DAY) == ["test"]
+    assert depends_on({"1": {"domain": "utility_meter", "data": {"source": OLD_DAY}, "entry_id": "fallback"}}, OLD_DAY) == ["fallback"]
+    assert depends_on({"1": {"domain": "utility_meter", "data": {"source": OLD_DAY}}}, OLD_DAY) == ["unnamed utility meter"]
     print("PASS: offline configuration and numeric checks")
 
 if __name__ == "__main__":
