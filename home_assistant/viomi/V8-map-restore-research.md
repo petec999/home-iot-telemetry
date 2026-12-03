@@ -53,3 +53,32 @@ The user's report tail includes actual firmware strings `%d_%d_%d_globalSlam.tem
 Previous observed map lifecycle: live slot 0 had a different geometry and no room metadata during a run, while slot 1 retained the archived ground-floor ID and similar geometry; after docking, the slots had identical floor/wall geometry and four rooms. A set_uploadmap(2) request was attempted in the prior conversation; the device response was not captured in the transcript. Do not infer native restore or causality from that observation.
 
 Next: inspect actual recovered ELF symbols and storage strings with [audit-native-map-storage.py](https://github.com/petec999/home-iot-telemetry/blob/40573b23fa5ce1a7a66647fc18b48aca2c6122f3/home_assistant/viomi/audit-native-map-storage.py), and compare with the existing protobuf inspector. Both are offline, no device access or firmware execution. The image is on the user's HA host, not the assistant's analysis environment. Neither the new audit's actual firmware result nor a restore operation has been verified.
+
+
+## Native storage evidence from stock 0017
+
+The user ran the offline native storage audit on the recovered factory image SHA256 `7b3bb0602de3f904aa196a67717b6840b0883c2b7bed4e4076e7239a5fbc9100`. Actual reported strings and file offsets:
+
+| ELF | File offset | Literal |
+| --- | --- | --- |
+| RobotApp | 0x409ef8 | /mnt/UDISK/config/history_map_config.ini |
+| everest-server | 0x8f1029 | map_file = /data/config/savemap_yy.simplemap |
+| everest-server | 0x950868 | %d_%d_%d_globalSlam.temp |
+| everest-server | 0x8ef130 | globalSlam.temp |
+| everest-server | 0x967aa8 | /mnt/UDISK/config/carto_map.lua |
+| everest-server | 0x8fb524 | delete_map_file_logic.txt |
+| everest-server | 0x8f8938 | memory_map_specail.ini |
+| everest-server | 0x8fcf5c | [CRobotApp] saveGlobalMap %d! |
+| everest-server | 0x8f61bc | [CEntityApp] processSaveMap = %d |
+| everest-server | 0x95116c | [CRobotCartoSlam] saveSlamData data failed %s! |
+| everest-server | 0x952a30 | backup.gridmap |
+| everest-server | 0x952a1c | current_map.gridmap |
+| libmrpt-slam.so | 0x98688 | /data/log/backup.gridmap |
+| libmrpt-slam.so | 0x98668 | /data/log/current_map.gridmap |
+| libmrpt-slam.so | 0x9446c | [CMetricMapBuilder::loadCurrentMapFromFile] Loading current map from ' |
+
+RobotApp contains exact literals `set_newmap`, `set_resetmap`, `set_uploadmap`, `remember_map`, `map_plan`, `set_cardoper`, `add_map`. No exact `get_map` or `set_map` literal was reported by the audit. Neither the actual handler nor supported parameters have been proven. The supplied 2021 Mi Home main.bundle was searched directly: it contains get_map/set_map calls for other supported variants but no add_map/map_plan/set_cardoper occurrences. The [September 2020 openHAB discussion](https://community.openhab.org/t/xiaomi-robot-vacuum-binding/31317?page=84) lists those three names for V7 and reports an empty response to a V8 get_prop(map_plan) attempt; this is not a successful RPC test or parameter specification.
+
+Both RobotApp and everest-server are ARM ELF binaries. The prior filtered symbol audit returned zero matches; it does not prove that the corresponding code is absent. Next step: inspect the actual ARM code, string cross-references, runtime path construction and internal dispatch. The coexistence of MRPT and Cartographer strings does not establish which save path is active, nor that a .gridmap file alone contains the full localization state.
+
+A private factory-only extraction utility is available at [pack-native-analysis.py](https://github.com/petec999/home-iot-telemetry/blob/ee81be03618879e5b27023b4c13db4964d50df25/home_assistant/viomi/pack-native-analysis.py). It packages the two factory executables, selected MRPT libraries, relevant factory config/init files if present, and a hash manifest. It excludes HA configuration and user maps and does not access the robot. The script has not yet been executed against the actual image. No restore was attempted.
