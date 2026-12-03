@@ -4,6 +4,8 @@ on:
     paths:
       - home_assistant/haier-mode-statistics.js
       - home_assistant/install-haier-mode-statistics.py
+      - home_assistant/haier-adaptive-audit.js
+      - home_assistant/install-haier-adaptive-audit.py
       - .github/workflows/haier-mode-statistics.yml
   workflow_dispatch:
 permissions:
@@ -30,5 +32,24 @@ jobs:
           const fs=require('node:fs'),vm=require('node:vm');
           const context=vm.createContext({HTMLElement:class{},customElements:{get:()=>undefined,define:()=>{}},window:{}});
           vm.runInContext(fs.readFileSync("home_assistant/haier-mode-statistics.js","utf8"),context);
+          console.log(vm.runInContext("selfTest()",context));
+          JS
+      - name: Validate Adaptive audit installer
+        run: |
+          python3 home_assistant/install-haier-adaptive-audit.py --self-test
+          python3 - <<'PY'
+          import runpy
+          from pathlib import Path
+          installer = runpy.run_path("home_assistant/install-haier-adaptive-audit.py")
+          assert installer["SOURCE"] == Path("home_assistant/haier-adaptive-audit.js").read_text()
+          print("PASS: exact embedded audit asset")
+          PY
+      - name: Validate Adaptive audit arithmetic
+        run: |
+          node --check home_assistant/haier-adaptive-audit.js
+          node <<'JS'
+          const fs=require('node:fs'),vm=require('node:vm');
+          const context=vm.createContext({HTMLElement:class{},customElements:{get:()=>undefined,define:()=>{}},window:{}});
+          vm.runInContext(fs.readFileSync("home_assistant/haier-adaptive-audit.js","utf8"),context);
           console.log(vm.runInContext("selfTest()",context));
           JS
