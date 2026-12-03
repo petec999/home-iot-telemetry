@@ -213,7 +213,7 @@ def number(x):
     except (TypeError,ValueError):
         return None
 
-def meter(states):
+def meter(states, ws):
     candidates=[]
     for e,s in states.items():
         m=re.fullmatch(r"sensor\.tauron_amiplus_(\d+)_daily_energy_consumption",e)
@@ -230,7 +230,20 @@ def meter(states):
         candidates.append((m.group(1),p))
     if len(candidates)!=1:
         raise RuntimeError("Expected exactly one active bidirectional Tauron meter")
-    return candidates[0]
+    _, prefix=candidates[0]
+    entities=[prefix+"daily_energy_consumption",prefix+"daily_energy_generation"]
+    registry=ws.call("config/entity_registry/get_entries",entity_ids=entities)
+    devices={registry.get(e,{}).get("device_id") for e in entities}
+    if len(devices)!=1 or None in devices:
+        raise RuntimeError("Tauron consumption/generation do not share one registered device")
+    device_id=next(iter(devices))
+    record=next((d for d in ws.call("config/device_registry/list") if d.get("id")==device_id),{})
+    ids={str(i[1]).lower() for i in record.get("identifiers",[])
+         if isinstance(i,(list,tuple)) and len(i)==2 and i[0]=="tauron_amiplus" and i[1]}
+    if len(ids)!=1:
+        raise RuntimeError("Cannot identify unique Tauron meter in device registry")
+    # Entity names use a different identifier (often PPE), NOT the statistics ID.
+    return next(iter(ids)),prefix
 
 def stat_ids(ws):
     rows=ws.call("recorder/list_statistic_ids",statistic_type="sum")
@@ -244,6 +257,14 @@ def stat_ok(meta,s):
 
 def grid_ids(mid):
     return ["tauron_importer:"+mid+"_consumption","tauron_importer:"+mid+"_generation"]
+
+def timestamp(value):
+    if isinstance(value,(int,float)):
+        return value/1000 if value>1e12 else float(value)
+    try:
+        return dt.datetime.fromisoformat(value.replace("Z","+00:00")).timestamp()
+    except (AttributeError,TypeError,ValueError):
+        return None
 
 def check_hourly(ws,meta,mid,p,states):
     ids=grid_ids(mid)
@@ -267,9 +288,12 @@ def check_hourly(ws,meta,mid,p,states):
     data=ws.call("recorder/statistics_during_period",start_time=start.isoformat(),
                  end_time=end.isoformat(),statistic_ids=ids,period="hour",types=["state","sum"])
     for sid,entity in zip(ids,(a,b)):
-        rows=data.get(sid,[])
+        rows=[r for r in data.get(sid,[]) if timestamp(r.get("start")) is not None
+              and start.timestamp()<=timestamp(r["start"])<end.timestamp()]
         values=[number(r.get("state")) for r in rows]
-        if len(rows)!=expected or len({r.get("start") for r in rows})!=expected or any(v is None or v<0 for v in values):
+        expected_times={round(start.timestamp()+3600*i) for i in range(expected)}
+        times={round(timestamp(r["start"])) for r in rows}
+        if len(rows)!=expected or times!=expected_times or any(v is None or v<0 for v in values):
             print("GRID NOT CHANGED: incomplete hourly data on",day,"(expected",expected,"hours, found",len(rows),")")
             return False
         total=sum(values)
@@ -281,7 +305,8 @@ def check_hourly(ws,meta,mid,p,states):
     return True
 
 def same_meter_stat(s,mid,p):
-    return isinstance(s,str) and (s.startswith("tauron_importer:"+mid+"_") or s.startswith(p))
+    wrong_id=p.removeprefix("sensor.tauron_amiplus_").removesuffix("_")
+    return isinstance(s,str) and (s.startswith("tauron_importer:"+mid+"_") or s.startswith("tauron_importer:"+wrong_id+"_") or s.startswith(p))
 
 def configured_rates(g):
     r=[]
@@ -455,6 +480,102 @@ def dashboard_plan(dashboards,p,verified):
         print("PLAN add dated Tauron card to",path or "lovelace",v.get("title"))
     return [(path,old,new[path]) for path,old in dashboards.items() if new[path]!=old]
 
+def graph(title,series,days,period):
+    return {"type":"statistics-graph","title":title,"chart_type":"bar","period":period,
+            "days_to_show":days,"stat_types":["change"],"entities":[{"entity":e,"name":n} for e,n in series]}
+
+def rebuild_energy_view(v,mid,p,verified,states,meta):
+    """Replace only the selected custom view, never the system Energy dashboard."""
+    today=r"""**Produkcja i ogrzewanie – dane bieżące**
+
+| Urządzenie | Moc | Energia dzisiaj |
+|---|---:|---:|
+| Solis | {{ states('sensor.pv_audit_solis_ac_w') ~ ' W' if has_value('sensor.pv_audit_solis_ac_w') else '—' }} | {{ states('sensor.solis_inverter_today_production') ~ ' kWh' if has_value('sensor.solis_inverter_today_production') and as_local(states.sensor.solis_inverter_today_production.last_reported).date()==now().date() else '—' }} |
+| Growatt | {{ states('sensor.pv_audit_growatt_ac_w') ~ ' W' if has_value('sensor.pv_audit_growatt_ac_w') else '—' }} | {{ states('sensor.pv_audit_growatt_energy_today') ~ ' kWh' if has_value('sensor.pv_audit_growatt_energy_today') else '—' }} |
+| Pompa ciepła | {{ ((states('sensor.pompa_moc_chwilowa_liw_01')|float)*1000)|round(0) ~ ' W' if has_value('sensor.pompa_moc_chwilowa_liw_01') else '—' }} | {{ states('sensor.dobowe_zuzycie_pompa') ~ ' kWh' if has_value('sensor.dobowe_zuzycie_pompa') else '—' }} |
+| Klimatyzacja | {{ states('sensor.zamel_lew_01_electricity_meter_power_active_phase_1') ~ ' W' if has_value('sensor.zamel_lew_01_electricity_meter_power_active_phase_1') else '—' }} | {{ states('sensor.klimatyzacja_energia_dzis') ~ ' kWh' if has_value('sensor.klimatyzacja_energia_dzis') else '—' }} |
+
+**PV razem dzisiaj:** {{ states('sensor.pv_audit_produkcja_dzienna') ~ ' kWh' if has_value('sensor.pv_audit_produkcja_dzienna') else 'brak kompletnych danych' }}
+
+Źródło Growatt: {{ states('sensor.pv_audit_growatt_source') }}. Dane falowników mogą być niedostępne po zmroku. Pobór Taurona nie jest mierzony na żywo."""
+    grid=[{"type":"markdown","title":CARD,"content":card_content(p,verified)}]
+    if verified:
+        imp,exp=grid_ids(mid)
+        series=[(imp,"Pobór z sieci"),(exp,"Oddanie do sieci")]
+        grid.extend([graph("Sieć – 3 dni, godzinowo (kWh)",series,3,"hour"),
+                     graph("Sieć – ostatnie 30 dni (kWh/dobę)",series,30,"day"),
+                     graph("Sieć – ostatnie 12 miesięcy",series,365,"month")])
+    live=[{"type":"markdown","title":"Bieżąca energia","content":today}]
+    consumers=[]
+    series=[(e,n) for e,n in [(ZAMEL,"Pompa ciepła"),(AIR,"Klimatyzacja")] if stat_ok(meta,e)]
+    if series:
+        consumers.append(graph("Ogrzewanie – zużycie 14 dni",series,14,"day"))
+    rows=[{"entity":e,"name":n} for e,n in [
+        ("sensor.dobowe_zuzycie_pompa","Pompa dzisiaj"),
+        ("sensor.miesieczne_zuzycie_pompa","Pompa w tym miesiącu"),
+        ("sensor.klimatyzacja_energia_dzis","Klimatyzacja dzisiaj"),
+        ("sensor.klimatyzacja_energia_miesiac","Klimatyzacja w tym miesiącu")
+    ] if e in states]
+    if rows:
+        consumers.append({"type":"entities","title":"Ogrzewanie – liczniki","show_header_toggle":False,"entities":rows})
+    consumers.append({"type":"markdown","title":"Jak czytać dane","content":
+        "Sieć: rzeczywisty pobór i oddanie z Taurona, z opóźnieniem. "
+        "Pompa i klimatyzacja: osobne liczniki odbiorników, nie sumujemy ich ponownie z poborem z sieci. "
+        "Produkcja PV nie jest tym samym co eksport. Nie pokazujemy autokonsumpcji ani rocznego bilansu domu, "
+        "dopóki liczniki historyczne obu falowników nie będą uzgodnione. Koszty i opusty wymagają osobnych danych rozliczeniowych."})
+    out=copy.deepcopy(v)
+    # User explicitly requested replacing their own energy cards.
+    for key in ("cards","sections","badges","strategy","panel","type","max_columns","dense_section_placement"):
+        out.pop(key,None)
+    out.update({"type":"sections","max_columns":3,"sections":[
+        {"type":"grid","cards":[{"type":"heading","heading":title,"heading_style":"title"}]+group}
+        for title,group in [("Tauron – sieć",grid),("Fotowoltaika i pomiary na żywo",live),("Ogrzewanie",consumers)]
+    ]})
+    return out
+
+def custom_energy_target(dashboards, dashboard_entries):
+    exact={"energia","energy"}
+    named_dash={x.get("url_path") for x in dashboard_entries
+                if normalized(x.get("title","")).strip() in exact}
+    found=[]
+    for path,cfg in dashboards.items():
+        vs=cfg.get("views",[])
+        for i,v in enumerate(vs):
+            if not isinstance(v,dict) or v.get("subview") or any(c.get("title")==MARKER for c in cards(v)):
+                continue
+            if (normalized(v.get("title","")).strip() in exact
+                or normalized(v.get("path","")).strip() in exact
+                or (path in named_dash and len(vs)==1)):
+                found.append((path,i))
+    if len(found)==1:
+        return found[0]
+    print("Custom Energy view not uniquely identified; no destructive rebuild. Candidates:",len(found))
+    for path,i in found:
+        print("  candidate:",path or "lovelace",dashboards[path]["views"][i].get("title"))
+    return None
+
+def plan_rebuild(dashboards,entries,mid,p,verified,states,meta):
+    # Rebuild the custom Energy view and only append the dated summary to PV.
+    location=custom_energy_target(dashboards,entries)
+    new=copy.deepcopy(dashboards)
+    pv=[(path,i) for path,cfg in new.items() for i,v in enumerate(cfg.get("views",[]))
+        if isinstance(v,dict) and any(c.get("title")==MARKER for c in cards(v))]
+    if len(pv)==1:
+        path,i=pv[0]
+        v=new[path]["views"][i]
+        c={"type":"markdown","title":CARD,"content":card_content(p,verified)}
+        if not any(x.get("title")==CARD for x in cards(v)):
+            if v.get("type")=="sections" and isinstance(v.get("sections"),list):
+                v["sections"].append({"type":"grid","cards":[c]})
+            elif isinstance(v.get("cards"),list) and v.get("type","masonry")=="masonry":
+                v["cards"].append(c)
+    if location:
+        path,i=location
+        v=new[path]["views"][i]
+        new[path]["views"][i]=rebuild_energy_view(v,mid,p,verified,states,meta)
+        print("PLAN rebuild custom view:",path or "lovelace",v.get("title"),"path=",v.get("path"))
+    return [(path,old,new[path]) for path,old in dashboards.items() if old!=new[path]]
+
 def self_test():
     m="1234";p="sensor.tauron_amiplus_1234_";a,b=grid_ids(m)
     wrong=[{"type":"grid","stat_energy_from":"sensor.dts_energy_import_kwh",
@@ -477,14 +598,34 @@ def self_test():
     assert len(planned)==1 and len(planned[0][2]["views"][0]["cards"])==2
     assert dashboard_plan({"lovelace":planned[0][2]},p,True)==[]
     assert "PREFIX" not in card_content(p,True)
+    class MockWS:
+        def call(self,kind,**kwargs):
+            if kind=="config/entity_registry/get_entries":
+                return {e:{"device_id":"test-device"} for e in kwargs["entity_ids"]}
+            if kind=="config/device_registry/list":
+                return [{"id":"test-device","identifiers":[["tauron_amiplus","123_456_789"]]}]
+            raise AssertionError(kind)
+    st={p+suffix:{"state":"1","attributes":{"unit_of_measurement":"kWh"}}
+        for suffix in ("daily_energy_consumption","daily_energy_generation")}
+    assert meter(st,MockWS())==("123_456_789",p)
+    assert timestamp("2026-12-01T00:00:00+01:00")==timestamp(1796079600000)
+    cfg2={"lovelace":{"views":[{"title":"Energia","path":"energia","cards":[{"type":"markdown","content":"old"}]},
+           {"title":"Solar","path":"solar","cards":[{"type":"markdown","title":MARKER}]}]}}
+    planned=plan_rebuild(cfg2,[],"123_456_789",p,True,{},meta)
+    assert len(planned)==1
+    v=planned[0][2]["views"][0]
+    assert v["path"]=="energia" and v["type"]=="sections" and "cards" not in v
+    assert "tauron_importer:123_456_789_consumption" in json.dumps(v)
+    assert cfg2["lovelace"]["views"][0]["cards"][0]["content"]=="old"
+    assert plan_rebuild({"lovelace":planned[0][2]},[],"123_456_789",p,True,{},meta)==[]
     print("PASS: grid safeguards, duplicate prevention and dashboard tests")
 
-def run(apply):
+def run(apply,rebuild_custom=False):
     root=root_dir()
     states=get_states()
-    mid,p=meter(states)
     ws=WS()
     try:
+        mid,p=meter(states,ws)
         meta=stat_ids(ws)
         verified=check_hourly(ws,meta,mid,p,states)
         try:
@@ -505,7 +646,8 @@ def run(apply):
         if device!=prefs["device_consumption"]:
             changes["device_consumption"]=device
         dashboards=read_dashboards(ws,root)
-        plans=dashboard_plan(dashboards,p,verified)
+        plans=(plan_rebuild(dashboards,ws.call("lovelace/dashboards/list"),mid,p,verified,states,meta)
+               if rebuild_custom else dashboard_plan(dashboards,p,verified))
         print("Energy changes:",", ".join(changes) or "none","Dashboard changes:",len(plans))
         if not apply:
             print("AUDIT ONLY; no changes made")
@@ -556,11 +698,12 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--apply",action="store_true")
     p.add_argument("--self-test",action="store_true")
+    p.add_argument("--rebuild-custom-energy",action="store_true",help="Replace only the unambiguously identified custom Energy view, preserving other views")
     args=p.parse_args()
     try:
         self_test()
         if not args.self_test:
-            run(args.apply)
+            run(args.apply,args.rebuild_custom_energy)
     except Exception as exc:
         # Never print source data, authentication information or full server payloads.
         print("ERROR:",type(exc).__name__,str(exc),file=sys.stderr)
