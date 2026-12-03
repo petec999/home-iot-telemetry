@@ -564,7 +564,11 @@ def plan_rebuild(dashboards,entries,mid,p,verified,states,meta):
         path,i=pv[0]
         v=new[path]["views"][i]
         c={"type":"markdown","title":CARD,"content":card_content(p,verified)}
-        if not any(x.get("title")==CARD for x in cards(v)):
+        existing=[x for x in cards(v) if x.get("title")==CARD]
+        if len(existing)==1 and existing[0]=={"type":"markdown","title":CARD,"content":card_content(p,not verified)}:
+            # Update only our exact old generated card; preserve user-edited cards.
+            existing[0]["content"]=c["content"]
+        elif not existing:
             if v.get("type")=="sections" and isinstance(v.get("sections"),list):
                 v["sections"].append({"type":"grid","cards":[c]})
             elif isinstance(v.get("cards"),list) and v.get("type","masonry")=="masonry":
