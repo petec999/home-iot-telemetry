@@ -240,7 +240,7 @@ def stat_ids(ws):
 
 def stat_ok(meta,s):
     r=meta.get(s,{})
-    return bool(r.get("has_sum")) and r.get("unit_of_measurement")=="kWh"
+    return bool(r.get("has_sum")) and r.get("statistics_unit_of_measurement",r.get("unit_of_measurement"))=="kWh"
 
 def grid_ids(mid):
     return ["tauron_importer:"+mid+"_consumption","tauron_importer:"+mid+"_generation"]
@@ -468,7 +468,7 @@ def self_test():
     assert plan_grid(unknown,m,p,True)==unknown
     price=[{**wrong[0],"number_energy_price":1.0}]
     assert plan_grid(price,m,p,True)==price
-    meta={e:{"has_sum":True,"unit_of_measurement":"kWh"} for e in (SOLIS,GROTT,ZAMEL,AIR)}
+    meta={e:{"has_sum":True,"statistics_unit_of_measurement":"kWh"} for e in (SOLIS,GROTT,ZAMEL,AIR)}
     assert len(plan_solar([],meta))==2
     assert len(plan_devices([],meta))==2
     assert len(plan_devices([{"stat_consumption":ZAMEL},{"stat_consumption":AIR}],meta))==2
