@@ -396,8 +396,9 @@ def patch_connector(s):
     s=s.replace("async_create_clientsession(self._hass)","async_create_clientsession(self._hass, timeout=ClientTimeout(total=60))")
     s=replace_once(s,"        cached_data = self._cache.get_value(day, generation)\n",
         "        cached_data = self._cache.get_value(day, generation) if self._old_enough(day) else None\n")
-    s=replace_once(s,"        values = await self.get_chart_values(payload)\n        if values is not None:\n",
-        """        # Sequential and deliberately paced. Retry only one transient transport failure.
+    s=replace_once(s,'        self.log(f"Downloading daily data for day: {day_str}, generation: {generation}")\n        values = await self.get_chart_values(payload)\n        if values is not None:\n',
+        """        self.log(f"Downloading daily data for day: {day_str}, generation: {generation}")
+        # Sequential and deliberately paced. Retry only one transient transport failure.
         await asyncio.sleep(0.5)
         try:
             values = await self.get_chart_values(payload)
