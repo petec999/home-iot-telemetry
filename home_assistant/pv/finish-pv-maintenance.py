@@ -404,9 +404,9 @@ def automation_config():
                     "start_time":"{{ now().replace(month=1,day=1,hour=0,minute=0,second=0,microsecond=0).isoformat() }}",
                     "end_time":"{{ (today_at('00:00')-timedelta(seconds=1)).isoformat() }}",
                     "statistic_ids":list(IDS),"period":"day","types":["change"]},
-                    "response_variable":"rec"}],
-                 "else":[{"variables":{"rec":{"statistics":{}}}}]},
-                {"variables":{"solar":"{{ rec.statistics }}"}},action]}
+                    "response_variable":"rec"},
+                    {"variables":{"solar":"{{ rec.statistics }}"}},copy.deepcopy(action)],
+                 "else":[{"variables":{"solar":{}}},copy.deepcopy(action)]}]}
 
 def preflight_cache(ws,states):
     items=ws.call("input_text/list")
@@ -469,7 +469,7 @@ def transform(dashboards):
     if len(targets)!=1:
         raise RuntimeError("Merged PV view not uniquely identified; no dashboard edits")
     path,v=targets[0]
-    old=dashboard_card={"type":"markdown","title":NEW_CARD,"content":SUMMARY_CARD}
+    dashboard_card={"type":"markdown","title":NEW_CARD,"content":SUMMARY_CARD}
     changed=False
     for p in view_parents(v):
         cards=p.get("cards",[])
@@ -636,8 +636,9 @@ def self_test():
     assert aggregate({},day)["missing"]==2
     assert len(cache_value(r))<=255 and cache_value(r).startswith("pv1:")
     a=automation_config()
-    assert a["actions"][-1]["target"]["entity_id"]==CACHE
-    assert a["actions"][-1]["data"]["value"]==SUMMARY_TEMPLATE
+    for branch in ("then","else"):
+        assert a["actions"][-1][branch][-1]["target"]["entity_id"]==CACHE
+        assert a["actions"][-1][branch][-1]["data"]["value"]==SUMMARY_TEMPLATE
     fixture={"lovelace":{"views":[{"path":"default_view","title":"Fotowoltaika i energia","cards":[
         {"type":"markdown","title":"PV telemetry / Grott"},
         {"type":"entities","title":OLD_CARD,"entities":["sensor.produkcja_pv_miesieczna","sensor.produkcja_pv_roczna"]}]}]}}
