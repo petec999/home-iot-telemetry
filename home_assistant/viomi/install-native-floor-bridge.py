@@ -340,8 +340,25 @@ def install():
         with tempfile.TemporaryDirectory() as q:
             r=m.load_modules(Path(q));a,b=fc.read_saved(r,ROOT,'parter');print('PASS: archiwum parteru',fc.validate(a,b,'parter')['id'])
             pin_hosts(m,r);transport(m,r);print('PASS: SSH i tozsamosc robota')
-    scope={'__name__':'helper'};exec(compile(fetch(HELPER),HELPER,'exec'),scope)
-    ws=scope['WS']('supervisor',80,'/core/websocket')
+    helper_source=fetch(HELPER).decode('utf-8')
+    # The pinned shared helper uses "name" for the command argument.
+    # HA input_text/create also requires a payload field named "name".
+    signature='    def call(self, name, **kwargs):'
+    require(helper_source.count(signature)==1,'Nieoczekiwana sygnatura klienta WebSocket')
+    helper_source=helper_source.replace(signature,'    def call(self, name, /, **kwargs):',1)
+    scope={'__name__':'helper'};exec(compile(helper_source,HELPER,'exec'),scope)
+    # Test the actual downloaded client without opening a network connection.
+    client=scope['WS']
+    from types import SimpleNamespace
+    sent=[]
+    fake=SimpleNamespace(seq=0,send=sent.append,
+        recv=lambda:{'type':'result','id':1,'success':True,'result':{'id':'test'}})
+    result=client.call(fake,'input_text/create',name='Test',min=0,max=255,mode='text')
+    require(result=={'id':'test'} and sent==[{'type':'input_text/create','id':1,
+            'name':'Test','min':0,'max':255,'mode':'text'}],
+            'Test pola name klienta WebSocket nie przeszedl')
+    print('PASS: WebSocket input_text/create z polem name',flush=True)
+    ws=client('supervisor',80,'/core/websocket')
     try:
         require(ws.recv().get('type')=='auth_required','Blad WebSocket')
         ws.send({'type':'auth','access_token':token()})
