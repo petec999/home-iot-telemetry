@@ -21,7 +21,7 @@ CAP_URL='https://raw.githubusercontent.com/petec999/home-iot-telemetry/f96b53f22
 HELPER='https://raw.githubusercontent.com/petec999/home-iot-telemetry/626ae2ed0814cd77bfc86e7a2e741ba9db8aff0f/home_assistant/add-haierpi-views.py'
 MARK='// VIOMI_NATIVE_FLOOR_BRIDGE_V1'
 HOOK="bash -lc 'python3 /config/viomi-map-manager/floor-bridge.py --launch'"
-UI="\n// VIOMI_NATIVE_FLOOR_BRIDGE_V1\n(()=>{\nconst p=ViomiRoomMap.prototype,baseRender=p.renderRooms,baseMaps=p.renderRobotMaps,baseInit=p.initProfiles;\nconst REQ=\"input_text.viomi_floor_request\",STATUS=\"input_text.viomi_floor_status\";\nconst titles={parter:\"Parter\",pietro:\"Piętro\"};\nfunction legacy(c){return c.cfg?.entity===\"vacuum.viomi_v8_local\";}\nfunction status(c){\n  try{const x=JSON.parse(c._hass?.states?.[STATUS]?.state||\"{}\");\n    return x&&x.v===1&&Number.isFinite(x.t)?x:null;\n  }catch(e){return null;}\n}\nfunction healthy(s,now=Date.now()/1000){return !!s&&s.t<=now+10&&now-s.t<75;}\nfunction eligible(s,floor,v,now=Date.now()/1000){\n  if(!healthy(s,now)||s.b||s.p||!s[floor===\"parter\"?\"g\":\"u\"])return false;\n  const a=v?.attributes||{},b=a.battery_level;\n  return typeof b===\"number\"&&b>=30&&(floor===\"parter\"?v.state===\"docked\":v.state===\"idle\"&&a.charging===\"off\")&&\n      (s.a===floor||!!s.a||floor===\"parter\"&&s.c===1);\n}\nasync function request(c,op,floor){\n  if(c._nativeSending)return;\n  c._nativeSending=true;c._nativeAckUntil=Date.now()+15000;c.mapReview=true;c.renderRooms();\n  try{\n    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,10);\n    await c._hass.callService(\"input_text\",\"set_value\",{entity_id:REQ,value:JSON.stringify({op,f:floor||\"\",id,t:Math.floor(Date.now()/1000)})});\n    c._nativeRequestId=id;\n  }catch(e){c._nativeAckUntil=0;c._nativeError=\"Nie zlecono operacji: \"+(e?.message||\"sprawdź HA\");}\n  finally{c._nativeSending=false;c.renderRooms();}\n}\np.initProfiles=function(){\n  baseInit.call(this);\n  if(!legacy(this))return;\n  const b=document.createElement(\"button\");b.type=\"button\";b.textContent=\"Zapisz bieżącą mapę jako piętro\";\n  b.hidden=true;this.refreshMapsBtn.parentElement.append(b);this._nativeSave=b;\n  const title=this.switchGround.closest(\".profile\")?.querySelector(\"strong\");\n  if(title)title.textContent=\"Mapy kondygnacji · kopie w HA (SSH)\";\n  this.switchGround.onclick=()=>this._nativeChoose(\"parter\");\n  this.switchUpper.onclick=()=>this._nativeChoose(\"pietro\");\n  this.refreshMapsBtn.onclick=()=>request(this,\"refresh\",\"\");\n  this.confirmMapBtn.onclick=()=>{\n    const s=status(this);\n    if(!healthy(s)||s.b||s.p||!s.a||!this.loaded)return;\n    if(window.confirm(\"Czy widoczna mapa i fizyczne położenie odkurzacza odpowiadają kondygnacji \"+titles[s.a]+\"?\"))request(this,\"confirm\",s.a);\n  };\n  b.onclick=()=>{\n    const s=status(this);\n    if(!healthy(s)||s.b||s.p||s.c!==1||s.u||!this.loaded)return;\n    if(window.confirm(\"Czy aktualny obraz na pewno przedstawia piętro? Zapiszemy osobną natywną kopię z robota. Nie zmienimy mapy parteru.\"))request(this,\"save\",\"pietro\");\n  };\n};\np._nativeChoose=function(floor){\n  const s=status(this);\n  if(!eligible(s,floor,this.vac)||this._nativeSending)return;\n  let msg=\"Robot fizycznie znajduje się na kondygnacji \"+titles[floor]+\"? Załadować jej mapę? Sprzątanie nie zostanie uruchomione.\";\n  if(!s.a)msg+=\" Bieżąca mapa jest nierozpoznana. Zachowamy jej kopię dowodową, ale nie ma potwierdzenia, że można ją przywrócić.\";\n  if(!window.confirm(msg))return;\n  this.selected?.clear();this.zone=null;this.drag=null;this.savedZoneId=null;this.moveId=null;this.editMode=false;\n  request(this,\"switch\",floor);\n};\np.renderRooms=function(){\n  if(legacy(this)){\n    const s=status(this);\n    if(s&&s.k&&s.k===this._nativeRequestId)this._nativeAckUntil=0;\n    this.mapReview=!healthy(s)||!!s?.b||!!s?.p||!s?.a||s?.r!==0||!!this._nativeSending||Date.now()<(this._nativeAckUntil||0);\n    if(s?.a&&s.r===0&&!this.mapReview&&this.floor!==s.a){this.floor=s.a;this.refreshProfileContext(false);this.editorKey=\"\";}\n  }\n  return baseRender.call(this);\n};\np.renderRobotMaps=function(){\n  if(!legacy(this))return baseMaps.call(this);\n  if(!this.switchGround||!this._nativeSave)return;\n  const s=status(this),ok=healthy(s),v=this.vac,at=v?.attributes||{};\n  const waiting=!!this._nativeSending||Date.now()<(this._nativeAckUntil||0);\n  for(const [f,b,k] of [[\"parter\",this.switchGround,\"g\"],[\"pietro\",this.switchUpper,\"u\"]]){\n    b.textContent=titles[f]+(s?.[k]?(s.a===f?\" · w robocie\":\" · zapisana\"):\" · brak kopii\");\n    b.setAttribute(\"aria-pressed\",String(s?.a===f));\n    b.disabled=waiting||!eligible(s,f,v);\n  }\n  this.refreshMapsBtn.textContent=\"Sprawdź i zapisz stan mapy\";\n  this.refreshMapsBtn.disabled=!ok||!!s.b||!!s.p||waiting||![\"docked\",\"idle\"].includes(v?.state);\n  this.mapList.textContent=!ok?\"Obsługa SSH niedostępna lub uruchamiana.\":(s.i?\"ID mapy w robocie: \"+s.i+\" · \":\"\")+ \"Parter: \"+(s.g?\"kopia OK\":\"brak\")+\" · Piętro: \"+(s.u?\"kopia OK\":\"brak\");\n  this._nativeSave.hidden=!ok||s.c!==1||!!s.u||!!s.p;\n  this._nativeSave.disabled=waiting||!!s?.b||!this.loaded||![\"docked\",\"idle\"].includes(v?.state);\n  this.confirmMapBtn.hidden=!ok||!s.a||s.r!==1||!!s.p;\n  this.confirmMapBtn.disabled=waiting||!!s?.b||!this.loaded||![\"docked\",\"idle\"].includes(v?.state);\n  this.recoverMapBtn.hidden=true;\n  this.bindFloorBtn.disabled=true;\n  this.mapNoticeEl.textContent=this._nativeError||(waiting?\"Przyjmowanie zlecenia…\":!ok?\"Brak aktywnego mostka SSH. Nie uruchamiaj sprzątania z niesprawdzoną mapą.\":s.p?\"Przerwana transakcja. Nie uruchamiaj robota; odzyskanie przez Floor Control.\":s.b?\"Operacja SSH w toku – nie uruchamiaj robota.\":s.m||\"\");\n  if(ok&&!s.b&&!s.p&&typeof at.battery_level===\"number\"&&at.battery_level<30)\n    this.mapNoticeEl.textContent+=\" · Ładowanie: \"+at.battery_level+\"%; zmiana mapy od 30%.\";\n  if(ok&&!s.b&&!s.p&&s.u&&v?.state===\"docked\")\n    this.mapNoticeEl.textContent+=\" · Aby wgrać piętro, najpierw przenieś robota na piętro.\";\n};\n})();\n"
+UI="\n// VIOMI_NATIVE_FLOOR_BRIDGE_V1\n(()=>{\nconst p=ViomiRoomMap.prototype,baseRender=p.renderRooms,baseMaps=p.renderRobotMaps,baseInit=p.initProfiles;\nconst REQ=\"input_text.viomi_floor_request\",STATUS=\"input_text.viomi_floor_status\";\nconst titles={parter:\"Parter\",pietro:\"Piętro\"};\nfunction legacy(c){return c.cfg?.entity===\"vacuum.viomi_v8_local\";}\nfunction status(c){\n  try{const x=JSON.parse(c._hass?.states?.[STATUS]?.state||\"{}\");\n    return x&&x.v===1&&Number.isFinite(x.t)?x:null;\n  }catch(e){return null;}\n}\nfunction healthy(s,now=Date.now()/1000){return !!s&&s.t<=now+10&&now-s.t<75;}\nfunction eligible(s,floor,v,now=Date.now()/1000){\n  if(!healthy(s,now)||s.b||s.p||!s[floor===\"parter\"?\"g\":\"u\"])return false;\n  const a=v?.attributes||{},b=a.battery_level;\n  return typeof b===\"number\"&&b>=30&&(floor===\"parter\"?v.state===\"docked\":v.state===\"idle\"&&a.charging===\"off\")&&\n      (s.a===floor||!!s.a||floor===\"parter\"&&s.c===2);\n}\nasync function request(c,op,floor){\n  if(c._nativeSending)return;\n  c._nativeSending=true;c._nativeAckUntil=Date.now()+15000;c.mapReview=true;c.renderRooms();\n  try{\n    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,10);\n    await c._hass.callService(\"input_text\",\"set_value\",{entity_id:REQ,value:JSON.stringify({op,f:floor||\"\",id,t:Math.floor(Date.now()/1000)})});\n    c._nativeRequestId=id;\n  }catch(e){c._nativeAckUntil=0;c._nativeError=\"Nie zlecono operacji: \"+(e?.message||\"sprawdź HA\");}\n  finally{c._nativeSending=false;c.renderRooms();}\n}\np.initProfiles=function(){\n  baseInit.call(this);\n  if(!legacy(this))return;\n  const b=document.createElement(\"button\");b.type=\"button\";b.textContent=\"Zapisz bieżącą mapę jako piętro\";\n  b.hidden=true;this.refreshMapsBtn.parentElement.append(b);this._nativeSave=b;\n  const title=this.switchGround.closest(\".profile\")?.querySelector(\"strong\");\n  if(title)title.textContent=\"Mapy kondygnacji · kopie w HA (SSH)\";\n  this.switchGround.onclick=()=>this._nativeChoose(\"parter\");\n  this.switchUpper.onclick=()=>this._nativeChoose(\"pietro\");\n  this.refreshMapsBtn.onclick=()=>request(this,\"refresh\",\"\");\n  this.confirmMapBtn.onclick=()=>{\n    const s=status(this);\n    if(!healthy(s)||s.b||s.p||!s.a||!this.loaded)return;\n    if(window.confirm(\"Czy widoczna mapa i fizyczne położenie odkurzacza odpowiadają kondygnacji \"+titles[s.a]+\"?\"))request(this,\"confirm\",s.a);\n  };\n  b.onclick=()=>{\n    const s=status(this);\n    if(!healthy(s)||s.b||s.p||s.c!==1||s.u||!this.loaded)return;\n    if(window.confirm(\"Czy aktualny obraz na pewno przedstawia piętro? Zapiszemy osobną natywną kopię z robota. Nie zmienimy mapy parteru.\"))request(this,\"save\",\"pietro\");\n  };\n};\np._nativeChoose=function(floor){\n  const s=status(this);\n  if(!eligible(s,floor,this.vac)||this._nativeSending)return;\n  let msg=\"Robot fizycznie znajduje się na kondygnacji \"+titles[floor]+\"? Załadować jej mapę? Sprzątanie nie zostanie uruchomione.\";\n  if(!s.a)msg+=\" Bieżąca mapa jest nierozpoznana. Przed przywróceniem parteru zachowamy jej kopię dowodową, ale nie ma potwierdzenia, że piętro da się z niej przywrócić. Kontynuować?\";\n  if(!window.confirm(msg))return;\n  this.selected?.clear();this.zone=null;this.drag=null;this.savedZoneId=null;this.moveId=null;this.editMode=false;\n  request(this,s.a?\"switch\":\"restore\",floor);\n};\np.renderRooms=function(){\n  if(legacy(this)){\n    const s=status(this);\n    if(s&&s.k&&s.k===this._nativeRequestId)this._nativeAckUntil=0;\n    this.mapReview=!healthy(s)||!!s?.b||!!s?.p||!s?.a||s?.r!==0||!!this._nativeSending||Date.now()<(this._nativeAckUntil||0);\n    if(s?.a&&s.r===0&&!this.mapReview&&this.floor!==s.a){this.floor=s.a;this.refreshProfileContext(false);this.editorKey=\"\";}\n  }\n  return baseRender.call(this);\n};\np.renderRobotMaps=function(){\n  if(!legacy(this))return baseMaps.call(this);\n  if(!this.switchGround||!this._nativeSave)return;\n  const s=status(this),ok=healthy(s),v=this.vac,at=v?.attributes||{};\n  const waiting=!!this._nativeSending||Date.now()<(this._nativeAckUntil||0);\n  for(const [f,b,k] of [[\"parter\",this.switchGround,\"g\"],[\"pietro\",this.switchUpper,\"u\"]]){\n    b.textContent=titles[f]+(s?.[k]?(s.a===f?\" · w robocie\":\" · zapisana\"):\" · brak kopii\");\n    b.setAttribute(\"aria-pressed\",String(s?.a===f));\n    b.disabled=waiting||!eligible(s,f,v);\n  }\n  this.refreshMapsBtn.textContent=\"Sprawdź i zapisz stan mapy\";\n  this.refreshMapsBtn.disabled=!ok||!!s.b||!!s.p||waiting||![\"docked\",\"idle\"].includes(v?.state);\n  this.mapList.textContent=!ok?\"Obsługa SSH niedostępna lub uruchamiana.\":(s.i?\"ID mapy w robocie: \"+s.i+\" · \":\"\")+ \"Parter: \"+(s.g?\"kopia OK\":\"brak\")+\" · Piętro: \"+(s.u?\"kopia OK\":\"brak\");\n  this._nativeSave.hidden=!ok||s.c!==1||!!s.u||!!s.p;\n  this._nativeSave.disabled=waiting||!!s?.b||!this.loaded||![\"docked\",\"idle\"].includes(v?.state);\n  this.confirmMapBtn.hidden=!ok||!s.a||s.r!==1||!!s.p;\n  this.confirmMapBtn.disabled=waiting||!!s?.b||!this.loaded||![\"docked\",\"idle\"].includes(v?.state);\n  this.recoverMapBtn.hidden=true;\n  this.bindFloorBtn.disabled=true;\n  this.mapNoticeEl.textContent=this._nativeError||(waiting?\"Przyjmowanie zlecenia…\":!ok?\"Brak aktywnego mostka SSH. Nie uruchamiaj sprzątania z niesprawdzoną mapą.\":s.p?\"Przerwana transakcja. Nie uruchamiaj robota; odzyskanie przez Floor Control.\":s.b?\"Operacja SSH w toku – nie uruchamiaj robota.\":s.m||\"\");\n  if(ok&&!s.b&&!s.p&&typeof at.battery_level===\"number\"&&at.battery_level<30)\n    this.mapNoticeEl.textContent+=\" · Ładowanie: \"+at.battery_level+\"%; zmiana mapy od 30%.\";\n  if(ok&&!s.b&&!s.p&&s.u&&v?.state===\"docked\")\n    this.mapNoticeEl.textContent+=\" · Aby wgrać piętro, najpierw przenieś robota na piętro.\";\n};\n})();\n"
 
 def require(ok,msg):
     if not ok: raise RuntimeError(msg)
@@ -84,6 +84,7 @@ def parse_request(raw,now,old):
     if type(x['t']) is not int or not now-35<=x['t']<=now+10:return None
     if x['op']=='refresh' and x['f']=='':return x
     if x['op']=='save' and x['f']=='pietro':return x
+    if x['op']=='restore' and x['f']=='parter':return x
     if x['op'] in ('switch','confirm') and x['f'] in ('parter','pietro'):return x
     return None
 
@@ -204,7 +205,7 @@ class Bridge:
         a=state()
         require(type(a['battery']) in (int,float) and a['battery']>=30,'Bateria ponizej 30%; nie zmieniam mapy')
         require(a['firmware']=='3.5.3_0017','Inny firmware')
-        if self.target=='parter':require(a['state']=='docked' and a['charging']=='on','Parter: robot musi ladowac sie w bazie')
+        if self.target=='parter':require(a['state']=='docked','Parter: robot musi byc w bazie')
         else:require(a['state']=='idle' and a['charging']=='off','Pietro: robot musi stac poza baza')
     def job(self,x):
         self.archives()
@@ -228,7 +229,7 @@ class Bridge:
                 require(self.s['a']==f,'Mapa zmienila sie')
                 self.s['r']=0;self.s['m']='Mapa '+f+' potwierdzona.'
                 return
-            require(op=='switch','Nieznana operacja')
+            require(op in ('switch','restore'),'Nieznana operacja')
             require(self.s['g' if f=='parter' else 'u'],'Brak kopii kondygnacji')
             self.target=f
             try:
@@ -239,9 +240,10 @@ class Bridge:
                 if self.s['a']==f:
                     self.s['m']='Wlasciwa mapa jest juz w robocie. Potwierdz obraz.'
                     return
-                require(bool(self.s['a']),'Najpierw zapisz/zweryfikuj biezaca mape; nie nadpisuje nierozpoznanej')
+                emergency=op=='restore' and f=='parter' and not self.s['a'] and self.s['c']==2
+                require(bool(self.s['a']) or emergency,'Najpierw zapisz/zweryfikuj biezaca mape; nie nadpisuje nierozpoznanej')
                 self.fc.docked=self.guard
-                self.fc.run_switch(self.m,self.r,ROOT,f)
+                self.fc.run_switch(self.m,self.r,ROOT,f,emergency=emergency)
                 self.archives();self.capture()
                 require(self.s['a']==f,'Niepotwierdzona mapa po przelaczeniu')
             finally:
@@ -295,9 +297,16 @@ def worker():
     with (BASE/'bridge.lock').open('a') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return
-        fc=module(CONTROL,'fc');m=module(CAP,'cap')
-        with tempfile.TemporaryDirectory() as d:
-            r=m.load_modules(Path(d));Bridge(fc,m,r).loop()
+        # The add-on may start before Core. Do not lose the bridge on that race.
+        while True:
+            try:
+                get_text(REQ);get_text(STAT)
+                fc=module(CONTROL,'fc');m=module(CAP,'cap')
+                with tempfile.TemporaryDirectory() as d:
+                    r=m.load_modules(Path(d));Bridge(fc,m,r).loop()
+            except Exception as e:
+                print('Mostek: ponawiam po bledzie',type(e).__name__,flush=True)
+                time.sleep(15)
 
 def selftest():
     n=12345678;x={'op':'switch','f':'parter','id':'abcdef123456','t':n}
@@ -306,6 +315,8 @@ def selftest():
     assert parse_request(json.dumps(x),n+100,'') is None
     assert parse_request(json.dumps({**x,'f':'../etc'}),n,'') is None
     assert parse_request(json.dumps({**x,'op':'reboot'}),n,'') is None
+    assert parse_request(json.dumps({**x,'op':'restore','f':'parter'}),n,'')
+    assert parse_request(json.dumps({**x,'op':'restore','f':'pietro'}),n,'') is None
     assert parse_request(json.dumps({**x,'extra':1}),n,'') is None
     assert parse_request(json.dumps({**x,'op':'save','f':'pietro'}),n,'')
     s={'g':4294967295,'u':4294967295,'a':'pietro','i':4294967295,'c':1,'b':1,'p':1,'r':1,'k':'a'*25,'m':'ż'*200}
@@ -373,7 +384,15 @@ def install():
             try:get_text(REQ);get_text(STAT);break
             except Exception:time.sleep(1)
         else:raise RuntimeError('Helpery niedostepne')
-        launch()
+        launched=int(time.time());launch()
+        for _ in range(25):
+            try:
+                report=json.loads(get_text(STAT))
+                if report.get('v')==1 and report.get('g') and report.get('t',0)>=launched-1:break
+            except Exception:pass
+            time.sleep(1)
+        else:raise RuntimeError('Brak potwierdzenia mostka; karta niezmieniona. Log: '+str(BASE/'bridge.log'))
+        print('PASS: mostek odpowiada przez HA',flush=True)
         import hashlib
         version=RESOURCE+'?v=native-floors-'+hashlib.sha256(new.encode()).hexdigest()[:10]
         require(CARD.read_text(encoding='utf-8')==old,'Karta zmieniona rownoczesnie')
