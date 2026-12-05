@@ -160,22 +160,40 @@ def docked(m,after=0,need_map=True):
     token=os.environ.get('SUPERVISOR_TOKEN') or os.environ.get('HA_TOKEN')
     require(bool(token),'Brak API HA')
     base='http://supervisor/core/api' if os.environ.get('SUPERVISOR_TOKEN') else 'http://homeassistant:8123/api'
-    headers={'Authorization':'Bearer '+token}
+    headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'}
     opener=urllib.request.build_opener(m.NoRedirect())
-    requested=time.time()
-    refresh=urllib.request.Request(base+'/services/homeassistant/update_entity',
-        data=json.dumps({'entity_id':m.ENTITY}).encode('utf-8'),
-        headers={**headers,'Content-Type':'application/json'},method='POST')
-    # Equal coordinator data need not be published during ordinary polling.
-    # Explicitly refresh and require a new report instead of trusting an old state.
-    with opener.open(refresh,timeout=45) as f: f.read(256*1024)
-    req=urllib.request.Request(base+'/states/'+m.ENTITY,headers=headers)
-    with opener.open(req,timeout=15) as f: d=json.loads(f.read(256*1024))
-    attrs=d.get('attributes',{})
-    require(d['state']=='docked' and attrs.get('firmware')=='3.5.3_0017','Robot nie jest w bazie lub brak firmware 0017')
-    if need_map: require(attrs.get('has_map') in ('on',True,1),'Brak mapy w HA')
-    updated=datetime.fromisoformat(d.get('last_reported') or d['last_updated']).timestamp()
-    require(updated>=max(after,requested-2,time.time()-150),'Stan HA nie jest swiezy po wymuszonym odczycie')
+    require(m.ENTITY=='vacuum.viomi_v8_local','Nieznana encja Viomi')
+    template="""{% set e = states.vacuum.viomi_v8_local %}
+{{ dict(now=as_timestamp(now()), reported=as_timestamp(e.last_reported,0),
+state=e.state, firmware=e.attributes.get('firmware'),
+has_map=e.attributes.get('has_map'), charging=e.attributes.get('charging')) | to_json }}"""
+    def post(path,data,timeout):
+        req=urllib.request.Request(base+path,data=json.dumps(data).encode('utf-8'),
+                                   headers=headers,method='POST')
+        with opener.open(req,timeout=timeout) as f:
+            return f.read(256*1024)
+    def read_state():
+        return json.loads(post('/template',{'template':template},15))
+    before=read_state()
+    require(abs(before['now']-time.time())<10,'Roznica zegarow HA/terminala przekracza 10 s')
+    # The coordinator may debounce requests. Require an actual new HA report,
+    # not last_updated (which is unchanged when all attributes are equal).
+    for attempt in range(3):
+        post('/services/homeassistant/update_entity',{'entity_id':m.ENTITY},45)
+        for wait in range(5):
+            d=read_state()
+            require(d['state']=='docked' and d['firmware']=='3.5.3_0017',
+                    'Robot nie jest w bazie lub brak firmware 0017')
+            if need_map:
+                require(d['has_map'] in ('on',True,1),'Brak mapy w HA')
+            if (d['reported']>before['reported'] and
+                d['reported']>=max(after-2,before['now']-2,d['now']-150) and
+                d['reported']<=d['now']+2):
+                print('PASS: swiezy raport HA, docked; wiek %.1f s' % (d['now']-d['reported']),flush=True)
+                return
+            time.sleep(2)
+    raise RuntimeError('Brak nowego raportu HA: przed=%s, po=%s, teraz=%s' %
+                       (before['reported'],d['reported'],d['now']))
 
 
 def reboot(t):
