@@ -1,4 +1,8 @@
-# Home Assistant · Stable diagnostics and Adaptive preview
+# Home Assistant
+
+Aktualny katalog: [Viomi](viomi/) · [PV](pv/) · [HaierPi / CO / CWU](haierpi/) · [Airwell/Midea](climate/) · [checkpointy](../checkpoints/). Wspólny pulpit, diagnostyka, historia, dostęp i kopie konfiguracji pozostają tutaj. Poniższe instrukcje opisują wcześniejsze wdrożenia. Nie uruchamiaj ich automatycznie w aktualnej instalacji; korzystaj z przypiętych wersji.
+
+## Dokumentacja dotychczasowych wdrożeń
 
 ## Stały dostęp przez tunel
 
@@ -110,3 +114,4 @@ curl -fsSL https://raw.githubusercontent.com/petec999/home-iot-telemetry/main/ho
 ```
 
 Skrypt zastępuje wcześniejszą kartę sterowania kartą wyłącznie do odczytu. W istniejącej zakładce `pompa-ciepla` pokazuje stan A4A, liczbę załączeń, obserwowany czas pracy oraz wykres 48 h. Rozpoznaje encje po MQTT unique_id; brak wymaganej encji powoduje przerwanie bez zapisu. Nie zmienia automatyki, nie wysyła poleceń, nie wymaga restartu HA. A4A to sygnał sterownika, nie pomiar poboru energii. Własne sterowanie A04 wycofano; osobna grzałka CWU nie została rozpoznana.
+

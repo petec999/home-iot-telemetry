@@ -1,4 +1,28 @@
-# Viomi V8 — podgląd zapisanych pięter
+# Viomi V8 (firmware 3.5.3_0017)
+
+## Aktualny stan 05.12.2026
+
+- Natywne archiwum parteru zostało sprawdzone; odtworzenie tych samych plików po restarcie potwierdzone.
+- Mostek SSH rozpoznaje mapę parteru. **Obraz z niezależnej integracji chmurowej może nadal pokazywać inną kondygnację**, także przy prawidłowej natywnej mapie. Nie potwierdzaj obrazu i nie zaczynaj sprzątania na niezgodnej mapie.
+- Natywna kopia piętra i test odtworzenia różnych map pozostają niepotwierdzone.
+- Edytor dodatkowych pomieszczeń 0.1.14 jest kandydatem migracji, nie potwierdzonym wdrożeniem.
+
+## Moduły
+
+| Moduł | Plik |
+|---|---|
+| Lokalna integracja | [install-viomi-local.py](install-viomi-local.py) |
+| Karta mapy | [install-interactive-map.py](install-interactive-map.py) |
+| Odczyt natywnych map | [viomi-native-ssh-capture.py](viomi-native-ssh-capture.py) |
+| Bezpieczne transakcje map | [viomi-floor-control.py](viomi-floor-control.py) |
+| Mostek przycisków HA | [install-native-floor-bridge.py](install-native-floor-bridge.py) |
+| Dodatkowe pokoje | [install-viomi-areas-0.1.14.py](install-viomi-areas-0.1.14.py) |
+| Pozycja i status | [install-direct-position-15s.py](install-direct-position-15s.py) · [install-error-code-fix.py](install-error-code-fix.py) |
+| Badania | [V8-map-restore-research.md](V8-map-restore-research.md) |
+
+[Checkpoint 2026.12.05-1](../../checkpoints/2026.12.05-1/) — pojedyncze migracje, nie instalacja od zera. Pliki prywatnych map pozostają na HA.
+
+## Archiwalne podglądy PNG/SVG
 
 Wskaż plik eksportu parteru lub piętra. Do wykonania podglądu wystarcza terminal z Pythonem 3 i dwa pliki z tej samej wersji repozytorium: `audit-map-sections.py` i `viomi_archive_preview.py`, umieszczone obok siebie. Renderowanie odbywa się lokalnie, także po odłączeniu robota. Skrypt otwiera archiwa wyłącznie do odczytu.
 
@@ -30,7 +54,7 @@ python3 /config/viomi-tools/audit-map-sections.py \
 
 Ponowne uruchomienie pomija identyczne wyniki. Jeśli nazwa celu jest zajęta przez inny plik, wybierz nowy katalog wyjściowy. Dotychczasowy raport JSON uzyskasz, podając jeden plik bez opcji `--preview-dir`.
 
-**Przywracanie mapy do Viomi V8 pozostaje niepotwierdzone.** Obrazy przedstawiają stan z chwili eksportu. Wygenerowanie lub otwarcie podglądu nie wysyła poleceń do robota.
+**PNG/SVG nie przywracają mapy nawigacyjnej. Odtworzenie tej samej natywnej mapy potwierdzono; odtworzenie różnych map pozostaje otwarte.** Obrazy przedstawiają stan z chwili eksportu. Wygenerowanie lub otwarcie podglądu nie wysyła poleceń do robota.
 
 ## Testy
 
@@ -42,3 +66,4 @@ python3 -m unittest discover -s tests -p 'test_viomi_archive_preview.py' -v
 ```
 
 Testy generują archiwa w katalogu tymczasowym. Orientacja siatki, kody komórek oraz przeliczenie współrzędnych stref opierają się na [referencyjnym parserze Viomi](https://github.com/PiotrMachowski/Python-package-vacuum-map-parser-viomi).
+

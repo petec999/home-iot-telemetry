@@ -1,0 +1,82 @@
+{
+  "version": "2026.12.05-1",
+  "source_commit": "81765729e4ecc54753537671570fd2e2f7f40e5e",
+  "classification": "development-checkpoint",
+  "recipes": {
+    "viomi-error-codes": {
+      "path": "home_assistant/viomi/install-error-code-fix.py",
+      "status": "Odczyt stanu po wdrożeniu potwierdzony; restart Core dla nowego dekodera.",
+      "check": [],
+      "blob": "6f3e55b152fdd293f1e2bfac13d3d98bd5897db7",
+      "apply": [
+        "--apply"
+      ]
+    },
+    "viomi-position": {
+      "path": "home_assistant/viomi/install-direct-position-15s.py",
+      "status": "Kandydat; częstotliwość i zgodność geometrii do sprawdzenia.",
+      "check": [
+        "--self-test"
+      ],
+      "blob": "d273ef3aee3b0ba556ecdcff715cbd3bc51efea9",
+      "apply": [
+        "--apply"
+      ]
+    },
+    "viomi-floor-bridge": {
+      "path": "home_assistant/viomi/install-native-floor-bridge.py",
+      "status": "Mostek działa; różne mapy i zgodność obrazu NIEpotwierdzone. Nie uruchamiać podczas sprzątania.",
+      "check": [
+        "--self-test"
+      ],
+      "blob": "d6ca421189c98d4c3bd1ae0bcd0ddc85cec32430",
+      "apply": [
+        "--apply"
+      ]
+    },
+    "viomi-rooms": {
+      "path": "home_assistant/viomi/install-viomi-areas-0.1.14.py",
+      "status": "Migracja 0.1.13/0.1.14; wdrożenie niepotwierdzone; poprawna mapa jest warunkiem sterowania.",
+      "check": [
+        "--self-test"
+      ],
+      "blob": "dc7f79918d3be258fa4c542fc130ab09f736b87d",
+      "apply": [
+        "--apply"
+      ]
+    },
+    "pv-tiles": {
+      "path": "home_assistant/pv/fix-overview-pv-tiles.py",
+      "status": "Kafelki 0 W i 2,9 kWh potwierdzone 05.12; bez zmiany historii energii.",
+      "check": [
+        "--self-test"
+      ],
+      "blob": "ee2c7aad5466dbcb97f78634f0a29d6607451d30",
+      "apply": [
+        "--apply"
+      ]
+    },
+    "pv-maintenance": {
+      "path": "home_assistant/pv/finish-pv-maintenance.py",
+      "status": "Migracja istniejącego PV; nie uruchamiać automatycznie po pv-tiles.",
+      "check": [
+        "--self-test"
+      ],
+      "blob": "893edafda8d8b558856e88fadabf36f7cedd22ff",
+      "apply": [
+        "--apply"
+      ]
+    },
+    "haier-adaptive-audit": {
+      "path": "home_assistant/install-haier-adaptive-audit.py",
+      "status": "Karta diagnostyczna HA, nie aktualizacja oprogramowania NanoPi.",
+      "check": [
+        "--self-test"
+      ],
+      "blob": "d63fc4f002d44d040fa89f3aa13f227ccc0e66d0",
+      "apply": [
+        "--apply"
+      ]
+    }
+  }
+}
