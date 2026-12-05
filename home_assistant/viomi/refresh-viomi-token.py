@@ -20,6 +20,13 @@ def parse_token(raw):
         value = raw.strip().decode('ascii').lower()
     elif len(raw) == 16:
         value = raw.hex()
+    elif raw.endswith((b'\r\n', b'\n', b'\r')):
+        # Stock Viomi V8 0017 writes 16 printable ASCII token bytes
+        # followed by a line terminator. Encode the bytes, not the terminator.
+        line = raw[:-2] if raw.endswith(b'\r\n') else raw[:-1]
+        if len(line) != 16 or not all(32 <= x <= 126 for x in line):
+            raise ValueError('Nieznany format device.token')
+        value = line.hex()
     else:
         raise ValueError('Nieznany format device.token')
     if value in ('0' * 32, 'f' * 32):
@@ -101,7 +108,15 @@ def selftest():
     a, b = '12' * 16, '34' * 16
     assert parse_token(bytes.fromhex(a)) == a
     assert parse_token((a.upper() + '\n').encode()) == a
-    for raw in (b'', b'bad', b'\x00' * 16, b'ff' * 16):
+    sample = b'Ab9-xy_Q!2345678'
+    assert len(sample) == 16
+    for ending in (b'', b'\n', b'\r\n', b'\r'):
+        assert parse_token(sample + ending) == sample.hex()
+    # Do not strip a real byte from a binary token.
+    binary = bytes(range(1, 16)) + b'\n'
+    assert parse_token(binary) == binary.hex()
+    for raw in (b'', b'bad', b'\x00' * 16, b'ff' * 16,
+                sample + b'x', sample + b'\n\n', b'\x01' * 16 + b'\n'):
         try:
             parse_token(raw)
         except ValueError:
