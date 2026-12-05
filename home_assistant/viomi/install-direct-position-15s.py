@@ -70,7 +70,7 @@ def selftest():
     for old in (PREVIOUS_V1,PREVIOUS_V2):
         assert transform_js(mock.replace(CLASS,old+CLASS).replace(ANCHOR,NEW))==new
     assert new.replace(HELPERS,'',1).replace(NEW,ANCHOR,1)==mock
-    sample='import time\nfrom datetime import timedelta\nREAD_ERRORS=(ValueError,TypeError,OSError)\nclass Test:\n    def _poll(self):\n        data={"activity":self.activity}\n        if True:\n'+OLD_POSE+'        return data\n    async def _async_update_data(self):\n        if True:\n            if True:\n'+OLD_REFRESH+'\n'
+    sample='import time\nfrom datetime import timedelta\nREAD_ERRORS=(ValueError,TypeError,OSError)\nclass Test:\n    def _poll(self):\n        data={"activity":self.activity}\n        if True:\n            pass\n'+OLD_POSE+'        return data\n    async def _async_update_data(self):\n        if True:\n            if True:\n'+OLD_REFRESH+'\n'
     patched=transform_coord(sample)
     assert transform_coord(patched)==patched
     import asyncio
