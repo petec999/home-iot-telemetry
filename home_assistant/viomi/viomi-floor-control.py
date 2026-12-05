@@ -160,13 +160,22 @@ def docked(m,after=0,need_map=True):
     token=os.environ.get('SUPERVISOR_TOKEN') or os.environ.get('HA_TOKEN')
     require(bool(token),'Brak API HA')
     base='http://supervisor/core/api' if os.environ.get('SUPERVISOR_TOKEN') else 'http://homeassistant:8123/api'
-    req=urllib.request.Request(base+'/states/'+m.ENTITY,headers={'Authorization':'Bearer '+token})
-    with urllib.request.build_opener(m.NoRedirect()).open(req,timeout=15) as f: d=json.loads(f.read(256*1024))
+    headers={'Authorization':'Bearer '+token}
+    opener=urllib.request.build_opener(m.NoRedirect())
+    requested=time.time()
+    refresh=urllib.request.Request(base+'/services/homeassistant/update_entity',
+        data=json.dumps({'entity_id':m.ENTITY}).encode('utf-8'),
+        headers={**headers,'Content-Type':'application/json'},method='POST')
+    # Equal coordinator data need not be published during ordinary polling.
+    # Explicitly refresh and require a new report instead of trusting an old state.
+    with opener.open(refresh,timeout=45) as f: f.read(256*1024)
+    req=urllib.request.Request(base+'/states/'+m.ENTITY,headers=headers)
+    with opener.open(req,timeout=15) as f: d=json.loads(f.read(256*1024))
     attrs=d.get('attributes',{})
     require(d['state']=='docked' and attrs.get('firmware')=='3.5.3_0017','Robot nie jest w bazie lub brak firmware 0017')
     if need_map: require(attrs.get('has_map') in ('on',True,1),'Brak mapy w HA')
     updated=datetime.fromisoformat(d.get('last_reported') or d['last_updated']).timestamp()
-    require(updated>=max(after,time.time()-150),'Stan HA nie jest swiezy')
+    require(updated>=max(after,requested-2,time.time()-150),'Stan HA nie jest swiezy po wymuszonym odczycie')
 
 
 def reboot(t):
