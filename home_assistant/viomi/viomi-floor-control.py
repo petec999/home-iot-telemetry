@@ -156,7 +156,7 @@ def enabled(r,t):
 def quiet(r,t): remote(r,t,'set -eu\n'+GUARD+'\necho QUIET\n')
 
 
-def docked(m,after=0,need_map=True):
+def docked(m,after=0,need_map=True,off_dock=False):
     token=os.environ.get('SUPERVISOR_TOKEN') or os.environ.get('HA_TOKEN')
     require(bool(token),'Brak API HA')
     base='http://supervisor/core/api' if os.environ.get('SUPERVISOR_TOKEN') else 'http://homeassistant:8123/api'
@@ -166,7 +166,8 @@ def docked(m,after=0,need_map=True):
     template="""{% set e = states.vacuum.viomi_v8_local %}
 {{ dict(now=as_timestamp(now()), reported=as_timestamp(e.last_reported,0),
 state=e.state, firmware=e.attributes.get('firmware'),
-has_map=e.attributes.get('has_map'), charging=e.attributes.get('charging')) | to_json }}"""
+has_map=e.attributes.get('has_map'), charging=e.attributes.get('charging'),
+error_code=e.attributes.get('error_code')) | to_json }}"""
     def post(path,data,timeout):
         req=urllib.request.Request(base+path,data=json.dumps(data).encode('utf-8'),
                                    headers=headers,method='POST')
@@ -182,14 +183,19 @@ has_map=e.attributes.get('has_map'), charging=e.attributes.get('charging')) | to
         post('/services/homeassistant/update_entity',{'entity_id':m.ENTITY},45)
         for wait in range(5):
             d=read_state()
-            require(d['state']=='docked' and d['firmware']=='3.5.3_0017',
-                    'Robot nie jest w bazie lub brak firmware 0017')
+            require(d['firmware']=='3.5.3_0017','Brak potwierdzenia firmware 0017')
+            if off_dock:
+                require(d['state']=='idle' and d['charging']=='off' and
+                        d['error_code'] in (0,2103,2104,2105,2110),
+                        'Na pietrze robot musi zakonczyc sprzatanie: idle, bez ladowania i bledu')
+            else:
+                require(d['state']=='docked','Robot musi pozostawac w bazie')
             if need_map:
                 require(d['has_map'] in ('on',True,1),'Brak mapy w HA')
             if (d['reported']>before['reported'] and
                 d['reported']>=max(after-2,before['now']-2,d['now']-150) and
                 d['reported']<=d['now']+2):
-                print('PASS: swiezy raport HA, docked; wiek %.1f s' % (d['now']-d['reported']),flush=True)
+                print('PASS: swiezy raport HA, %s; wiek %.1f s' % (d['state'],d['now']-d['reported']),flush=True)
                 return
             time.sleep(2)
     raise RuntimeError('Brak nowego raportu HA: przed=%s, po=%s, teraz=%s' %
@@ -344,7 +350,15 @@ def main():
             require(not (ROOT/'pending.json').exists(),'Najpierw odzyskaj przerwana operacje')
             floor='parter' if args.action=='prepare' else 'pietro'
             require(args.physical_floor==floor,'Potwierdz fizyczna kondygnacje --physical-floor '+floor)
-            docked(m);t=m.ssh_transport(r);a,b=r.c.collect(t,floor);docked(m)
+            # Read-only upstairs capture, with the physical floor confirmed by operator.
+            # Never weaken the docked guard for switch/restore/recover here.
+            off_dock=floor=='pietro'
+            docked(m,off_dock=off_dock);t=m.ssh_transport(r)
+            if off_dock:
+                require(enabled(r,t),'Robot jest w trybie serwisowym')
+                time.sleep(8)
+                docked(m,off_dock=True)
+            a,b=r.c.collect(t,floor);docked(m,off_dock=off_dock)
             v=validate(a,b,floor)
             if floor=='parter':
                 old,ob=r.c.read_bundle(ORIGINAL);validate(old,ob,'parter');verify_same(a,old)
