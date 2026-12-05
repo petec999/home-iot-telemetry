@@ -149,3 +149,20 @@ An offline candidate decoder was written and tested on synthetic nested MRPT obj
 - set_cardoper dispatches card-cleaning control messages, not a proven map restore operation (parseCardOperReq at 0x38a108, handler symbol CAppCleanState::handleCardCleanControlReq at 0x2d9208).
 
 Decision: prioritize a private, read-only snapshot of the live native files via an already authorized access method. Do not send unknown map commands or modify firmware. Even a structurally consistent candidate set is not proof of complete restoration. Need actual files and a controlled restore validation with localization, boundaries and rooms before floor-switch controls are enabled.
+
+
+## 2026-12-05: live restriction readback and mixed set_wall round trip — PASS
+
+User-supplied HA terminal output is the evidence for the live test. The read-only [audit-wall-readback.py](https://github.com/petec999/home-iot-telemetry/blob/170af0d9628bad0b274ba9fbc22e0b116663fc0b/home_assistant/viomi/audit-wall-readback.py) distinguished an explicitly present empty restriction section from an absent section. A subsequent export from the same nonzero map ID contained five line records with distinct record IDs but only two distinct line geometries (multiplicities 3 and 2). Preserve multiplicity; do not deduplicate automatically.
+
+The user then added a rectangular restriction in Mi Home and ran [test-mixed-walls.py](https://github.com/petec999/home-iot-telemetry/blob/9b934c7a4e5d4055383b51f1b247c52be997d227/home_assistant/viomi/test-mixed-walls.py) with --apply and explicit TEST confirmation. The terminal reported:
+
+- Existing lines: 5; rectangles: 1.
+- Plan: 6 -> 8 -> 6.
+- Verified: 8 records.
+- Verified: 6 records.
+- PASS: line AND rectangle round trip, geometry and counts restored. Navigation enforcement not tested.
+
+This is live evidence that the local HA/MiIO set_wall path accepts both types (type 2 line, type 1 axis-aligned rectangle) in a single replacement list on this unit, and that subsequent cloud map readback reported the expected geometry and multiplicity. The test only duplicated existing shapes, then restored the original geometry/count. It did not establish exact record identity preservation, new barrier geometry enforcement during motion, power-loss persistence, or safe automatic restoration while another client edits a map. No cleaning was started by the test. The user's raw maps and transaction journal remain private on HA, not in this repository.
+
+Next implementation gate: use named, floor-bound temporary restrictions alongside a complete validated baseline; refuse unsupported opaque metadata or missing restriction sections; serialize transactions; persist original state and intent before any write; require verified fresh readback before start; restore only on the same confirmed map and expected restriction set after a verified cleaning lifecycle. If uncertain, block further managed writes and retain recovery state. Test an actually new line and rectangle on a safe supervised flat area, independently of any stairs or hazards, before treating the restrictions as demonstrated during cleaning. This result is independent of native SLAM/map switching and does not prove two-floor restore.
