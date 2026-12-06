@@ -1,5 +1,7 @@
 # Viomi V8 — Local Map Manager for Home Assistant
 
+> **Public release lane:** start with the [English documentation and portable offline toolkit](public/README.md). Only the explicit candidate allowlist is intended for independent review. The research and legacy installation files below remain for context; they are not a public installer or a sanitized distribution.
+
 Lokalne narzędzia diagnostyczne, telemetria, interaktywna mapa i archiwizacja map robota Viomi V8 z fabrycznym firmware **3.5.3_0017**. Celem jest powtarzalne zarządzanie kondygnacjami, pokojami oraz ograniczeniami sprzątania bez wymiany firmware.
 
 **Status: development / stabilizacja.** Nie jest to jeszcze uniwersalny komponent HACS ani potwierdzony instalator od zera. Aktualny zestaw źródeł powstał w wyniku rozwoju konkretnej działającej instalacji HA.
