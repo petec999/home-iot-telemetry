@@ -1,26 +1,54 @@
-# Viomi V8 (firmware 3.5.3_0017)
+# Viomi V8 — Local Map Manager for Home Assistant
 
-## Aktualny stan 05.12.2026
+Lokalne narzędzia diagnostyczne, telemetria, interaktywna mapa i archiwizacja map robota Viomi V8 z fabrycznym firmware **3.5.3_0017**. Celem jest powtarzalne zarządzanie kondygnacjami, pokojami oraz ograniczeniami sprzątania bez wymiany firmware.
 
-- Natywne archiwum parteru zostało sprawdzone; odtworzenie tych samych plików po restarcie potwierdzone.
-- Mostek SSH rozpoznaje mapę parteru. **Obraz z niezależnej integracji chmurowej może nadal pokazywać inną kondygnację**, także przy prawidłowej natywnej mapie. Nie potwierdzaj obrazu i nie zaczynaj sprzątania na niezgodnej mapie.
-- Natywna kopia piętra i test odtworzenia różnych map pozostają niepotwierdzone.
-- Edytor dodatkowych pomieszczeń 0.1.14 jest kandydatem migracji, nie potwierdzonym wdrożeniem.
+**Status: development / stabilizacja.** Nie jest to jeszcze uniwersalny komponent HACS ani potwierdzony instalator od zera. Aktualny zestaw źródeł powstał w wyniku rozwoju konkretnej działającej instalacji HA.
 
-## Moduły
+## Rozpocznij tutaj
 
-| Moduł | Plik |
-|---|---|
-| Lokalna integracja | [install-viomi-local.py](install-viomi-local.py) |
-| Karta mapy | [install-interactive-map.py](install-interactive-map.py) |
-| Odczyt natywnych map | [viomi-native-ssh-capture.py](viomi-native-ssh-capture.py) |
-| Bezpieczne transakcje map | [viomi-floor-control.py](viomi-floor-control.py) |
-| Mostek przycisków HA | [install-native-floor-bridge.py](install-native-floor-bridge.py) |
-| Dodatkowe pokoje | [install-viomi-areas-0.1.14.py](install-viomi-areas-0.1.14.py) |
-| Pozycja i status | [install-direct-position-15s.py](install-direct-position-15s.py) · [install-error-code-fix.py](install-error-code-fix.py) |
-| Badania | [V8-map-restore-research.md](V8-map-restore-research.md) |
+- [Checkpointy i wersje](checkpoints/README.md) — niezmienne punkty odniesienia i przypięte źródła.
+- [2026.12.06-1](checkpoints/2026.12.06-1/) — manifest 31 plików, kontrola integralności i staging bez instalacji.
+- [Kryteria stabilności, testy i rollback](docs/RELEASE-GATES.md).
+- [Dziennik badań mechanizmu map V8](V8-map-restore-research.md).
+- [Poprzedni checkpoint migracji całego HA](../../checkpoints/2026.12.05-1/).
 
-[Checkpoint 2026.12.05-1](../../checkpoints/2026.12.05-1/) — pojedyncze migracje, nie instalacja od zera. Pliki prywatnych map pozostają na HA.
+## Stan funkcji
+
+| Obszar | Stan |
+| --- | --- |
+| Integracja lokalna i karta HA | Funkcje rozwijane i wdrażane etapami; pełny test regresji do wykonania |
+| Pozycja, status i historia | Osobne migracje; wymagane wspólne testy |
+| Archiwalne podglądy PNG/SVG | Narzędzia offline |
+| Archiwizacja mapy natywnej parteru | Potwierdzona na urządzeniu |
+| Odtworzenie tej samej mapy natywnej po restarcie | Potwierdzono zgodność plików |
+| Odtworzenie dwóch różnych map kondygnacji | Do walidacji |
+| Zgodność obrazu HA z mapą nawigacyjną | Otwarty problem |
+| Dodatkowe pokoje 0.1.14 | Kandydat migracji, nie potwierdzone wdrożenie |
+| Nowe ograniczenia podczas jazdy | Wymagają kontrolowanego testu sprzętowego |
+
+**Mapa nawigacyjna i obraz chmurowy są niezależne.** Po przywróceniu mapy parteru obraz może nadal przedstawiać piętro. Nie uruchamiaj sprzątania z niezgodnego obrazu. Heartbeat mostka nie dowodzi aktualności geometrii.
+
+## Architektura i moduły
+
+| Warstwa | Źródła i przeznaczenie |
+| --- | --- |
+| Integracja HA | [install-viomi-local.py](install-viomi-local.py) — instalator historyczny |
+| Interfejs | [install-interactive-map.py](install-interactive-map.py) — karta mapy i sterowanie |
+| Mapy natywne | [viomi-native-ssh-capture.py](viomi-native-ssh-capture.py) — odczyt przez SSH |
+| Transakcje map | [viomi-floor-control.py](viomi-floor-control.py) — kontrola i odtwarzanie |
+| Mostek HA | [install-native-floor-bridge.py](install-native-floor-bridge.py) — przyciski i obsługa lokalna |
+| Pokoje | [install-viomi-areas-0.1.14.py](install-viomi-areas-0.1.14.py) — dodatkowe obszary |
+| Telemetria | [install-direct-position-15s.py](install-direct-position-15s.py), [install-error-code-fix.py](install-error-code-fix.py) |
+| Diagnostyka offline | [audit-map-sections.py](audit-map-sections.py), [viomi_archive_preview.py](viomi_archive_preview.py) |
+| Inne migracje i narzędzia | [Manifest checkpointu](checkpoints/2026.12.06-1/manifest.json) |
+
+Ścieżki źródłowe pozostają niezmienione, ponieważ istniejące instalatory i konfiguracje mogą się do nich odwoływać. Manifest klasyfikuje je funkcjonalnie. Nie uruchamiaj wszystkich historycznych instalatorów po kolei: mogą nadpisać nowsze migracje.
+
+## Zasady rozwoju i wdrażania
+
+Rozwój Viomi odbywa się w gałęzi `viomi/stabilization`. Każdy checkpoint ma osobny katalog, pełny SHA, manifest, status testów oraz instrukcję odtworzenia. Klasyfikacja stable wymaga przejścia opisanych bramek. Bez automatycznego restartu HA, zapisu mapy lub uruchamiania sprzątania przez samą weryfikację checkpointu.
+
+Przed migracją wykonaj kopię działającego HA i prywatnych danych robota. Nie publikuj map domu, konfiguracji z sekretami, kluczy SSH ani tokenów. Checkpoint źródeł nie zastępuje kopii działającej instalacji. Wersja stabilna powinna w przyszłości rozdzielić instalację od zera, aktualizację i narzędzia eksperymentalne.
 
 ## Archiwalne podglądy PNG/SVG
 
