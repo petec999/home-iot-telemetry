@@ -193,6 +193,7 @@ def main():
     parser.add_argument("--preview-dir", type=Path, metavar="DIR",
                         help="write offline PNG and SVG previews of each archive to DIR")
     parser.add_argument("--self-test",action="store_true")
+    parser.add_argument("--strict",action="store_true",help="reject incomplete layouts; inferred sections remain unverified")
     args=parser.parse_args()
     if args.self_test:
         self_test()
@@ -209,6 +210,8 @@ def main():
             if len(raw) > LIMIT:
                 raise ValueError("Compressed map exceeds limit")
             report, pixels = parse_map(raw)
+            if args.strict and (not report["layout_consumed"] or any(x.get("boundary")=="inferred" for x in report["sections"].values())):
+                raise ValueError("Incomplete or inferred map layout (strict mode)")
             if args.preview_dir:
                 from viomi_archive_preview import write_previews
                 for path in write_previews(archive, args.preview_dir, report, pixels):
