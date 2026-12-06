@@ -1,0 +1,200 @@
+{
+  "schema": 1,
+  "project": "Viomi V8 / Home Assistant",
+  "version": "2026.12.06-1",
+  "source_commit": "005148c0391548bbed06a635c6a09da4c71c5146",
+  "classification": "development-checkpoint",
+  "scope": "Selected source files plus six verified direct dependency references; not a dependency closure, deployment bundle or runtime backup.",
+  "offline_self_tests": [
+    "audit-map-sections.py",
+    "audit-wall-readback.py"
+  ],
+  "files": [
+    {
+      "group": "legacy-baseline",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-viomi-local.py",
+      "blob": "cb5c5589e4bd984f6dfa15e512d1ad5e79e2915c"
+    },
+    {
+      "group": "legacy-baseline",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-interactive-map.py",
+      "blob": "c3a3dc96d85e37af134b143cd9fc0d193aaba4e7"
+    },
+    {
+      "group": "legacy-baseline",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-dashboard.py",
+      "blob": "14856538c2f33032dcca25e4230b5d0e81eb463b"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-last-status.py",
+      "blob": "cd3b5ff17d71e34cb08b749c9a65224e57555f26"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-cleaning-history.py",
+      "blob": "da7a1240836dbdb2c68fe59c254aad59a8c0be64"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-error-code-fix.py",
+      "blob": "6f3e55b152fdd293f1e2bfac13d3d98bd5897db7"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-room-selection.py",
+      "blob": "b5e7b089d4723a03e72df7cce232eace877ac072"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-direct-position-15s.py",
+      "blob": "d273ef3aee3b0ba556ecdcff715cbd3bc51efea9"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-viomi-temporary-walls.py",
+      "blob": "4bb38177f6ea390807f6ddc14cf9f313f019af2c"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-viomi-wall-fix.py",
+      "blob": "e5927de71d5f988721092990565b5bf999496092"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-viomi-areas-0.1.14.py",
+      "blob": "dc7f79918d3be258fa4c542fc130ab09f736b87d"
+    },
+    {
+      "group": "existing-install-migrations",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/notify-upstairs-once.py",
+      "blob": "a8b04b63a146ba61b6fe91dc06e4bc41f655ea58"
+    },
+    {
+      "group": "native-map-experimental",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/viomi-native-ssh-capture.py",
+      "blob": "1f722d06c80cb10ef02de229c5a31c65f80e93ea"
+    },
+    {
+      "group": "native-map-experimental",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/viomi-floor-control.py",
+      "blob": "6fd9f0b821f34b69f9ffbfddf27c0e728d582ed5"
+    },
+    {
+      "group": "native-map-experimental",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/install-native-floor-bridge.py",
+      "blob": "d6ca421189c98d4c3bd1ae0bcd0ddc85cec32430"
+    },
+    {
+      "group": "offline-audit",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/audit-map-sections.py",
+      "blob": "96dc0659ef3fd960e691cf5a5342339c0422bc6d"
+    },
+    {
+      "group": "offline-audit",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/viomi_archive_preview.py",
+      "blob": "e3d6e34f0d25924655bd0f031d803ed012dc4ec2"
+    },
+    {
+      "group": "offline-audit",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/audit-wall-readback.py",
+      "blob": "855fce8e5993f8e56bdef94785a1101604918307"
+    },
+    {
+      "group": "offline-audit",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/compare-floor-maps.py",
+      "blob": "9284a16b3ab699ca86ccab9d789f5d79af6a4d12"
+    },
+    {
+      "group": "offline-audit",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/inspect-native-navigation.py",
+      "blob": "b12bd11beba2f0bba851f5f317a045525cf8db57"
+    },
+    {
+      "group": "research-manual",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/test-same-map-replay.py",
+      "blob": "dab4f3e29c53c60ea63ab81ca5b716f5aafc8545"
+    },
+    {
+      "group": "research-manual",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/test-mixed-walls.py",
+      "blob": "6ad2226b30138a4eea94579e3411131d34e561f6"
+    },
+    {
+      "group": "research-manual",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/probe-cloud-map-slots.py",
+      "blob": "feb1fac7f8804e67b848f35de96ecd87465ae23b"
+    },
+    {
+      "group": "documentation",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/V8-map-restore-research.md",
+      "blob": "f180430f4e2aac4d893ad7d5e0da2dd926b12b13"
+    },
+    {
+      "group": "documentation",
+      "ref": "005148c0391548bbed06a635c6a09da4c71c5146",
+      "path": "home_assistant/viomi/README.md",
+      "blob": "810eb2ba16fd224f38de002ba3ac42c6ae43ab21"
+    },
+    {
+      "group": "pinned-dependency",
+      "ref": "626ae2ed0814cd77bfc86e7a2e741ba9db8aff0f",
+      "path": "home_assistant/add-haierpi-views.py",
+      "blob": "88b25cc36f8215982515e4416cb902185c333912"
+    },
+    {
+      "group": "pinned-dependency",
+      "ref": "b53e00ac956905e22e8db62af24a071f290a6f73",
+      "path": "home_assistant/viomi/install-dashboard.py",
+      "blob": "14856538c2f33032dcca25e4230b5d0e81eb463b"
+    },
+    {
+      "group": "pinned-dependency",
+      "ref": "8e196a5440bbdd20d903e12f1e6fc264166ce739",
+      "path": "home_assistant/viomi/viomi-floor-control.py",
+      "blob": "6fd9f0b821f34b69f9ffbfddf27c0e728d582ed5"
+    },
+    {
+      "group": "pinned-dependency",
+      "ref": "f96b53f22972b30f2975e1a38722c4bf61fd5bdb",
+      "path": "home_assistant/viomi/viomi-native-ssh-capture.py",
+      "blob": "1f722d06c80cb10ef02de229c5a31c65f80e93ea"
+    },
+    {
+      "group": "pinned-dependency",
+      "ref": "901d456b595b324fb6470b0252c6648cb3b2059e",
+      "path": "home_assistant/viomi/install-viomi-temporary-walls.py",
+      "blob": "4bb38177f6ea390807f6ddc14cf9f313f019af2c"
+    },
+    {
+      "group": "pinned-dependency",
+      "ref": "b3f3eb4ecdf95313b8e91420ab0b77acd63ee682",
+      "path": "home_assistant/viomi/install-viomi-wall-fix.py",
+      "blob": "e5927de71d5f988721092990565b5bf999496092"
+    }
+  ]
+}
