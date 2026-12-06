@@ -45,3 +45,14 @@ The broader project's same-map native replay on stock firmware has separate hard
 ## Development and privacy
 
 This directory is the portable deliverable. The parent repository contains legacy and household-specific research history; **do not redistribute the whole branch as a sanitized package**. Report errors with synthetic/redacted fixtures, Python version, firmware version and minimal steps. Never attach credentials, tokens, SSH keys, actual home geometry or private screenshots. See [release policy](RELEASE.md), [credits and licensing review](NOTICE.md) and [changelog](CHANGELOG.md).
+
+## Internal packaging
+
+The [candidate manifest](candidate-manifest.json) pins every included source file to its Git blob hash. To check or build a local review archive (not publish a release):
+
+```sh
+python3 build_candidate.py --self-test
+python3 build_candidate.py --output /tmp/viomi-offline-0.1.0-rc.1.zip
+```
+
+The archive is deterministic and contains only explicitly allowlisted files. Existing output files are not overwritten. Do not redistribute before completing the licensing review.
