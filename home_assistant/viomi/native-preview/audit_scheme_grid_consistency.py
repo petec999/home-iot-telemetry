@@ -88,6 +88,71 @@ def parsed_grid(files,name,*,scheme=False):
         return None,"unsupported_or_incomplete_prefix"
 
 
+def compare_scheme_sections(current,saved):
+    """Compare scheme preamble, grid bytes and trailing serialization separately.
+
+    Only a bounded prefix is decoded. The opaque trailing data may include
+    additional grid settings, room data and paths: no semantics are inferred.
+    """
+    if current is None or saved is None:
+        return {"comparable":False,"reason":"scheme_not_available"}
+    a=grid_prefix(current,scheme=True)
+    b=grid_prefix(saved,scheme=True)
+    if a["size"]!=b["size"] or a["metric_frame"]!=b["metric_frame"]:
+        return {"comparable":False,"reason":"scheme_grid_metric_frame_differs"}
+    grid_start=len(SCHEME_HEADER)+8+len(MAGIC)+HEADER.size
+    end_a=grid_start+len(a["cells"])
+    end_b=grid_start+len(b["cells"])
+    return {
+        "comparable":True,
+        "entire_scheme_file_equal":current==saved,
+        "preamble_before_grid_cells_equal":current[:grid_start]==saved[:grid_start],
+        "grid_cells_equal":a["cells"]==b["cells"],
+        "opaque_suffix_after_grid_cells_equal":current[end_a:]==saved[end_b:],
+        "opaque_suffix_lengths_equal":len(current)-end_a==len(saved)-end_b,
+        "scheme_complete_object_validated":False,
+    }
+
+
+def three_way_grid_patterns(reference,finished,unfinished):
+    """Count overlapping changes across three snapshots, with NO coordinates.
+
+    This reveals whether two checkpoint grids have independent changes even
+    when their pairwise Hamming distances look similar. It is not a timeline
+    or a proof that any checkpoint is safe for navigation.
+    """
+    if reference is None or finished is None or unfinished is None:
+        return {"comparable":False,"reason":"missing_or_unparsed_grid"}
+    frame=(reference["size"],reference["metric_frame"])
+    if any((v["size"],v["metric_frame"])!=frame for v in (finished,unfinished)):
+        return {"comparable":False,"reason":"different_grid_frame"}
+    counts={
+        "all_three_equal":0,
+        "only_finished_differs":0,
+        "only_unfinished_differs":0,
+        "finished_and_unfinished_changed_to_same_value":0,
+        "all_three_values_differ":0,
+    }
+    for a,b,c in zip(reference["cells"],finished["cells"],unfinished["cells"]):
+        if a==b==c:
+            counts["all_three_equal"]+=1
+        elif a==c:
+            counts["only_finished_differs"]+=1
+        elif a==b:
+            counts["only_unfinished_differs"]+=1
+        elif b==c:
+            counts["finished_and_unfinished_changed_to_same_value"]+=1
+        else:
+            counts["all_three_values_differ"]+=1
+    require(sum(counts.values())==len(reference["cells"]),
+            "Grid cells not fully classified")
+    return {"comparable":True,**counts,
+            "cell_count":len(reference["cells"]),
+            "reference_grid_is_saved_parter_scheme":True,
+            "temporal_order_proven":False,
+            "navigation_authorized":False}
+
+
 def report(live,lfile,saved,sfile):
     lc=prior.status(live)
     sc=prior.status(saved)
@@ -116,8 +181,13 @@ def report(live,lfile,saved,sfile):
     sscheme,ss_status=parsed_grid(sfile,saved_scheme,scheme=True)
     require(lfinished is not None and sfinished is not None and
             sscheme is not None,"Finished or saved grid prefix not recognized")
+    scheme_sections=(compare_scheme_sections(lfile[LOG+live_scheme],
+                                              sfile[LOG+saved_scheme])
+                     if lscheme is not None else
+                     {"comparable":False,"reason":"current_scheme_prefix_not_recognized"})
+    triad=three_way_grid_patterns(lscheme,lfinished,lunfinished)
     return {
-        "format":"viomi-scheme-grid-forensics-v1",
+        "format":"viomi-scheme-grid-forensics-v2",
         "source":"current_two_read_ssh_vs_verified_saved_parter",
         "decoder_status":lc["decoder"],
         "same_native_map_id_as_saved":map_id==saved_id,
@@ -132,6 +202,19 @@ def report(live,lfile,saved,sfile):
         "current_scheme_vs_current_unfinished":difference(lscheme,lunfinished),
         "current_unfinished_vs_current_finished":difference(lunfinished,lfinished),
         "saved_scheme_vs_saved_finished":difference(sscheme,sfinished),
+        "three_way_grid_patterns":triad,
+        "scheme_file_sections_vs_saved":scheme_sections,
+        "checkpoint_file_bytes_vs_saved":{
+            "map_catalog_equal":lfile.get(LOG+"customer_map_list_path.plan")==
+                                sfile.get(LOG+"customer_map_list_path.plan"),
+            "resume_data_info_equal":lfile.get(LOG+"resume_data.info")==
+                                     sfile.get(LOG+"resume_data.info"),
+            "full_finished_slam_file_equal":lfile.get(LOG+"carto_slam.data")==
+                                            sfile.get(LOG+"carto_slam.data"),
+            "full_scheme_file_equal":lfile.get(LOG+live_scheme)==
+                                     sfile.get(LOG+saved_scheme),
+            "byte_equality_is_not_navigation_proof":True,
+        },
         "scheme_complete_object_validated":False,
         "map_files_modified":False,"robot_commands":0,"ha_config_writes":0,
         "active_floor_confirmation":False,"navigation_authorized":False,
