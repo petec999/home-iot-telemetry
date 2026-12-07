@@ -87,9 +87,17 @@ def build(raw,expected_sha=EXPECTED_INSTALLED_SHA):
             "Mutation is not exact/isolated")
     compile(modified,TARGET,"exec")
     newzip=io.BytesIO()
+    # ZipFile.writestr(str, data) uses current wall-clock time in the
+    # member header. That made every build produce a different ZIP digest
+    # even with identical module bytes. Pin each header explicitly.
     with zipfile.ZipFile(newzip,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for name in REVIEWED_NAMES:
-            z.writestr(name,modified if name==TARGET else modules[name])
+            item=zipfile.ZipInfo(name,date_time=(1980,1,1,0,0,0))
+            item.compress_type=zipfile.ZIP_DEFLATED
+            item.create_system=3
+            item.external_attr=0o600<<16
+            z.writestr(item,modified if name==TARGET else modules[name],
+                       compress_type=zipfile.ZIP_DEFLATED,compresslevel=6)
     newbundle=newzip.getvalue()
     check=zip_contents(newbundle)
     require(check[TARGET]==modified and
