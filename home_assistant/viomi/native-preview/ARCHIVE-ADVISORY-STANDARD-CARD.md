@@ -41,3 +41,18 @@ W przeciwnym przypadku zawsze widoczne jest **„Mapa niezatwierdzona”**. Nawe
 ## Co z pierwotnym instalatorem?
 
 Zostaje w PR jako testowany wariant rozwojowy, ale **nie jest wdrożony**. Wszelkie przyszłe próby wykonania powinny odbywać się wyłącznie w ramach wspieranych mechanizmów i przy aktualnej zgodzie właściciela. Nie przenosimy zablokowanego wykonania pod inną nazwę ani przez inną powłokę w celu ominięcia zabezpieczeń.
+
+## Testy prawdziwego silnika szablonów HA
+
+Szablon został uruchomiony na połączonym Home Assistant przez **odczytowe** `render_template`, bez edycji dashboardu, żadnej komendy robota ani publikacji MQTT. Sprawdzono rzeczywisty przypadek `sensor=unavailable` oraz następujące **sztuczne dane wejściowe wstrzyknięte wyłącznie do ewaluatora**:
+
+| Dane testowe | Wynik |
+|---|---|
+| Jednoznaczny, świeży archiwalny parter, review=1 i docked | `Archiwalny kandydat: parter` + ostrzeżenie o 9 965 różnicach SLAM |
+| Obserwacja starsza niż 180 sekund | `Mapa niezatwierdzona` |
+| Sprzeczny drugi kandydat piętra | `Mapa niezatwierdzona` |
+| Floor Control już potwierdził aktywny parter | `Mapa niezatwierdzona` |
+| Robot nie jest `docked` | `Mapa niezatwierdzona` |
+| Rzeczywisty, nieuzupełniony sensor MQTT | `Mapa niezatwierdzona` |
+
+Wszystkie powyższe sprawdzenia zakończyły się pozytywnie. **Nie wysyłano sztucznych danych do brokera MQTT**. Wbudowany edytor dashboardu nie jest wystawiony jako dopuszczona usługa `homeassistant` w obecnym połączeniu, więc dodanie karty do wybranego dashboardu wymaga działania właściciela w interfejsie HA. Warto odróżniać tę czynność od zablokowanego wykonania dowolnego instalatora JavaScript.
