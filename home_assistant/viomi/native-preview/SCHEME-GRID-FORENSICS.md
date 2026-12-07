@@ -30,6 +30,21 @@ Analizator rozpoznaje wyłącznie **prefiks** gridu `COccupancyGridMap2D v5` i k
 
 Wyniki pozostają w prywatnym Maintenance Bridge HA; **nie kopiować ID, pełnych SHA siatek, współrzędnych, surowych ZIP ani list nazw pomieszczeń na publiczny GitHub**. Sam kod i sztuczne testy nie zawierają danych domu.
 
-## Status
+## Wynik referencyjny — zatwierdzony odczyt na HA
 
-Kod i testy syntetyczne zostały dodane do gałęzi PR #2. Realne wykonanie na HA **nie nastąpiło** i wymaga osobnego zatwierdzenia konkretnego jednorazowego planu Maintenance Bridge v4. Zielony GitHub Actions nie potwierdza jeszcze poprawnego parsowania rzeczywistych danych po pełnym cyklu.
+Pierwszy **konkretnie zatwierdzony** odczyt `audit_scheme_grid_consistency.py` zadziałał na realnym robocie w trybie tylko do odczytu (`state=done`, `returncode=0`, bez komend robota i zapisów). Dwa odczyty SSH były zgodne. Wszystkie siatki mają ten sam układ metryczny. W bieżącym schemacie znajduje się **dokładnie taka sama siatka komórek jak w zweryfikowanym archiwum parteru** (0 zmienionych komórek). Natomiast bieżący `finished` różni się w 9 965 komórkach (1,557%), a `unfinished` — w 17 920 (2,8%). Różnica pomiędzy `finished` i `unfinished` obejmuje 21 925 komórek (3,426%). Są to odczyty surowych wartości, nie ocena geometrii fizycznego domu ani chronologia zdarzeń.
+
+**Nie potwierdzono tożsamości całego pliku schematu.** Zbadano tylko osadzoną w nim siatkę. Niezgodność `scheme_matches_finished_grid=false` i blokady Floor Control pozostają zasadnie aktywne. Szczegóły identyfikatorów i sum map pozostają wyłącznie w prywatnym HA.
+
+Dane już wykluczają prosty scenariusz, w którym `unfinished` zawiera wyłącznie wszystkie zmiany `finished` o identycznych wartościach plus kolejne komórki: wtedy różnica między nimi miałaby 7 955 komórek, nie 21 925. Nadal nie dowodzi to, który zapis jest starszy, czy którykolwiek jest uszkodzony.
+
+## Rozszerzenie analizatora V2
+
+Nowszy raport (`viomi-scheme-grid-forensics-v2`) dodaje:
+- **Rozdział zmian między trzema siatkami**: komórki jednakowe, zmienione wyłącznie w `finished`, wyłącznie w `unfinished`, zmienione identycznie w obu oraz takie, w których wszystkie trzy wartości są różne. Nie zapisuje współrzędnych.
+- **Podział schematu na trzy części**: nagłówek przed siatką, sama siatka oraz nieinterpretowane bajty po niej. Pozwala rozstrzygnąć, czy plik schematu zmienił się pomimo starej osadzonej siatki; **nie waliduje** całego obiektu schematu.
+- Porównanie całych bajtów plików `scheme_data.info*`, `carto_slam.data`, `resume_data.info` i katalogu map względem zapisanej kopii parteru. Zwraca jedynie informację o identyczności, nie ich treść.
+
+Naprawiono też lukę CI: wcześniejszy workflow nie uruchamiał wprost testów tej nowej diagnostyki. Teraz rzeczywisty workflow wykonuje testy syntetyczne `test_audit_scheme_grid_consistency.py` i kontrolę składni źródła. Kontrole CI najnowszego kodu są zielone. To nie jest zatwierdzenie przyszłego wykonania na robocie.
+
+**Plan V2 został przygotowany, ale NIE jest wykonany.** Ponieważ wymaga ponownych dwóch odczytów SSH z terminala HA, obowiązuje indywidualna zgoda właściciela na dokładny, przypięty SHA plan Maintenance Bridge v4. Nie wykonuje się go na podstawie zgody udzielonej wcześniej na V1.
