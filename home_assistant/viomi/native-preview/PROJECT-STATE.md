@@ -1,0 +1,42 @@
+# Viomi V8 — punkt kontynuacji projektu (2026-12-07)
+
+> Stan techniczny do kontynuacji pracy między czatami. Repozytorium jest publiczne: **nie** zamieszczać tu archiwów map, geometrii domu, prywatnych nazw pomieszczeń, tokenów, adresów sieciowych ani danych uwierzytelniających. Aktualny stan urządzenia weryfikować ponownie, a nie traktować poniższych odczytów jako bieżących.
+
+## Co rzeczywiście działa
+
+- W prywatnym Home Assistant zachowano dwa odrębne, sprawdzone archiwa natywnych map parteru i piętra, prywatne nazwy jedenastu zaakceptowanych pomieszczeń oraz archiwalną galerię obrazów obu kondygnacji.
+- Przełączenie z piętra na parter było wcześniej zweryfikowane, lecz **nie dowodzi** tożsamości obecnej mapy po ostatnim cyklu.
+- Karta HA ma zainstalowany podgląd sprzątania **V2**: ostrożne łączenie próbek X/Y, domyślnie ukryty dodatkowy ślad, ręczne zaznaczanie ładowarki parteru. Znacznik jest lokalny dla przeglądarki; nie jest współrzędną nawigacyjną.
+- Po zakończonym sprzątaniu 2026-12-07 (~50,36 m², 52 min) robot wrócił do ładowarki. W kolejnej kontroli HA wskazywał `docked`, ładowanie i 100% baterii, lecz pozycje X/Y były niedostępne.
+- Obraz mapy z chmury zatrzymał się na starszym rastrze, mimo nowszych udanych odczytów. Wbudowana w obraz ikona robota może więc nie pokrywać się z rzeczywistą ładowarką. Gotowa poprawka **V3** jedynie ujawnia ten fakt; **nie została zainstalowana**.
+
+## Dwa niezależne blokery natywnego Floor Control
+
+1. **Porównanie dekodera i zapisanego manifestu:** w JSON liczbowo indeksowane klucze histogramu stają się napisami. Porównanie bez normalizacji daje fałszywy błąd `Stored structural analysis differs from current decoder`. Gotowy patch w `build_decoder_json_fix.py` normalizuje analizę w jednej linijce, bez wyłączania testów integralności. Poprzedni pakiet instalacyjny był niereprodukowalny przez czas wpisów ZIP; nowy pakiet ma powtarzalne bajty, stałe daty i testy CI. **Poprawka nie jest jeszcze zainstalowana w HA.**
+2. **Obecność obu typów plików:** po pełnym cyklu dwukrotne odczyty SSH wykazały równocześnie komplet `carto_slam.data` + `resume_data.info` i parę `unfinished_*`. Strict inventory dotychczasowego Floor Control nie rozpoznaje tego układu. Sama normalizacja JSON **nie** naprawia tego drugiego blokera.
+
+W konsekwencji: `floor=''`, `review=1`, obecnej kondygnacji **nie potwierdzono**. Nie przywracać map, nie usuwać `unfinished_*`, nie uruchamiać robota, nie odblokowywać pokojów/stref i nie restartować HA w celu zgadywania stanu.
+
+## Najnowsza gotowa praca w repozytorium
+
+- `compare_current_saved_floor.py`: niezależny, **tylko odczytowy** odczyt dwóch zgodnych próbek SSH; porównuje *pełne ID mapy i SHA-256 siatki ukończonej* z obiema zweryfikowanymi kopiami. Oddzielnie raportuje odmowę strict-validator. Zawsze zwraca `active_floor_confirmation=false`, `floor_switch_or_restore_authorized=false`. Testy syntetyczne przeszły, **wynik rzeczywistego porównania z najnowszym stanem robota wciąż nie został pozyskany**.
+- `manual-install-decoder-json-fix.sh`: zweryfikowany przez CI scenariusz do samodzielnego, jawnego wykonania przez właściciela z Advanced SSH & Web Terminal HA. Przypina dokładne commity i SHA-256 skryptów, robi porównanie map przed i po, suchy test paczki i atomową instalację z prywatną kopią i rollbackiem. **Nie został wykonany.** Nie uruchamiać go automatycznie ani przez obejście kontroli narzędzi.
+- Jednorazowe plany Maintenance Bridge v4 przygotowane wcześniej nie zostały wykonane: próba uruchomienia wersji poprawki została zatrzymana przez kontrolę bezpieczeństwa narzędzia; istnieje też niezależny plan tylko do odczytu dla porównania map. Wcześniejsza zgoda na odrębny, zakończony niepowodzeniem plan **nie** jest zgodą na nowy plan.
+- Gałąź robocza: `feature/viomi-native-room-diagnostics-20261207` / [PR #2](https://github.com/petec999/home-iot-telemetry/pull/2) (draft). Na commicie `4d72de31448b20319beb8e3cc979fa6359961750` wszystkie osiem zgłoszonych kontroli GitHub CI przeszło. Nie scalać na `main`, dopóki rzeczywista walidacja nie zakończy się powodzeniem.
+
+## Kolejka zadań — kolejność i warunki akceptacji
+
+1. **Rzeczywiste porównanie map, tylko odczyt.** Przy bezczynności robota i braku `pending.json` wykonać uprzednio przygotowaną i właściwie zatwierdzoną diagnostykę. Ustalić, czy **oba warunki jednocześnie** (pełne ID + SHA ukończonej siatki) wskazują dokładnie jedną zapisaną kondygnację. Odróżniać kandydaturę od zgody na sterowanie.
+2. **Naprawa błędu normalizacji JSON.** Jeżeli dostępna jest zatwierdzona, zgodna z kontrolami bezpieczeństwa ścieżka: sprawdzić dokładne SHA starego kolektora i mostka, zrobić prywatny backup, zainstalować tylko poprawkę kolektora, przeładować tylko worker Floor Control i sprawdzić raport/rollback. Nie zakładać, że znika problem plików `unfinished_*`.
+3. **Zbadać strict inventory** dla równoczesnych `finished` i `unfinished_*`. Najpierw testy i dowody z rzeczywistego zrzutu; ewentualna kwalifikacja nowego, znanego układu nie może przepuszczać dowolnych plików ani omijać SHA/ID/zgodności obu odczytów.
+4. **Dokończyć V3 podglądu mapy.** Wdrożyć przez zgodny z zabezpieczeniami plan i sprawdzić wzrokowo w przeglądarce ostrzeżenie o starym rastrze oraz osobny znacznik ładowarki. Nie przesuwać ikony robota z obrazka przez zgadywanie współrzędnych.
+5. **Dopiero po potwierdzeniu aktywnej mapy:** walidacja geometrii/kalibracji i pomieszczeń, trwały prywatny zapis ładowarki oraz edytor nazw, historia przejazdów i porównanie funkcji wersji domowej z publiczną. Żadna z tych rzeczy nie może automatycznie odblokować sprzątania pokoi.
+
+## Jak odróżnić postęp od pozornego sukcesu
+
+- Zielone CI = poprawność testów offline, **nie** potwierdzenie wdrożenia na robocie.
+- `candidate_parsed` = dane dają się zdekodować, **nie** aktualna mapa zatwierdzona do sterowania.
+- `docked` i ładowanie = stan urządzenia, **nie** świeża pozycja na rastrze chmurowym.
+- Ukończone, zapisane archiwa = punkt odzyskania, **nie** prawo do automatycznego przywrócenia ich na urządzeniu.
+
+Powiązane dokumenty: [LIVE-CLEANING.md](LIVE-CLEANING.md), [UNFINISHED-LIFECYCLE.md](UNFINISHED-LIFECYCLE.md), [ROOM-DIAGNOSTICS.md](ROOM-DIAGNOSTICS.md).
