@@ -185,7 +185,7 @@ class ArchiveIdentityTests(unittest.TestCase):
 
 
 class MainFailClosedTests(unittest.TestCase):
-    def run_main(self,refuse_first=False):
+    def run_main(self,refuse_first=False,refuse_fresh_first=False):
         live,files,saved=prepared()
         class Native:
             reads=0
@@ -200,25 +200,32 @@ class MainFailClosedTests(unittest.TestCase):
                 self.reads+=1
                 return live,files
         class Floor:
+            def __init__(self):self.fresh_checks=0
+            def docked(self,wrapper):
+                self.fresh_checks+=1
+                if refuse_fresh_first and self.fresh_checks==1:
+                    raise ValueError("PRIVATE_STALE_HA_STATE")
+                print("PASS: synthetic newly sampled docked state")
             def read_saved(self,reader,folder,floor):
                 return saved[floor]
         native=Native()
+        floor_obj=Floor()
         with tempfile.TemporaryDirectory() as working:
             root=Path(working)
             (root/"lock").touch()
             with (mock.patch.object(prior,"FLOORS",root),
                   mock.patch.object(prior,"safe_code",return_value=b"synthetic"),
                   mock.patch.object(prior,"load",side_effect=lambda path,name:
-                                    native if path==prior.WRAPPER else Floor()),
+                                    native if path==prior.WRAPPER else floor_obj),
                   mock.patch.dict("sys.modules",{"native_mrpt":types.SimpleNamespace(
                                   scheme_file=SyntheticSchemeDecoder.scheme_file)})):
                 stdout,stderr=io.StringIO(),io.StringIO()
                 with contextlib.redirect_stdout(stdout),contextlib.redirect_stderr(stderr):
                     rc=advisory.main()
-        return rc,json.loads(stdout.getvalue()),stderr.getvalue(),native
+        return rc,json.loads(stdout.getvalue()),stderr.getvalue(),native,floor_obj
 
     def test_missing_docked_state_refuses_before_native_ssh(self):
-        rc,result,stderr,native=self.run_main(refuse_first=True)
+        rc,result,stderr,native,floor_obj=self.run_main(refuse_first=True)
         self.assertEqual(rc,2)
         self.assertEqual(result["outcome"],"refused")
         self.assertEqual(result["failed_stage"],"first_docked_guard")
@@ -228,14 +235,29 @@ class MainFailClosedTests(unittest.TestCase):
         self.assertNotIn("PRIVATE_LOCAL_STATE",stderr)
         self.assertFalse(result["navigation_authorized"])
 
+    def test_stale_first_floor_guard_aborts_before_any_ssh(self):
+        rc,result,stderr,native,floor_obj=self.run_main(
+            refuse_fresh_first=True)
+        self.assertEqual(rc,2)
+        self.assertEqual(result["failed_stage"],"first_docked_guard")
+        self.assertEqual(result["docked_guards_passed"],0)
+        self.assertEqual(floor_obj.fresh_checks,1)
+        self.assertEqual(native.dock_checks,0)
+        self.assertEqual(native.reads,0)
+        self.assertNotIn("PRIVATE_STALE_HA_STATE",json.dumps(result))
+        self.assertNotIn("PRIVATE_STALE_HA_STATE",stderr)
+        self.assertFalse(result["navigation_authorized"])
+
     def test_normal_main_reports_json_and_leaves_navigation_blocked(self):
-        rc,result,stderr,native=self.run_main()
+        rc,result,stderr,native,floor_obj=self.run_main()
         self.assertEqual(rc,0)
         self.assertEqual(result["outcome"],"completed")
         self.assertEqual(result["archive_content_candidate"],"parter")
         self.assertEqual(native.reads,1)
         self.assertEqual(native.dock_checks,2)
+        self.assertEqual(floor_obj.fresh_checks,2)
         self.assertEqual(stderr.count("PASS: synthetic fresh dock"),2)
+        self.assertEqual(stderr.count("PASS: synthetic newly sampled docked state"),2)
         self.assertFalse(result["navigation_authorized"])
         self.assertFalse(result["active_floor_confirmation"])
 
