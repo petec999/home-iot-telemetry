@@ -33,7 +33,6 @@ import socket
 import struct
 import sys
 import time
-from urllib.parse import quote
 
 CARD=json.loads("{\"type\":\"markdown\",\"title\":\"Viomi — archiwalny status mapy\",\"entity_id\":[\"sensor.viomi_archiwalny_kandydat_mapy\",\"input_text.viomi_floor_status\",\"vacuum.viomi_v8_local\"],\"content\":\"{% set sensor = 'sensor.viomi_archiwalny_kandydat_mapy' %}\\n{% set state = states(sensor) %}\\n{% set at = state_attr(sensor, 'observed_at_epoch') %}\\n{% set candidate = state_attr(sensor, 'archive_content_candidate') %}\\n{% set comparisons = state_attr(sensor, 'archived_floor_comparisons') %}\\n{% set comparisons = comparisons if comparisons is sequence and comparisons is not string else [] %}\\n{% set hits = comparisons | selectattr('archive_content_candidate', 'eq', true) | list %}\\n{% set full_matches = comparisons\\n   | selectattr('same_map_id', 'eq', true)\\n   | selectattr('same_map_catalogue', 'eq', true)\\n   | selectattr('same_static_scheme_grid', 'eq', true)\\n   | selectattr('stable_scheme_sections_qualified', 'eq', true) | list %}\\n{% set floor_labels = comparisons | map(attribute='floor') | list | sort %}\\n{% set match = hits[0] if hits | length == 1 else {} %}\\n{% set checkpoint = state_attr(sensor, 'live_checkpoint') %}\\n{% set checkpoint = checkpoint if checkpoint is mapping else {} %}\\n{% set count = checkpoint.get('scheme_vs_finished_changed_cells') %}\\n{% set raw = states('input_text.viomi_floor_status') %}\\n{% set fc = raw | from_json({}) %}\\n{% set age = as_timestamp(now()) - at if at is number else 1000000 %}\\n{% set valid =\\n  state == 'obserwacja'\\n  and candidate in ['parter', 'pietro']\\n  and at is number and age >= 0 and age < 180\\n  and state_attr(sensor, 'type') == 'ARCHIVE_OBSERVATION_ONLY'\\n  and state_attr(sensor, 'format') == 'viomi-floor-archive-observation-v1'\\n  and state_attr(sensor, 'outcome') == 'completed'\\n  and state_attr(sensor, 'two_consistent_ssh_reads') is sameas true\\n  and state_attr(sensor, 'verified_archive_count') == 2\\n  and state_attr(sensor, 'navigation_authorized') is sameas false\\n  and state_attr(sensor, 'restore_authorized') is sameas false\\n  and state_attr(sensor, 'room_cleaning_authorized') is sameas false\\n  and state_attr(sensor, 'physical_floor_confirmed') is sameas false\\n  and state_attr(sensor, 'active_floor_confirmation') is sameas false\\n  and state_attr(sensor, 'private_raw_data_in_output') is sameas false\\n  and state_attr(sensor, 'robot_commands') == 0\\n  and state_attr(sensor, 'robot_file_writes') == 0\\n  and state_attr(sensor, 'ha_config_writes') == 0\\n  and comparisons | length == 2 and hits | length == 1\\n  and floor_labels == ['parter', 'pietro']\\n  and full_matches | length == 1\\n  and full_matches[0].get('floor') == candidate\\n  and match.get('floor') == candidate\\n  and match.get('same_map_id') is sameas true\\n  and match.get('same_map_catalogue') is sameas true\\n  and match.get('same_static_scheme_grid') is sameas true\\n  and match.get('stable_scheme_sections_qualified') is sameas true\\n  and checkpoint.get('checkpoint_qualified_for_navigation') is sameas false\\n  and count is number and count >= 0 and count <= 2000000\\n  and fc is mapping and fc.get('a') == '' and fc.get('r') == 1\\n  and fc.get('b') == 0 and fc.get('p') == 0\\n  and is_state('vacuum.viomi_v8_local', 'docked')\\n%}\\n{% if valid %}\\n**Archiwalny kandydat: {{ 'parter' if candidate == 'parter' else 'piętro' }}**\\n\\nBieżąca mapa nadal wymaga przeglądu.\\nRóżnice siatki SLAM: **{{ '{:,}'.format(count) | replace(',', ' ') }} komórek**.\\n\\n*To nie jest potwierdzenie aktywnego piętra. Sprzątanie pokoi, stref i przywracanie map pozostają zablokowane.*\\n{% else %}\\n**Mapa niezatwierdzona**\\n\\nBrak świeżego, jednoznacznego odczytu archiwalnego albo mapa jest w trakcie weryfikacji. Nie można na tej podstawie sterować pokojami ani przywracać map.\\n{% endif %}\\n\"}")
 CARD_ID="viomi-archiwum"
@@ -84,7 +83,6 @@ class HASocket:
                 "Connection: Upgrade",
                 "Sec-WebSocket-Key: "+key,
                 "Sec-WebSocket-Version: 13",
-                "Origin: http://"+self.host+":"+str(self.port),
                 "","",
             ])).encode("ascii")
             self.sock.sendall(request)
@@ -103,12 +101,12 @@ class HASocket:
                 key_name,sep,value=line.partition(b":")
                 require(bool(sep),"Invalid WebSocket header")
                 headers[key_name.decode("ascii").strip().lower()]=value.decode(
-                    "ascii").strip().lower()
+                    "ascii").strip()
             expected=__import__("base64").b64encode(hashlib.sha1(
                 (key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()
-            ).decode().lower()
+            ).decode()
             require(headers.get("sec-websocket-accept")==expected and
-                    headers.get("upgrade")=="websocket",
+                    headers.get("upgrade","").lower()=="websocket",
                     "WebSocket endpoint verification failed")
             require(self._recv().get("type")=="auth_required","Unexpected HA auth handshake")
             self._send({"type":"auth","access_token":self.token})
