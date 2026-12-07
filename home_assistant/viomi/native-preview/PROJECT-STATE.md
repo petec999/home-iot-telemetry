@@ -76,3 +76,22 @@ Dalsze testy na urządzeniu wykonuje się **wyłącznie po osobnej zgodzie na ko
 - W Maintenance Bridge przygotowano **nowy, odrębny, tylko odczytowy i niewykonany plan** dla tej analizy. Przypina pełny commit i SHA-256 źródła oraz zależność `compare_current_saved_floor.py`. Wymaga **osobnej zgody na to konkretne wykonanie**; zgoda na wcześniej ukończone zadanie offline nie uprawnia do uruchomienia nowego.
 
 Po analizie konieczne będzie zdecydowanie, czy dalszy problem leży w bieżącym schemacie vs `finished`, w niedokończonym checkpointcie `unfinished`, czy w naturalnej aktualizacji komórek. Nie usuwać `unfinished_*`, nie przywracać starej mapy ani nie potwierdzać parteru automatycznie.
+
+## Wynik porównania trzech siatek po pełnym cyklu (07.12.2026)
+
+Właściciel **osobno zatwierdził** jednorazowy plan `audit_scheme_grid_consistency.py`. Maintenance Bridge v4 potwierdził `state=done`, `returncode=0`, `stdout` będący pojedynczym JSON, dwa zgodne odczyty SSH, `robot_commands=0`, `map_files_modified=false`, `ha_config_writes=0`. Ten plan jest zużyty i **nie wolno wykonywać go ponownie**.
+
+W bieżącym zrzucie ukończonego sprzątania (dane wyłącznie statystyczne, bez map/ID/SHA):
+- Siatka w **bieżącym schemacie** jest **identyczna z siatką zapisanej kopii parteru** (0 zmienionych komórek). To wyłącznie potwierdzenie **prefiksu siatki schematu**, **NIE** identyczności całego pliku schematu lub jego metadanych.
+- `finished` różni się od zapisanej siatki parteru w **9 965 / 640 000 (1,557%)** komórkach.
+- `unfinished` różni się od siatki parteru/schematu w **17 920 / 640 000 (2,8%)** komórkach.
+- `finished` i `unfinished` różnią się wzajemnie w **21 925 / 640 000 (3,426%)** komórkach.
+- Wszystkie mają zgodny układ metryczny. Dekoder wciąż zwraca `scheme_matches_finished_grid=false` i `candidate_qualified=false`, więc robot nadal **nie ma zatwierdzonego aktualnego piętra**.
+
+**Interpretacja:** co najmniej trzy logicznie różne zestawy surowych danych mapy współistnieją. Ukończony SLAM jest bliżej starej siatki parteru niż niedokończony SLAM, lecz nie wolno wnioskować z tego o kolejności ich zapisów ani uszkodzeniu firmware. Być może pełne dane schematu są aktualizowane niezależnie od jego osadzonej siatki; trzeba rozdzielić ich porównanie. **Nie usuwać plików `unfinished_*`, nie podmieniać `finished`, nie dezaktywować zabezpieczenia `scheme_matches_finished_grid`.**
+
+### Następny krok kodowy
+
+Rozszerzono `audit_scheme_grid_consistency.py` o bezpieczne **trójstronne rozdzielenie różnic** (zmieniony tylko `finished`, tylko `unfinished`, oba tak samo lub oba inaczej) oraz odrębne porównanie pełnego pliku schematu: nagłówka, komórek i nieinterpretowanej części poza siatką. Pozwoli to sprawdzić, czy różne checkpointy mają wspólne zmiany, oraz czy poza niezmienioną siatką schematu aktualizują się inne dane. **Nie dowodzi to kolejności czasowej ani nie autoryzuje nawigacji.**
+
+Dodatkowo wykryto brak faktycznego uruchamiania testów tego nowego analizatora w początkowym workflow CI. Zmieniono workflow, aby sprawdzał jego składnię i uruchamiał testy regresyjne. Kolejne wykonanie na HA wymaga **nowej, indywidualnej zgody na nowy przypięty plan**. W tej iteracji nie instalowano poprawek w HA.
