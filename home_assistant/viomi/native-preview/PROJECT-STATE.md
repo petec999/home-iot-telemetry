@@ -154,3 +154,10 @@ Wynik wyodrębnienia pól schematu powinien rozstrzygnąć, czy zmieniły się t
 - Dokumentacja: [FLOOR-IDENTITY-ADVISORY.md](FLOOR-IDENTITY-ADVISORY.md). **Dotychczas nie uruchomiono tej nowej klasyfikacji na prawdziwym HA.** Weryfikacja rzeczywista wymaga nowej, jawnej zgody na jeden konkretny plan Maintenance Bridge V4. Nie utożsamiać zielonego CI z wdrożeniem.
 
 Najbliższa kolejność: dowiedzieć się w kontrolowanym, tylko odczytowym uruchomieniu, czy bieżące pliki otrzymują jednoznacznego archiwalnego kandydata `parter` mimo zmienionych danych SLAM. Nawet przy sukcesie nie zwalniać ścisłego sprawdzania aktualnego checkpointu mapy przed ewentualnymi komendami do odkurzacza.
+
+## Test rzeczywisty archiwalnego kandydata — plan przygotowany, niewykonany (07.12.2026)
+
+- Nowy `observe_floor_identity.py` i jego zestaw regresji mają pełne **8/8 PASS** na commicie z aktualnym workflow (w tym testy: dwa osobne archiwa, unikalność ID i odcisku schematu, utrzymana statyczna mapa przy zmienionym `finished`, odrzucenie nieznanych plików, odmowa przy braku `docked` i brak praw do nawigacji także przy pełnej zgodności).
+- Utworzono **niezmienny, jednorazowy plan Maintenance Bridge V4 tylko do odczytu**; wszystkie pięć źródeł ma jawnie przypięty pełny commit i SHA-256 (w tym publiczny `native_mrpt.py`). Status z HA: **`prepared`**. Nie uruchomiono go, nie wysłano poleceń do robota ani nie zmieniono plików HA.
+- Plan ma tylko zweryfikować **obserwacyjną** kandydaturę archiwalnego piętra przy dwóch świeżych odczytach SSH i istniejących ścisłych bramkach. Wymaga **osobnej, konkretnej zgody użytkownika** przed wykonaniem. Nie publikować identyfikatora, digestu ani tokenu autoryzacji planu w publicznym repo; szczegóły należą wyłącznie do prywatnego dialogu i HA.
+- Nawet wynik `archive_content_candidate=parter` pozostanie **nieoperacyjny**: `physical_floor_confirmed=false`, `active_floor_confirmation=false`, `navigation_authorized=false`, `room_cleaning_authorized=false`. Nie zmieniać zainstalowanego `floor-bridge-control.py` ani automatycznie ustawiać `input_text.viomi_floor_status.a`.
