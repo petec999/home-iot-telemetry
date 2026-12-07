@@ -67,7 +67,13 @@ test("unambiguous parter reported only as archival candidate",()=>{
 test("upper candidate still cannot authorize navigation",()=>{
   const data=fixture();
   data.archive_content_candidate="pietro";
-  data.archived_floor_comparisons[0].archive_content_candidate=false;
+  // A real upper-floor observation must also rule out every static anchor
+  // of the other archive, not just flip the final candidate boolean.
+  data.archived_floor_comparisons[0]={
+    floor:"parter",same_map_id:false,same_map_catalogue:false,
+    same_static_scheme_grid:false,stable_scheme_sections_qualified:false,
+    archive_content_candidate:false,
+  };
   data.archived_floor_comparisons[1]={
     floor:"pietro",same_map_id:true,same_map_catalogue:true,
     same_static_scheme_grid:true,stable_scheme_sections_qualified:true,
