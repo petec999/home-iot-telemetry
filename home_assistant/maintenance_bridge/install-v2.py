@@ -46,15 +46,19 @@ class Denied(ValueError):
     pass
 
 def safe_path(p):
-    if not p.startswith(('/config','/media','/share')):
+    roots=('/config','/media','/share')
+    if not any(p==root or p.startswith(root+'/') for root in roots):
         raise Denied('Allowed paths begin /config, /media or /share')
     raw=Path(p)
     if not raw.is_absolute() or '..' in raw.parts or any(q in ('.storage','.ssh','.gnupg','.git','ssl','secrets.yaml','secrets.yml','auth','credentials','tokens') for q in raw.parts):
         raise Denied('Protected path')
     if any(q.lower().endswith(('.key','.pem','.p12','.pfx','.db','.sqlite')) for q in raw.parts):
         raise Denied('Protected file type')
+    # Add-on mounts may be symlinks (e.g. /config -> /homeassistant).
+    # Compare canonical targets against canonical roots, never raw root strings.
     resolved=raw.resolve(strict=False)
-    if not any(resolved==Path(x) or resolved.is_relative_to(Path(x)) for x in ('/config','/media','/share')):
+    canonical_roots=[Path(root).resolve(strict=False) for root in roots]
+    if any(root==Path('/') for root in canonical_roots) or not any(resolved==root or resolved.is_relative_to(root) for root in canonical_roots):
         raise Denied('Path escapes allowed folders')
     if '.storage' in resolved.parts or '.ssh' in resolved.parts or 'secrets.yaml' in resolved.parts:
         raise Denied('Protected resolved path')
@@ -413,6 +417,21 @@ def selftest():
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         for cmd in ('ha core info','ha supervisor info','ls -la /config','df -h /config','uptime', 'sha256sum /config/custom_components/xiaomi_viomi/manifest.json'):
             assert module.validate(cmd)['command']
+        # Simulate the real HA add-on where /config is mounted as a symlink.
+        from unittest.mock import patch
+        original_resolve=Path.resolve
+        def resolve_mounted(path, strict=False):
+            value=str(path)
+            if value=='/config' or value.startswith('/config/'):
+                return Path('/homeassistant'+value[len('/config'):])
+            return original_resolve(path,strict=strict)
+        with patch.object(Path,'resolve',resolve_mounted):
+            assert module.validate('ls -la /config')['command']==['ls','-la','/config']
+            assert module.validate('sha256sum /config/custom_components/xiaomi_viomi/manifest.json')['command']
+            for path in ('/config/../etc','/config/.storage','/config/secrets.yaml','/configuration'):
+                try:module.validate('ls -la '+path)
+                except module.Denied:pass
+                else:raise AssertionError('unsafe allowed under mounted root: '+path)
         for cmd in ('rm -rf /','bash -c "id"','cat /config/secrets.yaml','ls -la /config/.storage','ha core restart','ha addons install X','ls -la /etc','sha256sum /config/.storage/auth','ha core info; reboot','python3 -c "print(2)"'):
             try:module.validate(cmd)
             except module.Denied:pass
