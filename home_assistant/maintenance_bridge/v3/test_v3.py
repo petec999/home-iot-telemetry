@@ -49,6 +49,26 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(0o640,a.stat().st_mode & 0o777)
         r=self.rollback(plan)
         self.assertEqual('rolled_back',r['state']);self.assertEqual(b'old=1\n',a.read_bytes());self.assertFalse(b.exists())
+    def test_symlinked_config_root_read_and_sha256(self):
+        # Real HAOS Advanced SSH: /config -> /homeassistant. A protected nested
+        # symlink must still be rejected. This tests the exact installer probe.
+        base = pathlib.Path(self.temp.name)
+        link = base / 'config-link'
+        link.symlink_to(self.home, target_is_directory=True)
+        target = link / 'configuration.yaml'
+        actual = self.home / 'configuration.yaml'
+        actual.write_text('default_config:\n')
+        with patch.object(o, 'CONFIG', link), patch.object(o, 'WRITE_EXACT', {str(target)}):
+            self.assertEqual(target, o.safe_target(str(target), for_write=False))
+            result = o.handle({'op':'test', 'kind':'sha256', 'path':str(target)})
+            self.assertEqual('done',result['state'])
+            self.assertEqual(o.sha(b'default_config:\n'),result['sha256'])
+            nested = self.home / 'custom_components'
+            nested.mkdir(exist_ok=True)
+            (nested/'unsafe').symlink_to(base, target_is_directory=True)
+            with self.assertRaises(o.Denied):
+                o.safe_target(str(link/'custom_components/unsafe/test.py'))
+
     def test_hash_mismatch(self):
         p=self.folder/'a.py';p.write_text('a=1\n')
         with self.assertRaisesRegex(o.Denied,'hash mismatch'):
@@ -174,6 +194,39 @@ class QueueTests(unittest.TestCase):
         self.assertEqual([1],done)
         response=json.loads(out.getvalue());self.assertEqual('done',response['state'])
         self.assertEqual(o.sha(f.read_bytes()),response['sha256'])
+    def test_roundtrip_manager_with_symlinked_config(self):
+        # Reproduce the live Advanced SSH layout and run the actual submit/runner
+        # queue route (the same operation used by install-v3.py preflight).
+        import threading, contextlib, io
+        real = self.home
+        link = pathlib.Path(self.temp.name) / 'config-symlink'
+        link.symlink_to(real, target_is_directory=True)
+        target = link / 'configuration.yaml'
+        (real / 'configuration.yaml').write_text('default_config:\n')
+        req = {'op': 'test', 'kind': 'sha256', 'path': str(target)}
+        packet = base64.urlsafe_b64encode(json.dumps(req, separators=(',', ':')).encode()).decode().rstrip('=')
+        with patch.object(o, 'CONFIG', link), patch.object(o, 'WRITE_EXACT', {str(target)}):
+            done = []
+            def process():
+                for _ in range(100):
+                    waiting = list(self.reqs.glob('*.json'))
+                    if waiting:
+                        self.runner.run_one(waiting[0])
+                        done.append(1)
+                        return
+                    time.sleep(.01)
+            thread=threading.Thread(target=process,daemon=True);thread.start()
+            output=io.StringIO()
+            with patch.object(sys, 'argv', ['submit.py', '--manage', packet]):
+                with contextlib.redirect_stdout(output):
+                    self.submit.main()
+            thread.join(timeout=3)
+            self.assertEqual([1],done)
+            response=json.loads(output.getvalue())
+            self.assertEqual('done',response['state'],response)
+            self.assertEqual('sha256',response['kind'])
+            self.assertEqual(o.sha(b'default_config:\n'),response['sha256'])
+
     def test_roundtrip_diagnostic(self):
         r=self.runner
         rid='1'*32
