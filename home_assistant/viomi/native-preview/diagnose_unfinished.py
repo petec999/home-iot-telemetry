@@ -62,9 +62,16 @@ def read_evidence(path: Path):
         infos = z.infolist()
         require(len(infos) <= MAX_FILES + 1, 'Too many ZIP members')
         names = [entry.filename for entry in infos]
-        require(len(names) == len(set(names)) and 'manifest.json' in names,
-                'Duplicate or missing ZIP member')
-        manifest = json.loads(member_payload(z, z.getinfo('manifest.json')),
+        require(len(names) == len(set(names)), 'Duplicate ZIP member')
+        # The installed v0.16 collector stores the manifest under a metadata
+        # prefix; standalone offline fixtures use a top-level manifest. Never
+        # assume there is just one unverified path with a matching basename.
+        allowed_manifests = {'manifest.json','meta/manifest.json',
+                             'metadata/manifest.json'}
+        manifest_names = [name for name in names if name in allowed_manifests]
+        require(len(manifest_names) == 1, 'Expected one native ZIP manifest at a supported path')
+        manifest_name = manifest_names[0]
+        manifest = json.loads(member_payload(z, z.getinfo(manifest_name)),
                               object_pairs_hook=no_duplicate_pairs,
                               parse_constant=lambda v: (_ for _ in ()).throw(ValueError('Invalid JSON number')))
         require(type(manifest) is dict and
@@ -74,7 +81,7 @@ def read_evidence(path: Path):
         data = {}
         total = 0
         for info in infos:
-            if info.filename == 'manifest.json':
+            if info.filename == manifest_name:
                 continue
             name = info.filename
             require(name.startswith('raw/') and FILE.fullmatch(name[4:]),
