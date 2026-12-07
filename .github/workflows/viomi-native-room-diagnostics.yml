@@ -48,6 +48,12 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/audit_scheme_grid_consistency.py
           python -m py_compile home_assistant/viomi/native-preview/audit_scheme_semantic_sections.py
           python -m py_compile home_assistant/viomi/native-preview/observe_floor_identity.py
+          python -m py_compile home_assistant/viomi/native-preview/mqtt_floor_advisory.py
+          python -m py_compile home_assistant/viomi/native-preview/publish_archival_floor.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_archival_advisory_card.py
+          python -m py_compile home_assistant/viomi/native-preview/install_archival_advisory_ui.py
+          python -m py_compile home_assistant/viomi/native-preview/rollback_archival_advisory_ui.py
+          python home_assistant/viomi/native-preview/mqtt_floor_advisory.py
           sh -n home_assistant/viomi/native-preview/manual-install-decoder-json-fix.sh
       - name: Run isolated synthetic regression tests
         run: |
@@ -73,6 +79,9 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_scheme_grid_consistency.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_scheme_semantic_sections.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_floor_identity.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_mqtt_floor_advisory.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_publish_archival_floor.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_archival_advisory_ui.py' -v
       - name: Verify pinned public native MRPT scheme parser
         run: |
           curl --fail --silent --show-error --location --retry 2 --connect-timeout 12 \
@@ -85,6 +94,8 @@ jobs:
           node --check home_assistant/viomi/native-preview/archival-floor-advisory-ui.js
           node --check home_assistant/viomi/native-preview/test_archival_floor_advisory.cjs
           node home_assistant/viomi/native-preview/test_archival_floor_advisory.cjs
+          python -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_archival_advisory_card import suffix; pathlib.Path('/tmp/viomi-archival-advisory-suffix.js').write_bytes(suffix())"
+          node --check /tmp/viomi-archival-advisory-suffix.js
       - name: Validate saved-map gallery browser JavaScript
         run: |
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_saved_gallery_card import SUFFIX; pathlib.Path('/tmp/viomi-saved-gallery.js').write_text(SUFFIX,encoding='utf-8')"
