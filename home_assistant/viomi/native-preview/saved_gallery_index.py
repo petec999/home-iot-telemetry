@@ -29,7 +29,7 @@ GALLERY = Path("/media/viomi-native-preview/saved-map-gallery-v1.json")
 IMAGE_DIR = Path("/media/viomi-native-preview")
 FORMAT = "viomi-saved-map-gallery-v1"
 FLOORS = ("parter", "pietro")
-MAX_OUTPUT = 4096
+MAX_OUTPUT = 8 * 1024 * 1024
 
 
 def require(ok, msg):
@@ -100,7 +100,7 @@ def build(registry_bytes, named_index_bytes, folder: Path,
 
 
 def atomic_publish(path, content):
-    require(len(content)<=MAX_OUTPUT and path.parent.is_dir() and
+    require(0<len(content)<=MAX_OUTPUT and path.parent.is_dir() and
             not path.parent.is_symlink() and not path.is_symlink(),
             "Invalid authenticated Media gallery destination")
     if path.exists():
@@ -134,8 +134,20 @@ def publish():
         require(sha(registry_bytes)==sha(read_private(REGISTRY)) and
                 sha(index_bytes)==sha(read_private(INDEX,8192)),
                 "Concurrent change in private map registry")
+        # Publish two stable, authenticated *historical* PNG aliases. The
+        # frontend never needs a JSON resolver (Media Source serves images).
+        # Each alias is replaced only after its content was independently
+        # validated against the matching saved native ZIP.
+        aliases={}
+        for floor, item in data["floors"].items():
+            alias=IMAGE_DIR / ("saved-"+floor+"-named.png")
+            source=read_private(IMAGE_DIR/item["file"],8*1024*1024)
+            require(sha(source)==item["image_sha256"],
+                    "Source PNG changed between verification and publication")
+            aliases[floor]=atomic_publish(alias,source)
         changed=atomic_publish(GALLERY,serial)
-    return {"published":changed,"floor_count":len(data["floors"]),
+    return {"published":changed,"aliases_changed":aliases,
+            "floor_count":len(data["floors"]),
             "labels":sum(x["label_count"] for x in data["floors"].values()),
             "private_media_index":str(GALLERY),
             "saved_copy_not_active_map":True,
