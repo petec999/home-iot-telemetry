@@ -66,6 +66,51 @@ SUFFIX=r"""
     ui.root.remove();
     card._liveCleaningView=null;
   }
+  function fitMap(card,ui){
+    const map=card._hass?.states?.[IMAGE],convert=mapping(map);
+    const w=ui.image.naturalWidth,h=ui.image.naturalHeight;
+    if(!w||!h||w>8192||h>8192)return;
+    const points=[];
+    const rooms=map?.attributes?.rooms;
+    if(convert&&rooms&&typeof rooms==="object"){
+      for(const room of Object.values(rooms).slice(0,40)){
+        if(!room||![room.x0,room.x1,room.y0,room.y1].every(validNumber))continue;
+        for(const x of [room.x0,room.x1])
+          for(const y of [room.y0,room.y1]){
+            const p=convert(x,y);
+            if(p&&p[0]>=0&&p[1]>=0&&p[0]<=w&&p[1]<=h)points.push(p);
+          }
+      }
+    }
+    const current=position(card);
+    const visible=current&&convert&&convert(current.x,current.y);
+    if(visible&&visible[0]>=0&&visible[1]>=0&&visible[0]<=w&&visible[1]<=h)
+      points.push(visible);
+    let left=0,top=0,right=w,bottom=h;
+    if(!ui.full&&points.length>=4){
+      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+      const xmin=Math.min(...xs),xmax=Math.max(...xs),
+            ymin=Math.min(...ys),ymax=Math.max(...ys);
+      const pad=Math.max(80,(xmax-xmin)*0.18,(ymax-ymin)*0.18);
+      if(xmax>xmin+100&&ymax>ymin+100){
+        left=Math.max(0,xmin-pad);
+        top=Math.max(0,ymin-pad);
+        right=Math.min(w,xmax+pad);
+        bottom=Math.min(h,ymax+pad);
+      }
+    }
+    const cw=right-left,ch=bottom-top;
+    ui.box.style.aspectRatio=cw+"/"+ch;
+    for(const element of [ui.image,ui.svg]){
+      element.style.position="absolute";
+      element.style.width=(100*w/cw)+"%";
+      element.style.height=(100*h/ch)+"%";
+      element.style.left=(-100*left/cw)+"%";
+      element.style.top=(-100*top/ch)+"%";
+      element.style.maxWidth="none";
+      element.style.maxHeight="none";
+    }
+  }
   function paint(card){
     const ui=card._liveCleaningView;
     if(!ui)return;
@@ -218,11 +263,14 @@ SUFFIX=r"""
     ui.note.setAttribute("role","status");
     const box=d.createElement("div");
     box.className="viomiLiveBox";
+    ui.box=box;
+    ui.full=false;
     ui.image.alt="Bieżąca mapa sprzątania Viomi z Home Assistant";
     ui.image.draggable=false;
     ui.image.onload=()=>{
       if(card._liveCleaningView!==ui)return;
       ui.ready=ui.image.naturalWidth>0&&ui.image.naturalHeight>0;
+      if(ui.ready)fitMap(card,ui);
       paint(card);
     };
     ui.image.onerror=()=>{
@@ -254,14 +302,23 @@ SUFFIX=r"""
       paint(card);
       update(card);
     };
+    const zoom=d.createElement("button");
+    zoom.type="button";
+    zoom.textContent="Pełna mapa";
+    zoom.onclick=()=>{
+      ui.full=!ui.full;
+      zoom.textContent=ui.full?"Przybliż pomieszczenia":"Pełna mapa";
+      if(ui.ready)fitMap(card,ui);
+      paint(card);
+    };
     const style=d.createElement("style");
     style.textContent=".viomiLiveCleaningView{margin:12px 0;padding:12px;border:1px solid var(--divider-color);border-radius:10px}"
       +".viomiLiveWarning,.viomiLiveStats,.viomiLiveNote{font-size:13px;line-height:1.45;color:var(--secondary-text-color);margin:7px 0}"
-      +".viomiLiveBox{position:relative;width:100%;margin:8px 0;line-height:0}"
+      +".viomiLiveBox{position:relative;width:100%;margin:8px 0;line-height:0;overflow:hidden}"
       +".viomiLiveBox img{display:block;width:100%;height:auto;max-width:100%}"
       +".viomiLiveBox svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}"
       +".viomiLiveCleaningView button{font:inherit;padding:5px 9px;border:1px solid var(--divider-color);border-radius:7px;background:transparent}";
-    ui.root.append(title,warning,ui.stats,box,ui.note,reset,style);
+    ui.root.append(title,warning,ui.stats,box,ui.note,reset,zoom,style);
     const anchor=card._savedFloorGallery?.root?.isConnected?
       card._savedFloorGallery.root:card._nativePreview.box;
     anchor.after(ui.root);
