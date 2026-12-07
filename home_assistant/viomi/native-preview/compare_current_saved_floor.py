@@ -11,12 +11,14 @@ the local Floor Control schema currently accepts the native file layout.
 """
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import hashlib
 import importlib.util
 import json
 from pathlib import Path
 import tempfile
+import sys
 
 BASE=Path("/config/viomi-map-manager")
 FLOORS=BASE/"floor-control"
@@ -79,7 +81,10 @@ def main():
             "A native floor transaction is pending")
     wrapper=load(WRAPPER,"comparison_native_capture")
     fc=load(CONTROL,"comparison_floor_control")
-    with tempfile.TemporaryDirectory(prefix="viomi-floor-compare-") as tmp:
+    # Other reviewed modules (notably docked()) emit progress to stdout.
+    # Keep stdout a single machine-readable JSON document; preserve logs on
+    # stderr for operators and the Maintenance Bridge audit trail.
+    with contextlib.redirect_stdout(sys.stderr), tempfile.TemporaryDirectory(prefix="viomi-floor-compare-") as tmp:
         reader=wrapper.load_modules(Path(tmp))
         with (FLOORS/"lock").open("a") as lock:
             try: fcntl.flock(lock,fcntl.LOCK_SH|fcntl.LOCK_NB)
