@@ -101,7 +101,7 @@ def regions(cells: bytes, room_labels: bytes, blocked: bytes, w: int, h: int,
         for p in members: marked[p]=i
         summary.append({'candidate_id':'U'+str(i),'cells':size,
                         'area_m2_estimate':round(size*resolution_m**2,3),
-                        'strong_probability_fraction':round(strong/size,3),
+                        'strong_freeness_fraction':round(strong/size,3),
                         'image_bbox_pixels':list(box),
                         'connected_free_space_not_verified_room':True})
     return {
