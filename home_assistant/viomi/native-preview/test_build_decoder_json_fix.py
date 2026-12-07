@@ -50,6 +50,9 @@ class DecoderBuildTests(unittest.TestCase):
             second,second_report=fix.build(raw,expected_sha=fix.sha(raw))
         self.assertEqual(first,second)
         self.assertLess(len(first),250000)
+        self.assertEqual(report["original_sha256"],fix.EXPECTED_INSTALLED_SHA)
+        self.assertEqual(report["patched_sha256"],
+                         "92a581235a7013faa52b82ff5feb959ec560c9e226f9c830a09c1e533240c7a8")
         self.assertEqual(report["patched_sha256"],second_report["patched_sha256"])
         print("VIOMI_REPRODUCIBLE_PATCHED_SHA256="+report["patched_sha256"],flush=True)
         data=fix.assignments(first.decode())
