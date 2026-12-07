@@ -19,7 +19,7 @@ fi
 workdir="$(mktemp -d /tmp/viomi-jsonfix-XXXXXXXX)"
 trap 'rm -rf "$workdir"' EXIT HUP INT TERM
 ref_fix='00ae8c8dbafe3bd96a828134bc8db8c9c8c506c6'
-ref_compare='a587942031cebb92b85c87c65c3546d1d21e7676'
+ref_compare='2af2b20a1963101da1634cf7aa6ffd320ff7a624'
 repo='https://raw.githubusercontent.com/petec999/home-iot-telemetry'
 sub='home_assistant/viomi/native-preview'
 for filename in build_decoder_json_fix.py install_decoder_json_fix.py install.py; do
@@ -36,7 +36,7 @@ curl -fsSL --retry 2 --connect-timeout 12 \
     '8cdc426b67012960dbd3063ec10abcbb338cec4eb003a4899864e565f0486b75  build_decoder_json_fix.py' \
     '843b21a2b9fab189953eda630daf2d0dd2e7e4d8d268567e6bf7d4c4a79bdd29  install_decoder_json_fix.py' \
     'b243fca41349f18cc2747c19ecfd2f6d1acf6fc0df720bad07d8436f10ca9502  install.py' \
-    '6ea5a4ecaee1171e64bb1db704017fd2aed64d39427fdf48456023dbdf83e479  compare_current_saved_floor.py' \
+    '0e52c20607e000ce897070cebbd318ea3dec9877d8ba2fcbd96a924993ce0536  compare_current_saved_floor.py' \
     | sha256sum -c -
 
   echo '=== Etap 1: porownanie biezacej mapy z zapisanym parterem/pietrem (tylko odczyt) ==='
