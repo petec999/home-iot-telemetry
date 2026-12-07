@@ -45,6 +45,7 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/build_decoder_json_fix.py
           python -m py_compile home_assistant/viomi/native-preview/install_decoder_json_fix.py
           python -m py_compile home_assistant/viomi/native-preview/compare_current_saved_floor.py
+          python -m py_compile home_assistant/viomi/native-preview/audit_scheme_grid_consistency.py
           sh -n home_assistant/viomi/native-preview/manual-install-decoder-json-fix.sh
       - name: Run isolated synthetic regression tests
         run: |
@@ -67,6 +68,7 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_build_decoder_json_fix.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_decoder_json_fix.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_compare_current_saved_floor.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_scheme_grid_consistency.py' -v
       - name: Validate saved-map gallery browser JavaScript
         run: |
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_saved_gallery_card import SUFFIX; pathlib.Path('/tmp/viomi-saved-gallery.js').write_text(SUFFIX,encoding='utf-8')"
