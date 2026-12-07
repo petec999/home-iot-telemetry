@@ -85,6 +85,45 @@ class GridPrefixTests(unittest.TestCase):
         self.assertFalse(d["transitions_are_occupancy_semantics"])
         self.assertEqual(d["raw_byte_transitions_top"][0]["count"],1)
 
+    def test_three_way_patterns_partition_all_cells(self):
+        ref=audit.grid_prefix(pixels([1,1,1,1]))
+        finished=audit.grid_prefix(pixels([1,2,2,3]))
+        unfinished=audit.grid_prefix(pixels([1,1,2,4]))
+        patterns=audit.three_way_grid_patterns(ref,finished,unfinished)
+        self.assertTrue(patterns["comparable"])
+        self.assertEqual(patterns["all_three_equal"],1)
+        self.assertEqual(patterns["only_finished_differs"],1)
+        self.assertEqual(patterns["finished_and_unfinished_changed_to_same_value"],1)
+        self.assertEqual(patterns["all_three_values_differ"],1)
+        self.assertEqual(patterns["cell_count"],4)
+        self.assertFalse(patterns["temporal_order_proven"])
+        self.assertFalse(patterns["navigation_authorized"])
+        self.assertEqual(audit.difference(ref,finished)["changed_cells"],3)
+        self.assertEqual(audit.difference(ref,unfinished)["changed_cells"],2)
+        self.assertEqual(audit.difference(finished,unfinished)["changed_cells"],2)
+
+    def test_scheme_opaque_changes_do_not_imply_grid_change(self):
+        raw=scheme([1,2,3,4])
+        changed_tail=raw[:-1]+b"opaque_metadata_changed"
+        section=audit.compare_scheme_sections(changed_tail,raw)
+        self.assertTrue(section["comparable"])
+        self.assertTrue(section["grid_cells_equal"])
+        self.assertFalse(section["entire_scheme_file_equal"])
+        self.assertTrue(section["preamble_before_grid_cells_equal"])
+        self.assertFalse(section["opaque_suffix_after_grid_cells_equal"])
+        self.assertFalse(section["opaque_suffix_lengths_equal"])
+        self.assertFalse(section["scheme_complete_object_validated"])
+        changed_preamble=bytearray(raw)
+        changed_preamble[len(audit.SCHEME_HEADER)]=1
+        section=audit.compare_scheme_sections(bytes(changed_preamble),raw)
+        self.assertFalse(section["preamble_before_grid_cells_equal"])
+        self.assertTrue(section["grid_cells_equal"])
+
+    def test_three_way_without_unfinished_never_invents_comparison(self):
+        a=audit.grid_prefix(pixels([1,2,3,4]))
+        p=audit.three_way_grid_patterns(a,a,None)
+        self.assertFalse(p["comparable"])
+
     def test_geometry_mismatch_never_pixelwise_matches(self):
         a=audit.grid_prefix(pixels([1,2,3,4]))
         b=audit.grid_prefix(pixels([1,2,3,4,5,6],3,2))
@@ -103,6 +142,17 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(report["current_scheme_vs_current_unfinished"]["changed_cells"],1)
         self.assertEqual(report["current_unfinished_vs_current_finished"]["changed_cells"],1)
         self.assertTrue(report["saved_scheme_vs_saved_finished"]["same_cells"])
+        p=report["three_way_grid_patterns"]
+        self.assertTrue(p["comparable"])
+        self.assertEqual(p["cell_count"],4)
+        self.assertEqual(p["all_three_equal"],2)
+        self.assertEqual(p["only_finished_differs"],1)
+        self.assertEqual(p["only_unfinished_differs"],0)
+        self.assertEqual(p["finished_and_unfinished_changed_to_same_value"],1)
+        self.assertEqual(p["all_three_values_differ"],0)
+        self.assertTrue(p["reference_grid_is_current_scheme"])
+        self.assertTrue(report["scheme_file_sections_vs_saved"]["entire_scheme_file_equal"])
+        self.assertTrue(report["checkpoint_file_bytes_vs_saved"]["byte_equality_is_not_navigation_proof"])
         self.assertFalse(report["scheme_complete_object_validated"])
         self.assertFalse(report["active_floor_confirmation"])
         self.assertFalse(report["navigation_authorized"])
@@ -130,6 +180,8 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result["current_files"]["scheme_prefix"],
                          "unsupported_or_incomplete_prefix")
         self.assertFalse(result["current_scheme_vs_current_finished"]["comparable"])
+        self.assertFalse(result["three_way_grid_patterns"]["comparable"])
+        self.assertFalse(result["scheme_file_sections_vs_saved"]["comparable"])
         self.assertFalse(result["navigation_authorized"])
 
     def test_main_keeps_stdout_machine_readable_and_does_not_write(self):
