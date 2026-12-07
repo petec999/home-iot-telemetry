@@ -49,8 +49,16 @@ class AuditTest(unittest.TestCase):
         self.assertFalse(result["stored_equals_recomputed_raw"])
         self.assertTrue(result["stored_equals_recomputed_after_json"])
         self.assertFalse(result["serialized_stored_equals_raw_recomputed"])
-        self.assertTrue(result["json_only_type_mismatch"])
+        self.assertFalse(result["json_only_type_mismatch"])
         self.assertTrue(result["serialized_stored_vs_raw_recomputed"])
+        # Live collector holds Python tuples / integer keys before writing ZIP.
+        # Its raw analysis equals recomputation; JSON persistence changes types.
+        raw_manifest=dict(self.manifest,analysis=self.live)
+        live_result=audit.report(raw_manifest,self.files,FakeCollector(self.live),"fixture-live")
+        self.assertTrue(live_result["stored_equals_recomputed_raw"])
+        self.assertTrue(live_result["stored_equals_recomputed_after_json"])
+        self.assertFalse(live_result["serialized_stored_equals_raw_recomputed"])
+        self.assertTrue(live_result["json_only_type_mismatch"])
         self.assertFalse(result["navigation_authorized"])
         self.assertFalse(result["restore_authorized"])
         self.assertEqual(result["robot_writes"],0)
