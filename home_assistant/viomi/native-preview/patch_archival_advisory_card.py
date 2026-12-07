@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+import archival_floor_formatter_bundle as bundled
 
 OLD_SHA="065e22f614c58e63e3b423ee24d4b0896934e1c587506d9230b0a4a15a799c08"
 MARKER="// VIOMI_ARCHIVAL_FLOOR_STATUS_V1"
@@ -126,7 +127,15 @@ def require(ok, message):
 
 
 def suffix():
-    formatter=FORMATTER.read_text(encoding="utf-8")
+    formatter=bundled.FORMATTER_SOURCE
+    encoded=formatter.encode("utf-8")
+    require(hashlib.sha256(encoded).hexdigest()==bundled.SOURCE_SHA256,
+            "Embedded reviewed formatter SHA mismatch")
+    # When the original .js is present (e.g. GitHub CI), verify the generated
+    # Python dependency is literally byte-identical to it.
+    if FORMATTER.is_file():
+        require(FORMATTER.read_bytes()==encoded,
+                "Formatter bundle differs from reviewed source")
     require("function format(report, nowSeconds)" in formatter and
             "room_cleaning_authorized" in formatter and
             "activeFloorConfirmed: false" in formatter and
