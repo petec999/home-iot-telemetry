@@ -25,9 +25,14 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/unassigned_regions.py
           python -m py_compile home_assistant/viomi/native-preview/label_room_review.py
           python -m py_compile home_assistant/viomi/native-preview/manual_area_names.py
+          python -m py_compile home_assistant/viomi/native-preview/private_named_preview.py
+          python home_assistant/viomi/native-preview/private_named_preview.py --self-test
+          python -m py_compile home_assistant/viomi/native-preview/private_named_hook.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_private_backend.py
       - name: Run isolated synthetic regression tests
         run: |
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_room_diagnostics.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_unassigned_regions.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_label_room_review.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_manual_area_names.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_private_named_preview.py' -v
