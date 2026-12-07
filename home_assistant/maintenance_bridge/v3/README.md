@@ -4,6 +4,14 @@ This version adds a managed change queue to the working v2 diagnostic bridge.
 It does **not** create an SSH or HTTP listener and does not change the existing
 WireGuard configuration. The command runner stays in **Advanced SSH & Web Terminal**.
 
+**2026-12-07 compatibility fix:** On the user's HA OS installation `/config` is
+an expected symlink to `/homeassistant`. The initial v3 installer rolled back
+because the management-path validator rejected `/config/configuration.yaml`.
+The corrected release explicitly accepts **only the `/config` mount** (not
+symlinks below it), tests the full `submit → queue → runner → result` route under
+that layout, and includes the actual (bounded) management error in installation
+failures. v2 stayed operational after the automatic rollback.
+
 ## Available actions
 
 - `shell_command.maintenance_bridge_exec`, field `command_b64`: unchanged v2
