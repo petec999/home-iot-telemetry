@@ -36,3 +36,15 @@ Po pierwszym wdrożeniu użytkownik zaobserwował nienaturalne niebieskie zygzak
 `install_live_tracking_v2.py` sprawdza **dokładny SHA-256** aktualnego JS V1 (`9015f36b09b952469ba81edaf863a35844e425235872897a1145d8644ab9896c`), zapisuje jego kopię i wersję zasobu, a następnie atomowo wymienia tylko frontend oraz zmienia jeden adres modułu Lovelace na `?v=live-track-v2-...`. Nie resetuje HA, nie dotyka plików map ani nie steruje robotem. Wymaga jednorazowego zatwierdzenia konkretnego planu w Maintenance Bridge v4.
 
 Weryfikacja: Python syntetyczny test bezpieczeństwa źródła i rollbacku instalatora oraz **rzeczywisty kod V2 w Node** z błędnymi próbkami X/Y, skokiem położenia, przerwą czasową i przeliczeniem współrzędnych ładowarki. Po wdrożeniu należy wzrokowo porównać overlay ze znanym położeniem robota; testy offline nie potwierdzają fizycznej dokładności.
+
+## Korekta V3 — „robot na mapie gdzie indziej niż ładowarka”
+
+Po pełnym cyklu robot rzeczywiście zadokował. Stan HA ok. 16:02 CET: `vacuum.viomi_v8_local=docked`, ładowanie włączone, współrzędne `position_x` i `position_y` **niedostępne (`null`)**. Użytkownik oznaczył ładowarkę w panelu, ale ikona robota w źródłowym obrazie nadal była w innym miejscu.
+
+To nie jest automatycznie błąd kalibracji ręcznego znacznika: **mapa PNG zawiera swoją własną, historyczną ikonę odkurzacza**. Podczas gdy `last_successful_update_timestamp` encji obrazu przesuwał się z każdym udanym odpytaniem (np. 16:02–16:04), **stan samego obrazu** pozostał na 15:40:57. Nie można z samego odświeżenia encji wnioskować, że raster, pozycja lub ikona też są aktualne.
+
+`patch_live_tracking_v3.py` nie nadpisuje obrazu i nie wymyśla nowych współrzędnych. Dodaje do karty widoczne ostrzeżenie, gdy robot jest zadokowany lub raster pozostaje niezmienny ponad 2 minuty mimo nowszych udanych odczytów, oraz dopisuje do **oznaczenia ładowarki** „robot w bazie (HA)”, gdy HA potwierdza dokowanie/ładowanie. Symbol robota narysowany wewnątrz oryginalnego PNG może nadal pozostać w dawnym miejscu, ale zostaje jednoznacznie oznaczony jako **niepotwierdzona, dawna pozycja**. Wymaga ręcznie wskazanej ładowarki i nie potwierdza jej geometrii automatycznie.
+
+`install_live_tracking_v3.py` wymaga dokładnego SHA-256 zainstalowanej karty V2, robi prywatny backup pliku JS i zasobu, a następnie aktualizuje tylko frontend i jeden URL modułu Lovelace z nowym `?v=live-track-v3-...`. Bez resetowania map, restartów i poleceń do odkurzacza. Wykonanie wymaga oddzielnej zgody na konkretny plan w Maintenance Bridge v4.
+
+Testy offline obejmują porównanie **rzeczywiście zaobserwowanych** znaczników czasu 15:40:57 (obraz) i 16:02:27 (udany polling), przypadek świeżego obrazu, brak znaczników czasu, zabezpieczenia akcji i testy aktualizacji/rollbacku. Skuteczność prezentacji w prawdziwej przeglądarce wymaga jeszcze obejrzenia po wdrożeniu.
