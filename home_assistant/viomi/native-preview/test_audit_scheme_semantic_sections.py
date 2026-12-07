@@ -1,10 +1,17 @@
 """Offline synthetic checks for redacted read-only Viomi scheme grammar reporting."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
+from pathlib import Path
 import struct
+import sys
+import tempfile
+import types
 import unittest
+from unittest import mock
 
 import audit_scheme_grid_consistency as grid
 import audit_scheme_semantic_sections as report
@@ -86,6 +93,87 @@ class SemanticTests(unittest.TestCase):
                      "finished_grid_sha256","cells_sha256"):
             self.assertNotIn(word,text)
 
+
+    def run_main(self, *, reject_dock_number=None):
+        """Mock source and hardware entirely; no actual robot or API access."""
+        from test_audit_scheme_grid_consistency import fixture
+        live,livefiles,saved,savedfiles=fixture()
+        private_reason="PRIVATE_ID_XYZ unexpected robot state"
+        class FakeNative:
+            def __init__(self):
+                self.docked_checks=0
+                self.transport_calls=0
+                self.capture_calls=0
+            def load_modules(self,path):
+                return types.SimpleNamespace(c=self)
+            def docked(self):
+                self.docked_checks+=1
+                if self.docked_checks==reject_dock_number:
+                    raise ValueError(private_reason)
+                print("PASS: synthetic dock")
+            def ssh_transport(self,reader):
+                self.transport_calls+=1
+                return "read-only"
+            def collect(self,transport,floor):
+                self.capture_calls+=1
+                return live,livefiles
+        class FakeFloor:
+            def __init__(self):
+                self.saved_calls=0
+            def read_saved(self,reader,folder,floor):
+                self.saved_calls+=1
+                return saved,savedfiles
+        native,fc=FakeNative(),FakeFloor()
+        with tempfile.TemporaryDirectory() as working:
+            root=Path(working)
+            (root/"lock").touch()
+            with (mock.patch.object(report.prior,"FLOORS",root),
+                  mock.patch.object(report.prior,"safe_code",return_value=b"synthetic"),
+                  mock.patch.object(report.prior,"load",side_effect=lambda path,name:
+                                    native if path==report.prior.WRAPPER else fc),
+                  mock.patch.dict(sys.modules,{"native_mrpt":types.SimpleNamespace(
+                                  scheme_file=FakeCodec.scheme_file)})):
+                output,logs=io.StringIO(),io.StringIO()
+                with contextlib.redirect_stdout(output),contextlib.redirect_stderr(logs):
+                    status=report.main()
+        return status,json.loads(output.getvalue()),logs.getvalue(),native,fc,private_reason
+
+    def test_refused_first_dock_guard_is_precise_and_no_ssh(self):
+        rc,out,logs,native,fc,private=self.run_main(reject_dock_number=1)
+        self.assertEqual(rc,2)
+        self.assertEqual(out["outcome"],"refused")
+        self.assertEqual(out["failed_stage"],"first_docked_state_guard")
+        self.assertEqual(out["error_type"],"ValueError")
+        self.assertEqual(out["fresh_docked_checks_passed"],0)
+        self.assertFalse(out["two_pass_capture_completed"])
+        self.assertEqual(native.transport_calls,0)
+        self.assertEqual(native.capture_calls,0)
+        self.assertEqual(fc.saved_calls,0)
+        self.assertNotIn(private,json.dumps(out))
+        self.assertNotIn(private,logs)
+        self.assertFalse(out["navigation_authorized"])
+
+    def test_refused_second_dock_guard_preserves_fail_closed(self):
+        rc,out,logs,native,fc,private=self.run_main(reject_dock_number=2)
+        self.assertEqual(rc,2)
+        self.assertEqual(out["failed_stage"],"second_docked_state_guard")
+        self.assertEqual(out["fresh_docked_checks_passed"],1)
+        self.assertTrue(out["two_pass_capture_completed"])
+        self.assertEqual(native.transport_calls,1)
+        self.assertEqual(native.capture_calls,1)
+        self.assertEqual(fc.saved_calls,0)
+        self.assertNotIn(private,json.dumps(out))
+
+    def test_successful_synthetic_main_remains_single_private_safe_json(self):
+        rc,out,logs,native,fc,private=self.run_main()
+        self.assertEqual(rc,0)
+        self.assertEqual(out["outcome"],"completed")
+        self.assertEqual(out["full_scheme_sections"]["status"],
+                         "recognized_complete_reconstructed_grammar")
+        self.assertEqual(native.docked_checks,2)
+        self.assertEqual(fc.saved_calls,1)
+        self.assertFalse(out["navigation_authorized"])
+        self.assertEqual(out["robot_commands"],0)
 
 if __name__=="__main__":
     unittest.main()
