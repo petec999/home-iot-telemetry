@@ -40,9 +40,9 @@ class FakeHTTP:
     def __exit__(self,*args):return False
 
 class FakeOpener:
-    def __init__(self):self.request=None;self.timeout=None
+    def __init__(self):self.requests=[];self.timeout=None
     def open(self,request,timeout):
-        self.request=request;self.timeout=timeout
+        self.requests.append(request);self.timeout=timeout
         return FakeHTTP()
 
 class MQTTReportTests(unittest.TestCase):
@@ -103,18 +103,23 @@ class MQTTReportTests(unittest.TestCase):
         opener=FakeOpener()
         result=channel.publish(fixture(),NOW,opener=opener,token="test-only")
         self.assertEqual(opener.timeout,15)
-        self.assertEqual(opener.request.full_url,
-                         "http://supervisor/core/api/services/mqtt/publish")
-        envelope=json.loads(opener.request.data)
-        self.assertEqual(envelope["topic"],channel.TOPIC)
-        self.assertFalse(envelope["retain"])
-        self.assertEqual(envelope["qos"],1)
-        payload=json.loads(envelope["payload"])
+        self.assertEqual(len(opener.requests),2)
+        for req in opener.requests:
+            self.assertEqual(req.full_url,
+                             "http://supervisor/core/api/services/mqtt/publish")
+            self.assertTrue(any("Authorization" in k for k in req.headers))
+        first,second=[json.loads(r.data) for r in opener.requests]
+        self.assertEqual(first["topic"],channel.ATTR_TOPIC)
+        self.assertEqual(second["topic"],channel.TOPIC)
+        self.assertFalse(first["retain"])
+        self.assertFalse(second["retain"])
+        self.assertEqual(first["qos"],1)
+        self.assertEqual(second["payload"],"obserwacja")
+        payload=json.loads(first["payload"])
         self.assertEqual(payload["archive_content_candidate"],"parter")
         self.assertFalse(payload["navigation_authorized"])
         self.assertEqual(result["robot_commands"],0)
         self.assertFalse(result["floor_control_changed"])
-        self.assertTrue(any("Authorization" in k for k in opener.request.headers))
 
     def test_refuse_without_supervisor_token(self):
         with mock.patch.dict("os.environ",{"SUPERVISOR_TOKEN":""}):
@@ -126,7 +131,8 @@ class MQTTReportTests(unittest.TestCase):
         self.assertEqual(d["expire_after"],channel.TTL)
         self.assertEqual(d["default_entity_id"],channel.ENTITY)
         self.assertNotIn("command_topic",d)
-        self.assertEqual(d["json_attributes_topic"],d["state_topic"])
+        self.assertEqual(d["json_attributes_topic"],channel.ATTR_TOPIC)
+        self.assertNotIn("value_template",d)
         self.assertEqual(d["state_topic"],channel.TOPIC)
 
 if __name__=="__main__":
