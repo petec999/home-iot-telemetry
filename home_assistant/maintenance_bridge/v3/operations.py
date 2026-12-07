@@ -86,7 +86,11 @@ def safe_target(raw, *, for_write=True):
         cursor = cursor / component
         require(not cursor.is_symlink(), 'Symlinks below /config are not allowed')
     parent = candidate.parent
-    require(parent.is_dir() and not parent.is_symlink(), 'Parent directory must exist and be real')
+    # HA OS Advanced SSH exposes /config as a symlink to /homeassistant.
+    # The canonical-root check above already validates that mount.  Only the
+    # configured /config root may be a symlink, never a child directory.
+    require(parent.is_dir() and (parent == CONFIG or not parent.is_symlink()),
+            'Parent directory must exist and be real')
     if candidate.exists():
         info = candidate.lstat()
         require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, 'Target is not a plain file')
