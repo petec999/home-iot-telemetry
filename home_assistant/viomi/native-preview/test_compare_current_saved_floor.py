@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -101,6 +102,13 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(result["robot_commands"],0)
         self.assertEqual(result["robot_file_writes"],0)
         self.assertEqual(result["ha_config_writes"],0)
+
+    def test_owner_run_script_pins_exact_comparator_sha(self):
+        """A comparator edit must force a reviewed installer pin update."""
+        script=(Path(__file__).parent/"manual-install-decoder-json-fix.sh").read_text()
+        digest=hashlib.sha256(Path(comparison.__file__).read_bytes()).hexdigest()
+        self.assertIn(digest+"  compare_current_saved_floor.py",script)
+        self.assertRegex(script,r"ref_compare='[0-9a-f]{40}'")
 
     def test_pending_map_transaction_aborts_before_ssh(self):
         pending=comparison.FLOORS/"pending.json"
