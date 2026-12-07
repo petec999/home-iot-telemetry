@@ -45,3 +45,28 @@ Odczyt HA wykonany po próbie wskazywał, że lokalna integracja zmieniła `dock
 Poprawiony `audit_scheme_semantic_sections.py` drukuje na stdout **jeden zanonimizowany JSON** również przy błędzie: `outcome=refused`, `failed_stage`, `error_type` oraz bezpieczne liczniki zakończonych etapów. Zwraca kod 2, aby Maintenance Bridge nadal oznaczył odmowę jako niepowodzenie. Nie ujawnia wartości wyjątków (mogłyby zawierać prywatne dane), nie modyfikuje natywnego kolektora, nie pomija żadnego sprawdzenia i nie wystawia komend sterujących.
 
 Testy wymuszają awarię osobno w pierwszym i drugim `docked()`, dowodzą braku niezatwierdzonego odczytu SSH przy pierwszej odmowie, nieprzeciekania treści wyjątków i prawidłowej struktury JSON. Dodatkowo obejmują syntetyczny sukces. Wykonanie V3.1 na jednostce referencyjnej wymaga **nowej zgody na nowy plan** i sensowne jest dopiero, gdy lokalny stan HA ponownie potwierdzi `docked`. Nie zakładać, że problemem jest parser MRPT.
+
+## V3.1 — potwierdzony wynik na prawdziwym urządzeniu
+
+Po odświeżeniu lokalnej encji HA 07.12.2026 robot zgłaszał `docked`, firmware `3.5.3_0017` i `has_map=on`; Floor Control nie miał trwającej transakcji. Stara wartość `charging=off` pozostała niezgodna z oczekiwaniem dla stacji, lecz oryginalny `wrapper.docked()` sprawdza **stan** `docked`, firmware i `has_map`, a nie atrybut ładowania. Nie obchodzono bramek. Właściciel wyraźnie poprosił o ponowną próbę zgodnie z uprzednio zatwierdzonymi warunkami.
+
+Jednorazowy plan `audit_scheme_semantic_sections.py` V3.1 **został wykonany z sukcesem** (`state=done`, `returncode=0`, `outcome=completed`, dwie spójne próbki SSH). Żadnych poleceń do odkurzacza, zapisu map, zmian HA ani restartu.
+
+Dekoder natywny rozpoznał i w pełni skonsumował **obie** struktury `CSchemeData v1` (bieżący schemat kontra archiwalny parter), a odczyt zagnieżdżonych siatek został potwierdzony przez niezależny prefiks MRPT. Wynik:
+
+| Sekcja | Obiekty aktualnie / archiwalnie | Czy identyczna? |
+|---|---:|---|
+| `scheme_fields_4_8` | — | tak |
+| `two_poses` | 2 / 2 | **nie** |
+| `pose_list` | 0 / 0 | tak |
+| `areas` | 3 / 3 | tak |
+| `walls` | 0 / 0 | tak |
+| `doors` | 4 / 4 | tak |
+| `extra_pose_list` | 1348 / 1348 | tak |
+| Komórki i pozostałe ustawienia siatki MRPT | — | tak |
+
+**Precyzja:** `two_poses` to **sekcja o dwóch elementach**; jej nierówność dowodzi zmiany przynajmniej jednego elementu, a niekoniecznie obu. Nie wynika z niej znaczenie tych pozycji w firmware. Nie publikowano żadnych wartości pozycji, geometrii, nazw ani prywatnych identyfikatorów.
+
+Odkrycie tłumaczy **bajtową zmianę całego pliku schematu pomimo identycznej siatki i pozostałych sekcji**. Jest ono **odrębne** od faktu, że bieżące `finished` i `unfinished` zawierają różne surowe siatki. Sam schemat nie jest losowo różny, lecz to nadal **nie dowodzi bezpiecznego stanu mapy**. Pozostawiono blokadę `scheme_matches_finished_grid=false` i odmowę potwierdzenia aktualnej kondygnacji w Floor Control.
+
+**Dalsza praca:** zbadać, czy wymaganie bajtowej identyczności aktualnej siatki SLAM ze schematem ma sens jako kryterium *tożsamości piętra*, czy powinno być odrębnym kryterium *spójności checkpointu do nawigacji*. Nie zmieniać walidatora ani nie odblokowywać pokojów bez niezależnie zweryfikowanego dowodu aktywnego piętra.
