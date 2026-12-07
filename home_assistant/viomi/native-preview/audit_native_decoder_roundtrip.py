@@ -10,7 +10,7 @@ Output omits raw geometry, map IDs, credentials, pixel data and room names.
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
+import io
 import hashlib
 import importlib.util
 import json
@@ -64,7 +64,7 @@ def reader():
 
 def zip_evidence(path,collector):
     data=read_regular(path,ZIP_BYTES)
-    with zipfile.ZipFile(path,"r") as z:
+    with zipfile.ZipFile(io.BytesIO(data),"r") as z:
         entries=z.infolist()
         names=[i.filename for i in entries]
         check(1<len(names)<=CAP+1 and len(names)==len(set(names)),
@@ -138,8 +138,7 @@ def mismatches(left,right,cap=18):
     return diff[:cap]
 
 def roundtrip(value):
-    return json.loads(json.dumps(value,ensure_ascii=False,sort_keys=True,
-                                 allow_nan=False,default=None))
+    return json.loads(json.dumps(value,ensure_ascii=False,allow_nan=False))
 
 def roles(files):
     out=set()
@@ -191,8 +190,8 @@ def main():
             wrapper.docked()
             output.append(report(manifest,files,loaded.c,"current_stationary_two_pass"))
     print(json.dumps({"format":"viomi-roundtrip-audit-v1","reports":output,
-                      "performed":"read_only","robot_commands":0,
-                      "raw_data_disclosed":False,"file_writes":0},allow_nan=False))
+                      "performed":"read_only","robot_control_commands":0,
+                      "raw_data_disclosed":False,"robot_map_file_writes":0},allow_nan=False))
 
 if __name__=="__main__":
     try:main()
