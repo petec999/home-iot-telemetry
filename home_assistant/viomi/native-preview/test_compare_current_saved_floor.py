@@ -20,6 +20,8 @@ class Wrapper:
         return type("Native",(),{"c":self})()
     def docked(self):
         self.docked_checks+=1
+        # Real Floor Control docked() emits a PASS line for each fresh HA read.
+        print('PASS: synthetic fresh HA status')
     def ssh_transport(self,reader):
         self.ssh_connections+=1
         return "readonly"
@@ -78,9 +80,12 @@ class ComparisonTests(unittest.TestCase):
 
     def test_compare_finished_grid_without_mutation(self):
         stdout=io.StringIO()
-        with contextlib.redirect_stdout(stdout):
+        stderr=io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             comparison.main()
+        # If helper logs leak to stdout, this strict JSON parse must fail.
         result=json.loads(stdout.getvalue())
+        self.assertEqual(stderr.getvalue().count('PASS: synthetic fresh HA status'),2)
         self.assertEqual(self.wrapper.docked_checks,2)
         self.assertEqual(self.wrapper.ssh_connections,1)
         self.assertTrue(result["capture"]["two_consistent_ssh_reads"])
