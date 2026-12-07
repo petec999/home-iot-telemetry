@@ -1,94 +1,60 @@
-"""Smoke-test installing our four views on an existing Home Assistant dashboard.
+"""Tests for the legacy HaierPi entrypoint; actual merge tests live separately.
 
-Fake the official Lovelace websocket endpoints; do not contact any real HA or write
-to its storage. Also exercise a real RFC6455 handshake and masked text framing.
+All network calls are mocked. No Home Assistant dashboard is modified.
 """
 from __future__ import annotations
 
-import base64
-import hashlib
 import importlib.util
-import json
-import os
 from pathlib import Path
-import socket
-import tempfile
-import threading
+import runpy
 import unittest
 from unittest.mock import patch
 
-ROOT=Path(__file__).resolve().parents[1]
-SCRIPT=ROOT/"home_assistant"/"add-haierpi-views.py"
-spec=importlib.util.spec_from_file_location("haierpi_dashboard_installer",SCRIPT)
-module=importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-release=json.loads((ROOT/"home_assistant"/"dashboards"/"haierpi-centrum-1.4.5_1.json").read_text())
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "home_assistant" / "add-haierpi-views.py"
 
-class FakeWS:
-    state={
-      "title":"Mój istniejący pulpit",
-      "views":[{"title":"Salon","path":"salon","cards":[{"type":"markdown","content":"MOJE STARE KARTY"}]}],
-    }
-    def __init__(self,*args):
-        self.auth=False
-        self.calls=[]
-    def recv(self):
-        if not self.auth:
-            self.auth=True
-            return {"type":"auth_required"}
-        return {"type":"auth_ok"}
-    def send(self,msg):
-        assert msg["type"]=="auth"
-    def call(self,ty,**kwargs):
-        if ty=="lovelace/config":
-            return json.loads(json.dumps(type(self).state))
-        if ty=="lovelace/config/save":
-            assert "config" in kwargs
-            type(self).state=json.loads(json.dumps(kwargs["config"]))
-            return None
-        raise AssertionError(ty)
-    def close(self):
-        pass
 
-class InstallerTests(unittest.TestCase):
-    def setUp(self):
-        FakeWS.state={
-          "title":"Mój istniejący pulpit",
-          "views":[{"title":"Salon","path":"salon","cards":[{"type":"markdown","content":"MOJE STARE KARTY"}]}],
-        }
-    def test_append_and_update_are_idempotent(self):
-        with tempfile.TemporaryDirectory() as directory:
-            (Path(directory)/"configuration.yaml").write_text("default_config:\n")
-            with patch.dict(os.environ,{"HA_CONFIG_DIR":directory,"SUPERVISOR_TOKEN":"test-only"},clear=True):
-                with patch.object(module,"WS",FakeWS), patch.object(
-                    module,"get_release_views",lambda:json.loads(json.dumps(release["views"]))
-                ):
-                    module.main()
-                    self.assertEqual(len(FakeWS.state["views"]),5)
-                    self.assertEqual(FakeWS.state["views"][0]["cards"][0]["content"],"MOJE STARE KARTY")
-                    self.assertEqual({v["path"] for v in FakeWS.state["views"][1:]},module.VIEW_PATHS)
-                    backups=list((Path(directory)/"haierpi-lovelace-backups").glob("*.json"))
-                    self.assertEqual(len(backups),1)
-                    old=json.loads(backups[0].read_text())
-                    self.assertEqual(len(old["views"]),1)
-                    module.main()
-                    self.assertEqual(len(FakeWS.state["views"]),5)
-                    self.assertEqual(len(list((Path(directory)/"haierpi-lovelace-backups").glob("*.json"))),1)
+class FakeResponse:
+    def __init__(self, source):
+        self.source = source
 
-    def test_strategy_dashboard_refused(self):
-        FakeWS.state={"strategy":{"type":"original-states"}}
-        with patch.dict(os.environ,{"SUPERVISOR_TOKEN":"test-only"},clear=True):
-            with patch.object(module,"WS",FakeWS), patch.object(
-                module,"get_release_views",lambda:json.loads(json.dumps(release["views"]))
-            ):
-                with self.assertRaisesRegex(RuntimeError,"auto-generated"):
-                    module.main()
+    def __enter__(self):
+        return self
 
-    def test_no_auth_refused(self):
-        with patch.dict(os.environ,{},clear=True):
-            with patch.object(module,"get_release_views",lambda:release["views"]):
-                with self.assertRaisesRegex(RuntimeError,"No SUPERVISOR_TOKEN"):
-                    module.main()
+    def __exit__(self, *args):
+        return False
 
-if __name__=="__main__":
+    def read(self):
+        return self.source
+
+
+class CompatibilityLauncherTests(unittest.TestCase):
+    def test_import_never_accesses_network(self):
+        spec = importlib.util.spec_from_file_location("haierpi_legacy_launcher", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        with patch("urllib.request.urlopen", side_effect=AssertionError("network on import")):
+            spec.loader.exec_module(module)
+        self.assertIn("merge-haierpi-panel.py", module.URL)
+        self.assertTrue(module.URL.startswith("https://raw.githubusercontent.com/"))
+
+    def test_direct_invocation_fetches_and_executes_new_installer(self):
+        # The sentinel proves that downloaded source was actually executed;
+        # it cannot touch a real HA instance.
+        source = b"raise RuntimeError('mock installer executed')"
+        with patch("urllib.request.urlopen", return_value=FakeResponse(source)) as fetch:
+            with self.assertRaisesRegex(RuntimeError, "mock installer executed"):
+                runpy.run_path(str(SCRIPT), run_name="__main__")
+        fetch.assert_called_once()
+        args, kwargs = fetch.call_args
+        self.assertIn("merge-haierpi-panel.py", args[0])
+        self.assertEqual(kwargs.get("timeout"), 25)
+
+    def test_download_failure_propagates_safely(self):
+        with patch("urllib.request.urlopen", side_effect=OSError("download failed")) as fetch:
+            with self.assertRaisesRegex(OSError, "download failed"):
+                runpy.run_path(str(SCRIPT), run_name="__main__")
+        fetch.assert_called_once()
+
+
+if __name__ == "__main__":
     unittest.main()

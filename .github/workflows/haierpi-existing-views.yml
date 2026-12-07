@@ -6,6 +6,8 @@ on:
       - 'home_assistant/add-haierpi-views.py'
       - 'home_assistant/dashboards/haierpi-centrum-1.4.5_1.json'
       - 'tests/test_add_existing_haierpi_views.py'
+      - 'tests/test_merge_haierpi_panel.py'
+      - 'home_assistant/merge-haierpi-panel.py'
       - '.github/workflows/haierpi-existing-views.yml'
   workflow_dispatch:
 
@@ -18,6 +20,8 @@ jobs:
         with:
           python-version: '3.11'
       - name: Syntax validation
-        run: python -m py_compile home_assistant/add-haierpi-views.py
+        run: python -m py_compile home_assistant/add-haierpi-views.py home_assistant/merge-haierpi-panel.py
       - name: Safe append to existing Lovelace configuration (mock)
-        run: python -m unittest discover -s tests -p test_add_existing_haierpi_views.py -v
+        run: |
+          python -m unittest discover -s tests -p test_add_existing_haierpi_views.py -v
+          python -m unittest discover -s tests -p test_merge_haierpi_panel.py -v
