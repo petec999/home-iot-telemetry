@@ -19,6 +19,7 @@ import urllib.request
 
 FORMAT="viomi-floor-archive-observation-v1"
 TOPIC="home-iot-telemetry/viomi/v8/archive_advisory/v1/state"
+ATTR_TOPIC="home-iot-telemetry/viomi/v8/archive_advisory/v1/attributes"
 DISCOVERY="homeassistant/sensor/viomi_v8_archival_observation_v1/config"
 ENTITY="sensor.viomi_archiwalny_kandydat_mapy"
 TTL=180
@@ -39,8 +40,7 @@ def discovery():
         "entity_category":"diagnostic",
         "icon":"mdi:layers-triple",
         "state_topic":TOPIC,
-        "json_attributes_topic":TOPIC,
-        "value_template":"{{ 'obserwacja (bez sterowania)' if value_json.type == 'ARCHIVE_OBSERVATION_ONLY' and value_json.outcome == 'completed' else 'niezweryfikowana' }}",
+        "json_attributes_topic":ATTR_TOPIC,
         "expire_after":TTL,
         "qos":1,
     }
@@ -136,17 +136,21 @@ def publish(report, now=None, *, opener=None, token=None):
     encoded=json.dumps(allowed,sort_keys=True,ensure_ascii=True,
                        allow_nan=False,separators=(",",":"))
     require(len(encoded.encode())<=4096,"Diagnostic state exceeds bound")
-    req=urllib.request.Request(
-        "http://supervisor/core/api/services/mqtt/publish",
-        data=json.dumps({"topic":TOPIC,"payload":encoded,"qos":1,
-                         "retain":False},separators=(",",":")).encode(),
-        headers={"Authorization":"Bearer "+token,
-                 "Content-Type":"application/json"},
-        method="POST")
     connector=opener if opener is not None else urllib.request.build_opener(NoRedirect())
-    with connector.open(req,timeout=15) as response:
-        require(response.status in (200,201),"MQTT publish rejected")
-        require(len(response.read(4097))<=4096,"Oversize MQTT service response")
+    # Attributes BEFORE state: the sensor only becomes freshly available if
+    # the complete allowlisted JSON reached the broker. Both are unretained.
+    for topic,payload in ((ATTR_TOPIC,encoded),(TOPIC,"obserwacja")):
+        req=urllib.request.Request(
+            "http://supervisor/core/api/services/mqtt/publish",
+            data=json.dumps({"topic":topic,"payload":payload,"qos":1,
+                             "retain":False},separators=(",",":")).encode(),
+            headers={"Authorization":"Bearer "+token,
+                     "Content-Type":"application/json"},
+            method="POST")
+        with connector.open(req,timeout=15) as response:
+            require(response.status in (200,201),"MQTT publish rejected")
+            require(len(response.read(4097))<=4096,
+                    "Oversize MQTT service response")
     return {"result":"published_readonly_advisory",
             "entity_id":ENTITY,"archive_content_candidate":allowed["archive_content_candidate"],
             "observed_at_epoch":allowed["observed_at_epoch"],"ttl_seconds":TTL,
@@ -157,7 +161,7 @@ def publish(report, now=None, *, opener=None, token=None):
 def self_test():
     d=discovery()
     assert d["expire_after"]==180 and "command_topic" not in d
-    assert "value_json" in d["value_template"] and d["state_topic"]==d["json_attributes_topic"]
+    assert "value_template" not in d and d["state_topic"]!=d["json_attributes_topic"]
     print("PASS: fixed no-command MQTT discovery and expiration")
 
 
