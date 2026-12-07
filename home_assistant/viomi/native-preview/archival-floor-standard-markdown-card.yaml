@@ -1,0 +1,67 @@
+# Read-only official Home Assistant Markdown card: install via Dashboard UI.
+# No custom JS, no SSH, no YAML package editing, no Floor Control changes.
+# Data source: pre-existing expiring MQTT diagnostic sensor (180 s).
+# This card does not refresh the robot: an unavailable sensor stays unverified.
+type: markdown
+title: Viomi — archiwalny status mapy
+entity_id:
+  - sensor.viomi_archiwalny_kandydat_mapy
+  - input_text.viomi_floor_status
+  - vacuum.viomi_v8_local
+content: |
+  {% set sensor = 'sensor.viomi_archiwalny_kandydat_mapy' %}
+  {% set state = states(sensor) %}
+  {% set at = state_attr(sensor, 'observed_at_epoch') %}
+  {% set candidate = state_attr(sensor, 'archive_content_candidate') %}
+  {% set comparisons = state_attr(sensor, 'archived_floor_comparisons') %}
+  {% set comparisons = comparisons if comparisons is sequence and comparisons is not string else [] %}
+  {% set hits = comparisons | selectattr('archive_content_candidate', 'eq', true) | list %}
+  {% set match = hits[0] if hits | length == 1 else {} %}
+  {% set checkpoint = state_attr(sensor, 'live_checkpoint') %}
+  {% set checkpoint = checkpoint if checkpoint is mapping else {} %}
+  {% set count = checkpoint.get('scheme_vs_finished_changed_cells') %}
+  {% set raw = states('input_text.viomi_floor_status') %}
+  {% set fc = raw | from_json({}) %}
+  {% set age = as_timestamp(now()) - at if at is number else 1000000 %}
+  {% set valid =
+    state == 'obserwacja'
+    and candidate in ['parter', 'pietro']
+    and at is number and age >= 0 and age < 180
+    and state_attr(sensor, 'type') == 'ARCHIVE_OBSERVATION_ONLY'
+    and state_attr(sensor, 'format') == 'viomi-floor-archive-observation-v1'
+    and state_attr(sensor, 'outcome') == 'completed'
+    and state_attr(sensor, 'two_consistent_ssh_reads') is sameas true
+    and state_attr(sensor, 'verified_archive_count') == 2
+    and state_attr(sensor, 'navigation_authorized') is sameas false
+    and state_attr(sensor, 'restore_authorized') is sameas false
+    and state_attr(sensor, 'room_cleaning_authorized') is sameas false
+    and state_attr(sensor, 'physical_floor_confirmed') is sameas false
+    and state_attr(sensor, 'active_floor_confirmation') is sameas false
+    and state_attr(sensor, 'private_raw_data_in_output') is sameas false
+    and state_attr(sensor, 'robot_commands') == 0
+    and state_attr(sensor, 'robot_file_writes') == 0
+    and state_attr(sensor, 'ha_config_writes') == 0
+    and comparisons | length == 2 and hits | length == 1
+    and match.get('floor') == candidate
+    and match.get('same_map_id') is sameas true
+    and match.get('same_map_catalogue') is sameas true
+    and match.get('same_static_scheme_grid') is sameas true
+    and match.get('stable_scheme_sections_qualified') is sameas true
+    and checkpoint.get('checkpoint_qualified_for_navigation') is sameas false
+    and count is number and count >= 0 and count <= 2000000
+    and fc is mapping and fc.get('a') == '' and fc.get('r') == 1
+    and fc.get('b') == 0 and fc.get('p') == 0
+    and is_state('vacuum.viomi_v8_local', 'docked')
+  %}
+  {% if valid %}
+  **Archiwalny kandydat: {{ 'parter' if candidate == 'parter' else 'piętro' }}**
+  
+  Bieżąca mapa nadal wymaga przeglądu.
+  Różnice siatki SLAM: **{{ '{:,}'.format(count) | replace(',', ' ') }} komórek**.
+  
+  *To nie jest potwierdzenie aktywnego piętra. Sprzątanie pokoi, stref i przywracanie map pozostają zablokowane.*
+  {% else %}
+  **Mapa niezatwierdzona**
+  
+  Brak świeżego, jednoznacznego odczytu archiwalnego albo mapa jest w trakcie weryfikacji. Nie można na tej podstawie sterować pokojami ani przywracać map.
+  {% endif %}
