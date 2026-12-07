@@ -46,7 +46,7 @@ class TestLabelReview(unittest.TestCase):
             for x in range(0,10):room[y*w+x]=1
         result=review.placements(room,unassigned,w,h,[3])
         self.assertIn('K3',result)
-        self.assertGreater(result['K3']['pixel'][1],10)
+        self.assertLess(result['K3']['pixel'][1],10)
         self.assertNotIn('U1',result)
 
     def test_refuse_duplicate_catalog_ids_and_invalid_png(self):
