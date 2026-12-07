@@ -50,6 +50,7 @@ class DecoderBuildTests(unittest.TestCase):
             second,second_report=fix.build(raw,expected_sha=fix.sha(raw))
         self.assertEqual(first,second)
         self.assertEqual(report["patched_sha256"],second_report["patched_sha256"])
+        print("VIOMI_REPRODUCIBLE_PATCHED_SHA256="+report["patched_sha256"],flush=True)
         data=fix.assignments(first.decode())
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(data["BUNDLE"]))) as z:
             self.assertEqual([i.filename for i in z.infolist()],
