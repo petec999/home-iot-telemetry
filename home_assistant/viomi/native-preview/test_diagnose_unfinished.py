@@ -86,6 +86,20 @@ class StateTests(unittest.TestCase):
                 for name,payload in raw.items():z.writestr('raw/'+name,payload)
             with self.assertRaisesRegex(ValueError,'independently matched'):
                 d.read_evidence(archive)
+            # The packaged reference collector uses a metadata/manifest
+            # member while standalone synthetic archives use root manifest.
+            for manifest_path in ('meta/manifest.json', 'metadata/manifest.json'):
+                with zipfile.ZipFile(archive,'w') as z:
+                    z.writestr(manifest_path,json.dumps(m))
+                    for name,payload in raw.items():z.writestr('raw/'+name,payload)
+                self.assertEqual(d.read_evidence(archive)['files'],raw)
+            # An ambiguous layout is never silently resolved.
+            with zipfile.ZipFile(archive,'w') as z:
+                z.writestr('manifest.json',json.dumps(m))
+                z.writestr('meta/manifest.json',json.dumps(m))
+                for name,payload in raw.items():z.writestr('raw/'+name,payload)
+            with self.assertRaisesRegex(ValueError,'one native ZIP manifest'):
+                d.read_evidence(archive)
 
 
 if __name__=='__main__':unittest.main()
