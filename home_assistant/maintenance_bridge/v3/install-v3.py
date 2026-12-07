@@ -42,7 +42,7 @@ SOURCES = {
     # Filled from tested local modules before publishing.
     'submit.py': ('submit.py', '415fb7335c579a529eeb03a1042ad06c08f446be1509291bd89375acf1e5de03'),
     'runner.py': ('runner.py', '744a95e9bb6fd894e45b82c8061c5261ca567b174ce636ec451d5cf367518c5c'),
-    'operations.py': ('operations.py', 'f3ed9c05652e7227cb69a8c69bc33c65bc86dc879794a34629bba37bf178e1c8'),
+    'operations.py': ('operations.py', '025cd1105e4c3f083eb369867d2dc31b59c7643d2e743edf53c4330523a58db1'),
 }
 REPO = 'petec999/home-iot-telemetry'
 PREFIX = 'home_assistant/maintenance_bridge/v3/'
@@ -284,7 +284,7 @@ def check_manage_roundtrip():
     answer = json.loads(proc.stdout)
     require(answer.get('state') == 'done' and answer.get('kind') == 'sha256' and
             re.fullmatch(r'[a-f0-9]{64}', answer.get('sha256','')),
-            'Management queue did not return a valid result')
+            'Management queue returned unexpected result: ' + json.dumps(answer,ensure_ascii=True)[:500])
 
 
 def safe_back_up(path, data):
