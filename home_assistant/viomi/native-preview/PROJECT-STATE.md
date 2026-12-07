@@ -48,3 +48,18 @@ Powiązane dokumenty: [LIVE-CLEANING.md](LIVE-CLEANING.md), [UNFINISHED-LIFECYCL
 - Testy syntetyczne obejmują brak schematu, tylko jeden plik `unfinished_*`, dodatkowy nieznany plik, identyczne dwie kopie map, zgodność ID przy różnicy SHA, pełny zestaw i brak `unfinished_*`. Zachowano test czystego JSON mimo logów operatora, oraz test pinu SHA instalatora.
 - Instalator operatora wskazuje niezmienny commit z nowym analizatorem i sprawdza jego SHA-256 przed użyciem. Nowy **jednorazowy plan tylko do odczytu** został przygotowany w już działającym HA Maintenance Bridge v4, ale **nie jest wykonany**. Uruchomienie wymaga osobnego, konkretnego zatwierdzenia zgodnie z kontraktem mostka. Nie rozluźniono historycznych ograniczeń wykonania i nie stosowano obejść.
 - Weryfikacja rzeczywista ID/SHA ukończonej siatki nadal oczekuje. Do tego czasu **żadnych** automatycznych przełączeń/restore, usuwania `unfinished_*`, poleceń sprzątania ani deklaracji aktualnie używanej mapy.
+
+## Potwierdzony wynik na referencyjnym HA — 07.12.2026 (plan wykonany)
+
+**Wykonano** wyłącznie wcześniej przygotowany, wyraźnie zatwierdzony plan dwukrotnego odczytu SSH `compare_current_saved_floor.py` (kod zakończenia `0`; wynik w prywatnym Maintenance Bridge; plan jednorazowy ma status `done`). Nie uruchomiono sprzątania, przywracania ani zapisywania plików urządzenia/HA.
+
+Wynik rzeczywisty:
+- Dwa spójne odczyty, poprawny inwentarz bez nieznanych plików; zarówno pełna para plików ukończonej mapy, jak i pełna para `unfinished_*` są obecne.
+- Ukończony identyfikator odpowiada archiwum **parteru**, ale skrót SHA-256 ukończonej siatki **nie** odpowiada archiwum parteru; nie odpowiada też piętru. **Nie ma dokładnego dopasowania jednocześnie ID+SHA do żadnej zapisanej kopii.**
+- Dekoder zwrócił `candidate_parsed`, `simulation_eligible=true` i brak flag przeglądu, ale krytycznie `scheme_matches_finished_grid=false`. Dlatego `finished_candidate_evidence_qualified=false`, niezależnie od obecności zakończonych plików.
+- Ścisły walidator Floor Control odrzuca tę kombinację. `observed_saved_floor_finished_grid_match=null`; `active_floor_confirmation=false`; `floor_switch_or_restore_authorized=false`. To wciąż nie dowodzi uszkodzenia firmware ani mapy, ale **wyklucza automatyczne zatwierdzenie obecnej kondygnacji**.
+- Prywatne ID, SHA-256 siatek oraz surowe mapy **nie są publikowane w repozytorium**. Szczegóły widoczne wyłącznie w prywatnym raporcie HA.
+
+**Priorytet diagnostyczny uległ zmianie:** odrębnie wyjaśnić (a) dlaczego ukończona siatka odbiega od zapisanej, (b) na czym polega niezgodność scheme vs finished grid, oraz (c) rolę pozostającej pary `unfinished_*`. Naprawa samego porównania JSON i ewentualna kwalifikacja inwentarza **nie wystarczy**, dopóki brak zgodności schematu i pełnego dowodu bieżącej mapy.
+
+Dalsze testy na urządzeniu wykonuje się **wyłącznie po osobnej zgodzie na konkretny nowy plan**. W pierwszej kolejności preferować analizę już zapisanych prywatnych archiwów, bez poleceń do odkurzacza. Nie przywracać starego parteru w celu wymuszenia zgodności, nie usuwać `unfinished_*`, nie modyfikować statusu ręcznie.
