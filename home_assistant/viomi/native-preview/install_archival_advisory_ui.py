@@ -51,10 +51,10 @@ def read_card():
 
 def atomic(path,payload,mode):
     require(path.parent.is_dir() and not path.parent.is_symlink() and
-            not path.is_symlink() and not path.exists() or
-            (path.exists() and path.is_file() and not path.is_symlink()
-             and path.stat().st_nlink==1 and path.parent.is_dir()
-             and not path.parent.is_symlink()),"Unsafe atomic output")
+            not path.is_symlink() and
+            (not path.exists() or
+             (path.is_file() and path.stat().st_nlink==1)),
+            "Unsafe atomic output")
     fd,temp=tempfile.mkstemp(prefix=".viomi-archive-advisory-",dir=path.parent)
     try:
         with os.fdopen(fd,"wb") as stream:
@@ -189,8 +189,8 @@ def run():
                                 resource_id=original["id"],
                                 res_type="module",url=OLD_URL)
                 finally:
-                    if changed and JS.exists() and not JS.is_symlink() and
-                            JS.read_bytes()==after:
+                    if (changed and JS.exists() and not JS.is_symlink()
+                            and JS.read_bytes()==after):
                         atomic(JS,before,mode)
                 raise
         finally:
