@@ -148,7 +148,7 @@ def three_way_grid_patterns(reference,finished,unfinished):
             "Grid cells not fully classified")
     return {"comparable":True,**counts,
             "cell_count":len(reference["cells"]),
-            "reference_grid_is_saved_parter_scheme":True,
+            "reference_grid_is_current_scheme":True,
             "temporal_order_proven":False,
             "navigation_authorized":False}
 
