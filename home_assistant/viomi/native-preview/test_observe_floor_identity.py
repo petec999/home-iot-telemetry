@@ -77,6 +77,8 @@ class ArchiveIdentityTests(unittest.TestCase):
         self.assertEqual(report["archive_content_candidate"],"parter")
         self.assertEqual(report["verified_archive_count"],2)
         self.assertTrue(report["two_consistent_ssh_reads"])
+        self.assertIsInstance(report["observed_at_epoch"],int)
+        self.assertGreater(report["observed_at_epoch"],0)
         ground=report["archived_floor_comparisons"][0]
         self.assertTrue(ground["same_map_id"])
         self.assertTrue(ground["same_map_catalogue"])
