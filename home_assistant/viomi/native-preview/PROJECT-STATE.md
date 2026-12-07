@@ -95,3 +95,11 @@ W bieżącym zrzucie ukończonego sprzątania (dane wyłącznie statystyczne, be
 Rozszerzono `audit_scheme_grid_consistency.py` o bezpieczne **trójstronne rozdzielenie różnic** (zmieniony tylko `finished`, tylko `unfinished`, oba tak samo lub oba inaczej) oraz odrębne porównanie pełnego pliku schematu: nagłówka, komórek i nieinterpretowanej części poza siatką. Pozwoli to sprawdzić, czy różne checkpointy mają wspólne zmiany, oraz czy poza niezmienioną siatką schematu aktualizują się inne dane. **Nie dowodzi to kolejności czasowej ani nie autoryzuje nawigacji.**
 
 Dodatkowo wykryto brak faktycznego uruchamiania testów tego nowego analizatora w początkowym workflow CI. Zmieniono workflow, aby sprawdzał jego składnię i uruchamiał testy regresyjne. Kolejne wykonanie na HA wymaga **nowej, indywidualnej zgody na nowy przypięty plan**. W tej iteracji nie instalowano poprawek w HA.
+
+## Drugi etap porównania — przygotowany, niewykonany (07.12.2026)
+
+- Zatwierdzony indywidualnie odczyt V1 `audit_scheme_grid_consistency.py` ma status **`done`**, kod `0`; wynik jest opisany w [SCHEME-GRID-FORENSICS.md](SCHEME-GRID-FORENSICS.md). Nie powtarzać jednorazowego planu V1.
+- Nowy kod V2 rozdziela: porównanie **całego pliku schematu vs archiwum parteru**, zmiany w jego części nagłówkowej i nieprzeanalizowanej części za siatką, porównanie innych plików checkpointu oraz **trójstronny** rozkład nakładania się różnic między bieżącym schematem, `finished` i `unfinished`. Dane geometrii oraz bajty map nie są drukowane.
+- Skorygowano workflow CI, bo przed tą iteracją zielone ogólne kontrole nie uruchamiały dedykowanego zestawu `test_audit_scheme_grid_consistency.py`. Po zmianie testy V2 są już częścią prawdziwego joba GitHub Actions i przeszły; wynik CI nie zastępuje testu na HA.
+- Nowy przypięty commitem i SHA-256 plan diagnostyczny V2 został bezpiecznie **przygotowany**, bez uruchamiania. Wymaga odrębnej, konkretnej zgody na odczyt dwóch stabilnych próbek SSH. Nadal bez komend robota, zapisów, restartów, potwierdzania piętra i przywracania map.
+- Live HA po diagnozie: robot `docked`, ładowanie włączone, 100% baterii; Floor Control nadal `review=1` i błąd `Stored structural analysis differs from current decoder`. Nie zmieniano kodu działającego mostka.
