@@ -63,6 +63,14 @@ class LiveInstallerTests(unittest.TestCase):
         self.assertEqual(updated,self.card.read_bytes())
         self.assertEqual(len([v for v in self.ws.commands if v[0]=="lovelace/resources/update"]),1)
 
+    def test_exact_known_legacy_version_family(self):
+        for kind in ("native-preview","native-floors","direct-position-15s","saved-gallery"):
+            self.assertTrue(install.known_resource_url(install.BASE_URL+"?v="+kind+"-"+"a"*16))
+        for value in (install.BASE_URL,install.BASE_URL+"?v=unknown-"+"a"*16,
+                      install.BASE_URL+"?v=native-preview-<script>",
+                      install.BASE_URL+"?v=native-preview-"+"f"*16+"&evil=yes"):
+            self.assertFalse(install.known_resource_url(value))
+
     def test_refuses_unrelated_or_concurrent_resource(self):
         self.ws.item["url"]="/local/viomi/viomi-room-map.js?v=unrecognized-foreign-code"
         with self.assertRaisesRegex(RuntimeError,"Unexpected existing"):
