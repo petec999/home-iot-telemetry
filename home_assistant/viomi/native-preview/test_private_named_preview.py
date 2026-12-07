@@ -67,7 +67,7 @@ class TestPrivateNamedOverlay(unittest.TestCase):
         color=native.render_png(bytes(cells),bytes(rooms),w,h,1)
         placements={'K10':{'pixel':(40,40),'cells':6750,'human_review_required':True}}
         outcome=named.image_with_names(color,bytes(cells),bytes(rooms),{'width':w,'height':h},
-                                       placements,{'K10':'Pokój chłopców'},'pietro')
+                                       placements,{'K10':'Pomieszczenie próbne'},'pietro')
         iw,ih,rows=review.png_scanlines(outcome)
         self.assertGreater(ih,90)
         self.assertEqual(len(rows),ih)
