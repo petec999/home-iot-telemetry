@@ -172,7 +172,11 @@ def main():
     parser.add_argument("--live",action="store_true",help="Two SSH read passes only while docked")
     parser.add_argument("--latest",action="store_true",help="Inspect last private candidate ZIP")
     a=parser.parse_args()
-    check(a.live or a.latest,"No diagnostic selected")
+    if not (a.live or a.latest):
+        # The approved Maintenance Bridge V4 Python entry has no argv facility.
+        # Its explicitly scoped default is the saved archive + two live READS.
+        a.latest=True
+        a.live=True
     wrapper=reader()
     output=[]
     with tempfile.TemporaryDirectory(prefix="viomi-roundtrip-audit-") as temp:
@@ -184,11 +188,20 @@ def main():
             manifest,files=zip_evidence(candidates[-1],loaded.c)
             output.append(report(manifest,files,loaded.c,"last_saved_evidence"))
         if a.live:
-            wrapper.docked()
-            transport=wrapper.ssh_transport(loaded)
-            manifest,files=loaded.c.collect(transport,"parter")
-            wrapper.docked()
-            output.append(report(manifest,files,loaded.c,"current_stationary_two_pass"))
+            try:
+                wrapper.docked()
+                transport=wrapper.ssh_transport(loaded)
+                manifest,files=loaded.c.collect(transport,"parter")
+                wrapper.docked()
+                output.append(report(manifest,files,loaded.c,"current_stationary_two_pass"))
+            except (OSError,ValueError,RuntimeError,TimeoutError) as error:
+                # Preserve the already-completed saved-archive result without
+                # claiming a successful device read.
+                output.append({"source":"current_stationary_two_pass",
+                               "read_succeeded":False,
+                               "error_type":type(error).__name__,
+                               "navigation_authorized":False,
+                               "restore_authorized":False})
     print(json.dumps({"format":"viomi-roundtrip-audit-v1","reports":output,
                       "performed":"read_only","robot_control_commands":0,
                       "raw_data_disclosed":False,"robot_map_file_writes":0},allow_nan=False))
