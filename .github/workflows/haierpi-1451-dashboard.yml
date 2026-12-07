@@ -19,15 +19,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Home Assistant dashboard
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Checkout pinned hpi release
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: petec999/hpi
           ref: v1.4.5_1
           path: hpi-release
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Install YAML parser
