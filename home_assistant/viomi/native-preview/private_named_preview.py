@@ -154,8 +154,6 @@ def image_with_names(base_png: bytes, grid_cells: bytes, room_labels: bytes,
     require(height<400 and 0<canvas_w<=900 and (h+height)*canvas_w<=2_000_000,
             "Named preview exceeds size limit")
     if w<canvas_w:
-        new_rows=[bytearray(b"\xf3\xf5\xf7"*(canvas_w//2) +
-                            row + b"\xf3\xf5\xf7"*(canvas_w-canvas_w//2)) for row in rows] if False else None
         # Left-aligned source, no coordinate change to the original floor pixels.
         rows=[row+bytearray(b"\xf3\xf5\xf7"*(canvas_w-w)) for row in rows]
     for _ in range(height): rows.append(bytearray(b"\xf8\xfa\xfb"*canvas_w))
