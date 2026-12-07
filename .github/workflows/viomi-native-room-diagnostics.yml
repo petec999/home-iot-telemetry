@@ -39,6 +39,8 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/install_live_tracking.py
           python -m py_compile home_assistant/viomi/native-preview/patch_live_tracking_v2.py
           python -m py_compile home_assistant/viomi/native-preview/install_live_tracking_v2.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_live_tracking_v3.py
+          python -m py_compile home_assistant/viomi/native-preview/install_live_tracking_v3.py
       - name: Run isolated synthetic regression tests
         run: |
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_room_diagnostics.py' -v
@@ -54,6 +56,8 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v2.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v2.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v3.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v3.py' -v
       - name: Validate saved-map gallery browser JavaScript
         run: |
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_saved_gallery_card import SUFFIX; pathlib.Path('/tmp/viomi-saved-gallery.js').write_text(SUFFIX,encoding='utf-8')"
@@ -63,3 +67,6 @@ jobs:
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_v2 import upgraded_suffix; pathlib.Path('/tmp/viomi-live-v2.js').write_text(upgraded_suffix(),encoding='utf-8')"
           node --check /tmp/viomi-live-v2.js
           node home_assistant/viomi/native-preview/test_live_tracking_v2.cjs /tmp/viomi-live-v2.js
+          python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_v3 import upgraded_suffix; pathlib.Path('/tmp/viomi-live-v3.js').write_text(upgraded_suffix(),encoding='utf-8')"
+          node --check /tmp/viomi-live-v3.js
+          node home_assistant/viomi/native-preview/test_live_tracking_v3.cjs /tmp/viomi-live-v3.js
