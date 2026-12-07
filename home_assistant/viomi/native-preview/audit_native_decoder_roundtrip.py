@@ -162,7 +162,11 @@ def report(manifest,files,collector,tag):
             "file_roles":roles(files),
             "stored_equals_recomputed_raw":previous==current,
             "stored_equals_recomputed_after_json":prevwire==curwire,
+            "serialized_stored_equals_raw_recomputed":prevwire==current,
+            "json_only_type_mismatch":previous==current and
+                                      prevwire==curwire and prevwire!=current,
             "stored_vs_raw_differences":mismatches(previous,current),
+            "serialized_stored_vs_raw_recomputed":mismatches(prevwire,current),
             "stored_json_vs_recomputed_json_differences":mismatches(prevwire,curwire),
             "navigation_authorized":False,"restore_authorized":False,
             "robot_writes":0}
