@@ -40,3 +40,11 @@ W konsekwencji: `floor=''`, `review=1`, obecnej kondygnacji **nie potwierdzono**
 - Ukończone, zapisane archiwa = punkt odzyskania, **nie** prawo do automatycznego przywrócenia ich na urządzeniu.
 
 Powiązane dokumenty: [LIVE-CLEANING.md](LIVE-CLEANING.md), [UNFINISHED-LIFECYCLE.md](UNFINISHED-LIFECYCLE.md), [ROOM-DIAGNOSTICS.md](ROOM-DIAGNOSTICS.md).
+
+## Kontynuacja: weryfikacja uprawnień i kwalifikacja map (07.12.2026)
+
+- Istniejące usługi diagnostyczne HA Maintenance Bridge działają w trybie **tylko do odczytu**. Odczyt źródła i SHA potwierdził dokładną wersję Floor Control oraz niezmieniony stary kolektor. Zdalny dostęp odczytowy **nie wymaga** nowych uprawnień ani wystawiania SSH do Internetu.
+- Nowa wersja `compare_current_saved_floor.py` odrębnie sprawdza: spójność inwentarza, kompletne pliki zakończonej mapy i odpowiadający im schemat, kompletną/częściową parę `unfinished_*`, nieznane pliki, kwalifikację dekodera oraz dokładne i jednoznaczne dopasowanie ID + SHA ukończonej siatki do jednej z dwóch niezależnie zweryfikowanych kopii. Wynik `observed_saved_floor_finished_grid_match` jest **wyłącznie obserwacją**; pola `active_floor_confirmation` i `floor_switch_or_restore_authorized` pozostają `false`.
+- Testy syntetyczne obejmują brak schematu, tylko jeden plik `unfinished_*`, dodatkowy nieznany plik, identyczne dwie kopie map, zgodność ID przy różnicy SHA, pełny zestaw i brak `unfinished_*`. Zachowano test czystego JSON mimo logów operatora, oraz test pinu SHA instalatora.
+- Instalator operatora wskazuje niezmienny commit z nowym analizatorem i sprawdza jego SHA-256 przed użyciem. Nowy **jednorazowy plan tylko do odczytu** został przygotowany w już działającym HA Maintenance Bridge v4, ale **nie jest wykonany**. Uruchomienie wymaga osobnego, konkretnego zatwierdzenia zgodnie z kontraktem mostka. Nie rozluźniono historycznych ograniczeń wykonania i nie stosowano obejść.
+- Weryfikacja rzeczywista ID/SHA ukończonej siatki nadal oczekuje. Do tego czasu **żadnych** automatycznych przełączeń/restore, usuwania `unfinished_*`, poleceń sprzątania ani deklaracji aktualnie używanej mapy.
