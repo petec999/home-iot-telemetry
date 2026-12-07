@@ -31,7 +31,7 @@ OLD_URLS={
     BASE_URL+"?v=saved-gallery-"+OLD_SHA[:16],
 }
 MAX_SIZE=250000
-KNOWN_LEGACY=re.compile(r"\\?v=(?:native-preview|native-floors|direct-position-15s|saved-gallery)-[0-9a-f]{10,64}\\Z")
+KNOWN_LEGACY=re.compile(r"\?v=(?:native-preview|native-floors|direct-position-15s|saved-gallery)-[0-9a-f]{10,64}\Z")
 
 
 def known_resource_url(url):
