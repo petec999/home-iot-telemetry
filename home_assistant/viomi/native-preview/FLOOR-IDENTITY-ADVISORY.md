@@ -10,7 +10,7 @@ Dotychczasowe porównanie `floor-bridge-control.py` stosowało identyczność **
 
 [`observe_floor_identity.py`](observe_floor_identity.py) rozdziela oba pojęcia. Nie modyfikuje produkcyjnego Floor Control ani encji HA. Bieżący zrzut musi przejść:
 
-- Dwa spójne, autoryzowane odczyty SSH, sprawdzenie urządzenia w stanie `docked` przed i po, brak `pending.json`, znany układ plików, żadnych dodatkowych plików i najwyżej kompletną parę `unfinished_*`.
+- Dwa spójne, autoryzowane odczyty SSH, **wymuszenie świeżego odczytu encji HA przez zweryfikowany `floor-bridge-control.py`** i kontrolę `docked` przed oraz po pobraniu (dodatkowo własna kontrola oryginalnego kolektora), brak `pending.json`, znany układ plików, żadnych dodatkowych plików i najwyżej kompletną parę `unfinished_*`. Odświeżenie encji jest odczytem stanu, nie komendą sprzątania ani modyfikacją map.
 - Zgodność faktycznych bajtów siatki `carto_slam.data` z SHA-256 zadeklarowanym przez dekoder, akceptowalny wynik analizy i identyczny układ metryczny bieżącego `scheme` oraz `finished`.
 - Dwie oddzielnie zweryfikowane, zapisane i opisane przez właściciela kopie `parter.zip` i `pietro.zip`. Muszą mieć **różne identyfikatory oraz odrębne odciski schematowej siatki**.
 - Dla wskazanego kandydata: ten sam **identyfikator mapy**, identyczne **bajty katalogu map**, identyczne komórki schematu oraz pozytywny wynik pełnego parsera `CSchemeData v1` dla wszystkich sekcji **poza dwiema pozycjami**. Zmiana `two_poses` jest jedynie raportowana, nie zabroniona.
