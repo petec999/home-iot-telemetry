@@ -80,6 +80,11 @@ jobs:
             -o /tmp/viomi-native-mrpt-pinned.py
           echo 'ffc26d41902164a9f82d713d990aa61273b67dc8bef82cad11bfb80bc02464b4  /tmp/viomi-native-mrpt-pinned.py' | sha256sum -c -
           python /tmp/viomi-native-mrpt-pinned.py --self-test
+      - name: Validate strictly inert archival floor advisory UI
+        run: |
+          node --check home_assistant/viomi/native-preview/archival-floor-advisory-ui.js
+          node --check home_assistant/viomi/native-preview/test_archival_floor_advisory.cjs
+          node home_assistant/viomi/native-preview/test_archival_floor_advisory.cjs
       - name: Validate saved-map gallery browser JavaScript
         run: |
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_saved_gallery_card import SUFFIX; pathlib.Path('/tmp/viomi-saved-gallery.js').write_text(SUFFIX,encoding='utf-8')"
