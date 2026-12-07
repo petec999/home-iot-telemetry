@@ -22,7 +22,10 @@ BASE=Path("/config/viomi-map-manager")
 FLOORS=BASE/"floor-control"
 WRAPPER=BASE/"viomi-native-ssh-capture.py"
 CONTROL=BASE/"floor-bridge-control.py"
-EXPECTED_CAPTURE="7719d3aff7976abda5eb4a8be1a8768ea425c621a65b51fce9ae174c9235b4f9"
+EXPECTED_CAPTURES=frozenset((
+    "7719d3aff7976abda5eb4a8be1a8768ea425c621a65b51fce9ae174c9235b4f9",
+    "92a581235a7013faa52b82ff5feb959ec560c9e226f9c830a09c1e533240c7a8",
+))
 EXPECTED_CONTROL="b418101a46c4786f4a06161a5dc8b0d0e68d269bf8bbe0e3217b6bdf80b5d15e"
 # CONTROL SHA is verified again at execution. If current installation is another
 # reviewed revision, fail safely rather than reading unrelated private files.
@@ -38,7 +41,7 @@ def safe_code(path, expected, limit=90000):
             1000<path.stat().st_size<limit and path.stat().st_nlink==1,
             "Missing or unsafe installed module")
     b=path.read_bytes()
-    require(sha(b)==expected,"Installed code changed since review")
+    require(sha(b) in (expected if isinstance(expected,(set,frozenset,tuple)) else (expected,)),"Installed code changed since review")
     return b
 
 def load(path,name):
@@ -68,7 +71,7 @@ def status(manifest):
     }
 
 def main():
-    safe_code(WRAPPER,EXPECTED_CAPTURE,250000)
+    safe_code(WRAPPER,EXPECTED_CAPTURES,250000)
     safe_code(CONTROL,EXPECTED_CONTROL,60000)
     require(FLOORS.is_dir() and not FLOORS.is_symlink(),
             "Invalid private floor-control directory")
