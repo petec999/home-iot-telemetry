@@ -89,7 +89,8 @@ class StateTests(unittest.TestCase):
             # The packaged reference collector uses a metadata/manifest
             # member while standalone synthetic archives use root manifest.
             for manifest_path in ('meta/manifest.json', 'metadata/manifest.json',
-                                  'viomi-private/v016/manifest.json', 'evidence.v0_16/manifest.json'):
+                                  'viomi-private/v016/manifest.json', 'evidence.v0_16/manifest.json',
+                                  'capture/native-evidence-manifest.json'):
                 with zipfile.ZipFile(archive,'w') as z:
                     z.writestr(manifest_path,json.dumps(m))
                     for name,payload in raw.items():z.writestr('raw/'+name,payload)
