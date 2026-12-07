@@ -5,10 +5,10 @@ To jest **oddzielny instalator standardowego dashboardu Home Assistant**, a **ni
 ## Jedna komenda do uruchomienia
 
 ```bash
-REF=9cadb4d4ffb69d013cdf4b292cd72077f76772c6
+REF=67f312e5268e4e5c6a99f30cf2a6f3c70db77860
 FILE=/tmp/install-viomi-markdown-dashboard.py
 curl -fsSL "https://raw.githubusercontent.com/petec999/home-iot-telemetry/$REF/home_assistant/viomi/native-preview/install_standard_markdown_dashboard.py" -o "$FILE" &&
-echo "2abcb088a42b680fc8db8d83120d06c44ab694d32429f66060e5f9255eda7b9c  $FILE" | sha256sum -c - &&
+echo "e2db140ccf9456fd4a8de62eef700b4f98482c2356d8b8c78cc1eaaca0c1437b  $FILE" | sha256sum -c - &&
 python3 -I "$FILE" --apply
 ```
 
