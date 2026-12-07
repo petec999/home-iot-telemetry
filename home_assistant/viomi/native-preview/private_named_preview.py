@@ -235,7 +235,7 @@ def selftest():
     for i in range(12,48):room[i]=1
     positions={"K10":{"pixel":(4,17),"cells":36,"human_review_required":True}}
     raw=missing.render_png(cells,bytes(room),bytes(240),12,20)
-    labeled=image_with_names(raw,cells,bytes(room),grid,positions,{"K10":"Pokój Ady"},"parter")
+    labeled=image_with_names(raw,cells,bytes(room),grid,positions,{"K10":"Pokój testowy"},"parter")
     x,y,rows=review.png_scanlines(labeled)
     require(x>=12 and y>20 and b"IDAT" in labeled and labeled!=raw,"Label image regression")
     require(glyphs("ŁÓ")!=glyphs("LO"),"Polish diacritic glyph missing")
