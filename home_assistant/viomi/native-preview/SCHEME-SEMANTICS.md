@@ -33,3 +33,15 @@ Wymagana jest pełna poprawna gramatyka obu plików i zgodność skrótów komó
 - Bez `set_map`, resetu, przywracania, sprzątania, zapisu plików na urządzeniu, restartów czy zmiany kodu Floor Control.
 - Nie rozluźniać `scheme_matches_finished_grid`, `proof()` ani ograniczeń pokojów/stref. Obecna mapa nadal **nie jest zatwierdzona do sterowania**.
 - Uruchomienie na referencyjnym HA, jeśli zostanie przygotowane, wymaga **nowej, szczegółowej zgody właściciela na dokładny, niezmienny plan** Maintenance Bridge v4. Zgoda na V2 dotyczyła wyłącznie V2.
+
+## Pierwsze uruchomienie V3 — odmowa diagnostyczna
+
+Plan z wcześniej udzieloną **indywidualną zgodą użytkownika** został wywołany dokładnie raz. Mostek Maintenance Bridge v4 potwierdził `state=failed` i `returncode=1`; zanonimizowany błąd `ValueError` nie identyfikuje etapu. **Nie wygenerowano raportu sekcji schematu.** Nie oznacza to uszkodzenia schematu ani mapy.
+
+Odczyt HA wykonany po próbie wskazywał, że lokalna integracja zmieniła `docked` na `idle` około 18:05 CET i raportowała `charging=off`. Równolegle starsza encja chmurowa pokazywała `docked`, ale nie była aktualizowana od wielu godzin. Oryginalny kolektor ma bezwzględną kontrolę `docked()`: bieżący stan lokalnej encji musi być dokładnie `docked` przed i po dwukrotnym pobraniu. Naruszenie tej bramki jest **najbardziej prawdopodobnym**, ale nieudowodnionym w starym logu wyjaśnieniem `ValueError`. Nie zastępować tej kontroli chmurą ani nie znosić jej z uwagi na 100% baterii.
+
+## Korekta V3.1 — diagnostyka etapu, bez obchodzenia warunków
+
+Poprawiony `audit_scheme_semantic_sections.py` drukuje na stdout **jeden zanonimizowany JSON** również przy błędzie: `outcome=refused`, `failed_stage`, `error_type` oraz bezpieczne liczniki zakończonych etapów. Zwraca kod 2, aby Maintenance Bridge nadal oznaczył odmowę jako niepowodzenie. Nie ujawnia wartości wyjątków (mogłyby zawierać prywatne dane), nie modyfikuje natywnego kolektora, nie pomija żadnego sprawdzenia i nie wystawia komend sterujących.
+
+Testy wymuszają awarię osobno w pierwszym i drugim `docked()`, dowodzą braku niezatwierdzonego odczytu SSH przy pierwszej odmowie, nieprzeciekania treści wyjątków i prawidłowej struktury JSON. Dodatkowo obejmują syntetyczny sukces. Wykonanie V3.1 na jednostce referencyjnej wymaga **nowej zgody na nowy plan** i sensowne jest dopiero, gdy lokalny stan HA ponownie potwierdzi `docked`. Nie zakładać, że problemem jest parser MRPT.
