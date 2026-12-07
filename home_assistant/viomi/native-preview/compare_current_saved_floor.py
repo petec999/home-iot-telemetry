@@ -23,7 +23,7 @@ FLOORS=BASE/"floor-control"
 WRAPPER=BASE/"viomi-native-ssh-capture.py"
 CONTROL=BASE/"floor-bridge-control.py"
 EXPECTED_CAPTURE="7719d3aff7976abda5eb4a8be1a8768ea425c621a65b51fce9ae174c9235b4f9"
-EXPECTED_CONTROL="6a1b5b40d8caaeb8c71a9ad2a571d4768a6aefcc2d93074a0567b2c160913aac4"
+EXPECTED_CONTROL="b418101a46c4786f4a06161a5dc8b0d0e68d269bf8bbe0e3217b6bdf80b5d15e"
 # CONTROL SHA is verified again at execution. If current installation is another
 # reviewed revision, fail safely rather than reading unrelated private files.
 
