@@ -241,8 +241,8 @@ def references_vacuum(obj,depth=0):
 
 
 def target(ws,path=None,view=None):
-    if path=="default":path=None
     explicit=path is not None
+    if path=="default":path=None
     paths=[path] if explicit else dashboard_paths(ws)
     matches=[]
     for p in paths[:48]:
