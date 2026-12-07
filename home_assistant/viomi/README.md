@@ -1,11 +1,12 @@
 # Viomi V8 (firmware 3.5.3_0017)
 
-## Aktualny stan 05.12.2026
+## Stan referencyjny po testach 07.12.2026
 
-- Natywne archiwum parteru zostało sprawdzone; odtworzenie tych samych plików po restarcie potwierdzone.
-- Mostek SSH rozpoznaje mapę parteru. **Obraz z niezależnej integracji chmurowej może nadal pokazywać inną kondygnację**, także przy prawidłowej natywnej mapie. Nie potwierdzaj obrazu i nie zaczynaj sprzątania na niezgodnej mapie.
-- Natywna kopia piętra i test odtworzenia różnych map pozostają niepotwierdzone.
-- Edytor dodatkowych pomieszczeń 0.1.14 jest kandydatem migracji, nie potwierdzonym wdrożeniem.
+- Zachowano dwie **odrębne, sprawdzone natywne kopie**: parter i piętro; użytkownik potwierdził wygląd piętra. Na jednostce referencyjnej powrót z piętra na parter przeszedł porównanie wszystkich plików po rozruchu. To wynik **tej jednej instalacji**, nie gwarancja obsługi wielu map w innym firmware.
+- Po potwierdzeniu fizycznego parteru wykonano krótki przejazd i samodzielny powrót do stacji. Pierwszą próbę przerwał brak pojemnika na kurz; druga, po poprawieniu pojemnika, zakończyła się prawidłowym dokowaniem. Nie zastępuje to pełnego testu sprzątania ani niezależnej kalibracji pokoi.
+- Natywny podgląd MRPT v2 działa w HA i wskazuje aktualnie używaną mapę. Osobna integracja obrazu Xiaomi Cloud nadal może być niedostępna lub wskazywać niezgodną geometrię. Nie używać jej do wysyłania stref lub pokoi bez potwierdzenia tożsamości i kalibracji.
+- Natywne maski pokoi to na razie **kandydaci diagnostyczni**. [Eksport kandydatów](native-preview/ROOM-DIAGNOSTICS.md) pracuje tylko na lokalnych zapisanych archiwach i wymaga sprawdzenia na obu rzeczywistych kondygnacjach przed integracją z kartą. Nie odblokowuje poleceń sprzątania pokoi.
+- Edytor dodatkowych pomieszczeń w domowej integracji wymaga odrębnej kwalifikacji przed uznaniem za działający. Nie umieszczać map, identyfikatorów urządzeń, kluczy ani plików prywatnych w repozytorium.
 
 ## Ujednolicenie z publiczną wersją — 07.12.2026
 
