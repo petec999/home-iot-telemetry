@@ -115,39 +115,78 @@ def report(live,lfile,saved,sfile,decoder):
     }
 
 
-def main():
-    # The two installed modules were inspected and SHA-pinned in earlier
-    # read-only work. The native_mrpt source itself is pinned by Bridge v4.
-    prior.safe_code(prior.WRAPPER,prior.EXPECTED_CAPTURES,250000)
-    prior.safe_code(prior.CONTROL,prior.EXPECTED_CONTROL,60000)
-    require(prior.FLOORS.is_dir() and not prior.FLOORS.is_symlink(),
-            "Invalid private floor-control directory")
-    require(not (prior.FLOORS/"pending.json").exists(),
-            "A map transaction is pending")
-    import native_mrpt  # staged from immutable reviewed public commit
-    wrapper=prior.load(prior.WRAPPER,"scheme_sections_native_capture")
-    fc=prior.load(prior.CONTROL,"scheme_sections_floor_control")
-    with contextlib.redirect_stdout(sys.stderr),tempfile.TemporaryDirectory(
-            prefix="viomi-scheme-sections-") as work:
-        reader=wrapper.load_modules(Path(work))
-        with (prior.FLOORS/"lock").open("a") as lock:
-            try: fcntl.flock(lock,fcntl.LOCK_SH|fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise ValueError("Floor operation is in progress") from None
-            require(not (prior.FLOORS/"pending.json").exists(),
-                    "Map transaction started during inspection")
-            wrapper.docked()
-            transport=wrapper.ssh_transport(reader)
-            live,livefiles=reader.c.collect(transport,"parter")
-            wrapper.docked()
-            saved,savedfiles=fc.read_saved(reader,prior.FLOORS,"parter")
-            result=report(live,livefiles,saved,savedfiles,native_mrpt)
-    print(json.dumps(result,ensure_ascii=False,allow_nan=False))
+def refused(stage, error, progress):
+    """Sanitized failure: keep the guard and never echo private device state."""
+    return {
+        "format":"viomi-native-scheme-sections-v1",
+        "outcome":"refused",
+        "failed_stage":stage,
+        "error_type":type(error).__name__,
+        "fresh_docked_checks_passed":progress["fresh_docked_checks_passed"],
+        "two_pass_capture_completed":progress["two_pass_capture_completed"],
+        "saved_floor_verified":progress["saved_floor_verified"],
+        "full_scheme_report_completed":False,
+        "private_coordinates_or_names_disclosed":False,
+        "robot_commands":0,"map_files_modified":False,"ha_config_writes":0,
+        "navigation_authorized":False,"restore_authorized":False,
+    }
 
+
+def main():
+    """Return 0 for a full report or 2 for a controlled, fail-closed refusal."""
+    stage="initial_source_integrity"
+    progress={"fresh_docked_checks_passed":0,
+              "two_pass_capture_completed":False,
+              "saved_floor_verified":False}
+    try:
+        # Keep all installed-code, transaction and docked-state guards intact.
+        prior.safe_code(prior.WRAPPER,prior.EXPECTED_CAPTURES,250000)
+        prior.safe_code(prior.CONTROL,prior.EXPECTED_CONTROL,60000)
+        stage="local_floor_transaction_preflight"
+        require(prior.FLOORS.is_dir() and not prior.FLOORS.is_symlink(),
+                "Invalid private floor-control directory")
+        require(not (prior.FLOORS/"pending.json").exists(),
+                "A map transaction is pending")
+        stage="decoder_and_collector_load"
+        import native_mrpt  # staged from immutable reviewed public commit
+        wrapper=prior.load(prior.WRAPPER,"scheme_sections_native_capture")
+        fc=prior.load(prior.CONTROL,"scheme_sections_floor_control")
+        with contextlib.redirect_stdout(sys.stderr),tempfile.TemporaryDirectory(
+                prefix="viomi-scheme-sections-") as work:
+            stage="native_reader_initialization"
+            reader=wrapper.load_modules(Path(work))
+            stage="shared_floor_lock"
+            with (prior.FLOORS/"lock").open("a") as lock:
+                try: fcntl.flock(lock,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                except BlockingIOError:
+                    raise ValueError("Floor operation is in progress") from None
+                stage="transaction_recheck"
+                require(not (prior.FLOORS/"pending.json").exists(),
+                        "Map transaction started during inspection")
+                stage="first_docked_state_guard"
+                wrapper.docked()
+                progress["fresh_docked_checks_passed"]=1
+                stage="authorized_ssh_transport"
+                transport=wrapper.ssh_transport(reader)
+                stage="two_pass_native_capture"
+                live,livefiles=reader.c.collect(transport,"parter")
+                progress["two_pass_capture_completed"]=True
+                stage="second_docked_state_guard"
+                wrapper.docked()
+                progress["fresh_docked_checks_passed"]=2
+                stage="saved_parter_archive_validation"
+                saved,savedfiles=fc.read_saved(reader,prior.FLOORS,"parter")
+                progress["saved_floor_verified"]=True
+                stage="native_scheme_structure_comparison"
+                result=report(live,livefiles,saved,savedfiles,native_mrpt)
+    except (OSError,ValueError,RuntimeError,KeyError,TypeError,
+            OverflowError,UnicodeError,struct.error) as error:
+        print(json.dumps(refused(stage,error,progress),
+                         ensure_ascii=False,allow_nan=False))
+        return 2
+    print(json.dumps({"outcome":"completed",**result},
+                     ensure_ascii=False,allow_nan=False))
+    return 0
 
 if __name__=="__main__":
-    try: main()
-    except (OSError,ValueError,RuntimeError,KeyError,TypeError,struct.error) as error:
-        # Never include private data from parser failure in CLI error.
-        raise SystemExit("ERROR: read-only native scheme qualification failed ("+
-                         type(error).__name__+")") from None
+    raise SystemExit(main())
