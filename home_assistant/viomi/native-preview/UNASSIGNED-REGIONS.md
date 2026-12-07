@@ -14,7 +14,7 @@ W terminalu Advanced SSH & Web Terminal, na zatrzymanym na stacji robocie i bez 
 
 ```sh
 # Wstaw SHA zatwierdzonego zestawu plików z gałęzi PR #2
-REF=<SHA-komitu>
+REF="WKLEJ_PELNE_SHA_Z_PR2"
 BASE_URL="https://raw.githubusercontent.com/petec999/home-iot-telemetry/$REF/home_assistant/viomi/native-preview"
 curl -fsSL "$BASE_URL/native_room_diagnostics.py" -o /tmp/native_room_diagnostics.py
 curl -fsSL "$BASE_URL/unassigned_regions.py" -o /tmp/unassigned_regions.py
