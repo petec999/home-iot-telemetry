@@ -79,7 +79,7 @@ python3 /config/viomi-tools/audit-map-sections.py \
 
 Ponowne uruchomienie pomija identyczne wyniki. Jeśli nazwa celu jest zajęta przez inny plik, wybierz nowy katalog wyjściowy. Dotychczasowy raport JSON uzyskasz, podając jeden plik bez opcji `--preview-dir`.
 
-**PNG/SVG nie przywracają mapy nawigacyjnej. Odtworzenie tej samej natywnej mapy potwierdzono; odtworzenie różnych map pozostaje otwarte.** Obrazy przedstawiają stan z chwili eksportu. Wygenerowanie lub otwarcie podglądu nie wysyła poleceń do robota.
+**PNG/SVG nie przywracają mapy nawigacyjnej.** Na jednostce referencyjnej zweryfikowano natywne przełączenie z piętra na parter i późniejszy krótki powrót do stacji. Nie dowodzi to poprawności dowolnych przyszłych przełączeń ani nawigacji między kondygnacjami. Obrazy przedstawiają stan z chwili eksportu; ich wygenerowanie lub otwarcie nie wysyła poleceń do robota.
 
 ## Testy
 
