@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
+import zipfile
+from unittest import mock
 import importlib.util
 import json
 from pathlib import Path
@@ -36,6 +39,23 @@ class DecoderBuildTests(unittest.TestCase):
         self.assertTrue(report["manifest_checksum_validation_preserved"])
         self.assertEqual(report["robot_file_writes"],0)
         self.assertNotIn("vacuum.start",second[fix.TARGET].decode())
+
+    def test_zip_bytes_are_reproducible_across_clock_changes(self):
+        raw=PUBLIC.read_bytes()
+        first,report=fix.build(raw,expected_sha=fix.sha(raw))
+        # Historical ZIP writer used the current time, causing an unpinned
+        # digest in a later install. The rebuilt archive must be clock-free.
+        with mock.patch("zipfile.time.localtime",
+                        return_value=(2031,12,31,23,59,58,0,0,0)):
+            second,second_report=fix.build(raw,expected_sha=fix.sha(raw))
+        self.assertEqual(first,second)
+        self.assertEqual(report["patched_sha256"],second_report["patched_sha256"])
+        data=fix.assignments(first.decode())
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(data["BUNDLE"]))) as z:
+            self.assertEqual([i.filename for i in z.infolist()],
+                             list(fix.REVIEWED_NAMES))
+            self.assertTrue(all(i.date_time==(1980,1,1,0,0,0)
+                                for i in z.infolist()))
 
     def test_patched_original_wrapper_imports_and_loads_embedded_modules(self):
         raw=PUBLIC.read_bytes()
