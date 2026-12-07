@@ -83,7 +83,9 @@
     const found = records.filter(x=>x.archive_content_candidate === true);
     if (found.length !== 1 || found[0].floor !== c ||
         KEYS.some(key=>found[0][key] !== true) ||
-        records.some(x=>x.floor !== c && x.archive_content_candidate !== false)) {
+        records.some(x=>x.floor !== c &&
+          (x.archive_content_candidate !== false ||
+           KEYS.every(key=>x[key] === true)))) {
       return unavailable("Sprzeczny wynik porównania archiwów.");
     }
     const label = LABELS[c];
