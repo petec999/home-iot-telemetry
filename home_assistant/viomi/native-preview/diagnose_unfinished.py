@@ -70,10 +70,11 @@ def read_evidence(path: Path):
         # Its precise prefix is an archive-format detail, not a map identity.
         # Accept exactly one *bounded, relative* manifest ending in manifest.json;
         # never accept traversal paths, directories or multiple candidates.
-        valid_manifest = re.compile(r'(?:[a-zA-Z0-9_-]+/){0,6}manifest\.json\Z')
+        valid_manifest = re.compile(r'(?:[a-zA-Z0-9_.-]+/){0,6}manifest\.json\Z')
         manifest_names = [name for name in names if name.endswith('manifest.json')]
         require(len(manifest_names) == 1 and
-                valid_manifest.fullmatch(manifest_names[0]) is not None,
+                valid_manifest.fullmatch(manifest_names[0]) is not None and
+                all(part not in ('.','..') for part in manifest_names[0].split('/')),
                 'Expected one safe and unique native ZIP manifest')
         manifest_name = manifest_names[0]
         manifest = json.loads(member_payload(z, z.getinfo(manifest_name)),
