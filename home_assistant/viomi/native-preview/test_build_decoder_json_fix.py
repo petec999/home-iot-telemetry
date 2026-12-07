@@ -49,6 +49,7 @@ class DecoderBuildTests(unittest.TestCase):
                         return_value=(2031,12,31,23,59,58,0,0,0)):
             second,second_report=fix.build(raw,expected_sha=fix.sha(raw))
         self.assertEqual(first,second)
+        self.assertLess(len(first),250000)
         self.assertEqual(report["patched_sha256"],second_report["patched_sha256"])
         print("VIOMI_REPRODUCIBLE_PATCHED_SHA256="+report["patched_sha256"],flush=True)
         data=fix.assignments(first.decode())
@@ -56,6 +57,8 @@ class DecoderBuildTests(unittest.TestCase):
             self.assertEqual([i.filename for i in z.infolist()],
                              list(fix.REVIEWED_NAMES))
             self.assertTrue(all(i.date_time==(1980,1,1,0,0,0)
+                                for i in z.infolist()))
+            self.assertTrue(all(i.compress_type==zipfile.ZIP_STORED
                                 for i in z.infolist()))
 
     def test_patched_original_wrapper_imports_and_loads_embedded_modules(self):
