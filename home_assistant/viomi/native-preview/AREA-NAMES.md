@@ -25,6 +25,6 @@ Domyślnie działa jako dry-run, a `--apply` zapisuje wyłącznie nazwy w rejest
 
 ## Dalsze bramki
 
-1. Przyporządkować rzeczywiste nazwy do `K10`, `K11`, `K12`, `U1`, `U2` na parterze oraz `K10`, `K11`, `K12`, `K13`, `K14`, `U1` na piętrze.
+1. Przyporządkować rzeczywiste nazwy do zweryfikowanych lokalnie etykiet K/U obu kondygnacji. Prywatnych identyfikatorów i rozkładu domu nie umieszczać w repozytorium.
 2. Potwierdzić, czy duże łączone obszary nie obejmują kilku fizycznych pomieszczeń. K/U są **jedynie obszarami diagnostycznymi**, nawet po nadaniu nazw.
 3. Dopiero po weryfikacji przygotować opcjonalny prywatny edytor nazw w HA i później oddzielną kwalifikację nawigacji. Same nazwy nie autoryzują sprzątania pokojów.
