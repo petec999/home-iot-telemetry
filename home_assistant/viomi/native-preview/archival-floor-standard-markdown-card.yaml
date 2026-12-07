@@ -16,6 +16,12 @@ content: |
   {% set comparisons = state_attr(sensor, 'archived_floor_comparisons') %}
   {% set comparisons = comparisons if comparisons is sequence and comparisons is not string else [] %}
   {% set hits = comparisons | selectattr('archive_content_candidate', 'eq', true) | list %}
+  {% set full_matches = comparisons
+     | selectattr('same_map_id', 'eq', true)
+     | selectattr('same_map_catalogue', 'eq', true)
+     | selectattr('same_static_scheme_grid', 'eq', true)
+     | selectattr('stable_scheme_sections_qualified', 'eq', true) | list %}
+  {% set floor_labels = comparisons | map(attribute='floor') | list | sort %}
   {% set match = hits[0] if hits | length == 1 else {} %}
   {% set checkpoint = state_attr(sensor, 'live_checkpoint') %}
   {% set checkpoint = checkpoint if checkpoint is mapping else {} %}
@@ -42,6 +48,9 @@ content: |
     and state_attr(sensor, 'robot_file_writes') == 0
     and state_attr(sensor, 'ha_config_writes') == 0
     and comparisons | length == 2 and hits | length == 1
+    and floor_labels == ['parter', 'pietro']
+    and full_matches | length == 1
+    and full_matches[0].get('floor') == candidate
     and match.get('floor') == candidate
     and match.get('same_map_id') is sameas true
     and match.get('same_map_catalogue') is sameas true
