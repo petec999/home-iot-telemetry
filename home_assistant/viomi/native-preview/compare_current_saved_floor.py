@@ -16,6 +16,7 @@ import fcntl
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 import tempfile
 import sys
@@ -72,6 +73,64 @@ def status(manifest):
         "unfinished_grid_sha256":unfinished.get("cells_sha256"),
     }
 
+
+def finished_candidate_evidence(manifest,files,stats):
+    """Classify a completed-grid candidate WITHOUT accepting it for navigation.
+
+    Inventory recognition here is intentionally independent of the installed
+    Floor Control validator. That validator stays untouched and remains the
+    only source of permission to control a robot. A complete unfinished pair
+    is explicitly identified, not erased from the capture.
+    """
+    prefix="mnt/UDISK/log/"
+    names={path[len(prefix):] for path in files if path.startswith(prefix)}
+    required={"carto_slam.data","resume_data.info","customer_map_list_path.plan"}
+    unfinished={"unfinished_carto_slam.data","unfinished_data.info"}
+    map_id=stats["finished_map_id"]
+    valid_id=type(map_id) is int and 0<map_id<=0xffffffff
+    scheme="scheme_data.info"+str(map_id) if valid_id else None
+    expected_names=required|unfinished|({scheme} if scheme else set())
+    unexpected=names-expected_names
+    present_unfinished=names&unfinished
+    unfinished_state=("complete_pair" if unfinished<=names else
+                      "partial_pair" if present_unfinished else "absent")
+    inv=manifest.get("inventory") or {}
+    candidates=inv.get("candidates")
+    hints={"mnt/UDISK/config/"+p for p in
+           ("followWall-icp-params.ini","map_builder.lua","sparse_pose_graph.lua")}
+    expected_candidates={"mnt/UDISK/config/memory_map_specail.ini",*hints,
+                         *{prefix+name for name in names}}
+    expected_dirs={"mnt/UDISK/log":"present","mnt/UDISK/config":"present",
+                   "data/log":"missing","data/config":"missing"}
+    inventory_consistent=(isinstance(candidates,dict) and
+        set(candidates)==expected_candidates and
+        all(val=="regular" for val in candidates.values()) and
+        inv.get("directories")==expected_dirs and
+        not inv.get("unrepresentable_candidate_counts") and
+        set(files)=={prefix+name for name in names}|
+                    {"mnt/UDISK/config/memory_map_specail.ini"} and
+        files.get("mnt/UDISK/config/memory_map_specail.ini")==b"")
+    digest=stats["finished_grid_sha256"]
+    qualified=(
+        required<=names and scheme in names and
+        unfinished_state!="partial_pair" and not unexpected and
+        inventory_consistent and stats["decoder"]=="candidate_parsed" and
+        stats["chosen_root"]=="mnt/UDISK" and
+        stats["scheme_matches_finished_grid"] is True and
+        stats["simulation_eligible"] is True and
+        stats["simulation_review_flags_count"]==0 and
+        isinstance(digest,str) and bool(re.fullmatch(r"[0-9a-f]{64}",digest))
+    )
+    return {
+        "finished_files_present":required<=names and scheme in names,
+        "unfinished_files_present":bool(present_unfinished),
+        "unfinished_pair_state":unfinished_state,
+        "unexpected_log_files_count":len(unexpected),
+        "inventory_consistent":inventory_consistent,
+        "finished_candidate_evidence_qualified":bool(qualified),
+    }
+
+
 def main():
     safe_code(WRAPPER,EXPECTED_CAPTURES,250000)
     safe_code(CONTROL,EXPECTED_CONTROL,60000)
@@ -101,12 +160,7 @@ def main():
                     live.get("remote_write_requested") is False,
                     "No stable two-pass authorized SSH capture")
             live_stats=status(live)
-            required={"carto_slam.data","resume_data.info","customer_map_list_path.plan"}
-            names={key.rsplit("/",1)[-1] for key in files
-                   if key.startswith("mnt/UDISK/log/")}
-            has_complete=required <= names
-            has_unfinished={"unfinished_carto_slam.data",
-                            "unfinished_data.info"} <= names
+            evidence=finished_candidate_evidence(live,files,live_stats)
             matches={}
             for floor in ("parter","pietro"):
                 saved,_=fc.read_saved(reader,FLOORS,floor)
@@ -120,6 +174,13 @@ def main():
                                   and saved_stats["finished_grid_sha256"]==
                                       live_stats["finished_grid_sha256"],
                 }
+            matched=[floor for floor,values in matches.items()
+                     if values["same_map_id"] and
+                        values["same_finished_grid_sha256"]]
+            # This is ONLY observational evidence, never active-floor proof.
+            observed_floor=(matched[0] if len(matched)==1 and
+                            evidence["finished_candidate_evidence_qualified"]
+                            else None)
             # Report current parser's strict structural check. Failure is
             # expected if unfinished_* remains in the native live directory.
             try:
@@ -127,17 +188,17 @@ def main():
             except (ValueError,TypeError,KeyError) as error:
                 strict={"accepted":False,"error_type":type(error).__name__,
                         # Hard-coded classification; never echo private paths.
-                        "unfinished_files_may_block":bool(has_unfinished)}
+                        "unfinished_files_may_block":evidence["unfinished_files_present"]}
             else:
                 strict={"accepted":True,"unfinished_files_may_block":False}
     print(json.dumps({
         "format":"viomi-current-versus-saved-floor-v1",
         "capture":{"two_consistent_ssh_reads":True,
-                   "finished_files_present":has_complete,
-                   "unfinished_files_present":has_unfinished,
-                   "file_count":len(files)},
+                   **evidence,"file_count":len(files)},
         "current":live_stats,
         "saved_floor_comparisons":matches,
+        "observed_saved_floor_finished_grid_match":observed_floor,
+        "observation_is_not_authorization":True,
         "floor_control_strict_validator":strict,
         "active_floor_confirmation":False,
         "floor_switch_or_restore_authorized":False,
