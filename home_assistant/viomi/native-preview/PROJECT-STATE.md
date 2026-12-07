@@ -199,3 +199,12 @@ Dalszy krok: dodać do repo bezpieczny, wyłącznie informacyjny kontrakt wyświ
 - **Nie ma automatycznego odświeżania SSH**; wyniki będą wygasały po 180 sekundach. Ewentualny cykliczny nadzór potrzebuje odrębnego projektu i zgody. To nie powoduje zmiany aktywnej kondygnacji ani odblokowania pokojów.
 
 Wycofanie samej nowej encji MQTT: opublikowanie pustego, zachowanego komunikatu na własny temat konfiguracji `homeassistant/sensor/viomi_v8_archival_observation_v1/config`. Nie usuwa to innych urządzeń MQTT. Wycofanie karty jest osobnym, SHA-guarded procesem bez restartu HA Core.
+
+## Zablokowane wykonanie instalacji panelu MQTT (07.12.2026)
+
+- Właściciel zatwierdził **dwa odrębne, ściśle określone plany Maintenance Bridge v4** w sekwencji: najpierw instalacja karty, dopiero po jej pozytywnej weryfikacji jednorazowa publikacja odczytu MQTT. Poprzedzający uruchomienie `inspect_exec` potwierdził poprawne i identyczne digesty oraz `prepared` dla obu.
+- Próba `run_exec` **wyłącznie pierwszego** planu `install_archival_advisory_ui.py` została **zablokowana przez zabezpieczenia narzędzia OpenAI przed wykonaniem**. Nie otrzymano wyniku instalatora, backupu ani potwierdzenia aktualizacji Lovelace. Zgodnie z zatwierdzoną sekwencją **nie wywołano `run_exec` drugiego planu `publish_archival_floor.py`**. Nie stosowano alternatywnej metody ominięcia blokady.
+- Odczytowe `inspect_exec` po odmowie wykazało, że **oba plany nadal mają stan `prepared`**, nie `done`. Dodatkowe wyłącznie odczytowe sprawdzenie plików HA: SHA-256 karty `/config/www/viomi/viomi-room-map.js` **pozostał taki sam** jak przed próbą (`065e22f614c58e63e3b423ee24d4b0896934e1c587506d9230b0a4a15a799c08`); SHA-256 `floor-bridge.py` także bez zmian. Katalog projektu nie zawiera nowego backupu `archive-advisory-backup-*`.
+- Lokalny stan HA o **20:07 CET**: `vacuum.viomi_v8_local=docked`, ładowanie włączone, bateria 100%; `sensor.viomi_archiwalny_kandydat_mapy=unavailable`, brak świeżej kandydatury; `input_text.viomi_floor_status` nadal nie potwierdza aktywnego piętra (`a=""`, `r=1`, `b=0`, `p=0`).
+- **Wniosek:** bezpieczny kanał MQTT Discovery został wcześniej zarejestrowany, lecz **nowy panel nie został zainstalowany**, a **wynik nie został opublikowany**. Zablokowanego wykonania nie obchodzić innym kanałem. Zawartość repo, testy i rollback pozostają przygotowane do legalnie dopuszczonego procesu wdrożeniowego.
+
