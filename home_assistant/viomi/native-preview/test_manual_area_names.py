@@ -41,7 +41,7 @@ class TestHumanNames(unittest.TestCase):
             m.set_name(self.doc,another,{'id':121,'grid':self.b},['K10'],'U1','Niewłaściwe')
 
     def test_untrusted_and_ambiguous_names_rejected(self):
-        for name in ('','  ','<b>html</b>','Niebezpieczne\\u202ekierunek','x'*61,'{}','<script>'):
+        for name in ('','  ','<b>html</b>','Niebezpieczne'+chr(0x202e)+'kierunek','x'*61,'{}','<script>'):
             with self.subTest(name=name),self.assertRaises(ValueError):
                 m.name_text(name)
         for label in ('K999','U0','U25','Kabc','K10/..','k10'):
