@@ -180,7 +180,8 @@ def main():
                 stage="native_scheme_structure_comparison"
                 result=report(live,livefiles,saved,savedfiles,native_mrpt)
     except (OSError,ValueError,RuntimeError,KeyError,TypeError,
-            OverflowError,UnicodeError,struct.error) as error:
+            OverflowError,UnicodeError,ImportError,AttributeError,
+            struct.error) as error:
         print(json.dumps(refused(stage,error,progress),
                          ensure_ascii=False,allow_nan=False))
         return 2
