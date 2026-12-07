@@ -52,7 +52,8 @@ class TestGalleryInstall(unittest.TestCase):
             self.assertEqual(result,self.js.read_bytes())
         backups=list(self.root.glob("saved-gallery-backup-*"))
         self.assertEqual(len(backups),2)
-        self.assertEqual((backups[0]/"viomi-room-map.js").read_bytes(),self.baseline)
+        self.assertIn(self.baseline,
+                      {(entry/"viomi-room-map.js").read_bytes() for entry in backups})
 
     def test_fail_closed_before_frontend_write(self):
         original=self.js.read_bytes()
