@@ -29,11 +29,22 @@ Skrypt generuje diff do przeglądu, nie instaluje plików, nie restartuje HA i n
 | Odczyt natywnych map | [viomi-native-ssh-capture.py](viomi-native-ssh-capture.py) |
 | Bezpieczne transakcje map | [viomi-floor-control.py](viomi-floor-control.py) |
 | Mostek przycisków HA | [install-native-floor-bridge.py](install-native-floor-bridge.py) |
+| Podgląd aktualnie używanej mapy | [native-preview/install.py](native-preview/install.py) |
 | Dodatkowe pokoje | [install-viomi-areas-0.1.14.py](install-viomi-areas-0.1.14.py) |
 | Pozycja i status | [install-direct-position-15s.py](install-direct-position-15s.py) · [install-error-code-fix.py](install-error-code-fix.py) |
 | Badania | [V8-map-restore-research.md](V8-map-restore-research.md) |
 
 [Checkpoint 2026.12.05-1](../../checkpoints/2026.12.05-1/) — pojedyncze migracje, nie instalacja od zera. Pliki prywatnych map pozostają na HA.
+
+## Podgląd aktualnie używanej mapy
+
+W instalacji z działającym mostkiem Floor Control uruchom w Advanced SSH & Web Terminal skrypt z tego samego checkoutu co trzy sąsiednie moduły.
+
+```sh
+python3 home_assistant/viomi/native-preview/install.py --apply
+```
+
+Instalator pobiera obraz przez uwierzytelnione Media HA i porównuje go z lokalnym PNG. Po komunikacie `OK` odśwież pulpit. Karta pokazuje kondygnację, ID oraz czas ostatniego odczytu z robota. Przed potwierdzeniem sprawdź obraz i fizyczne położenie odkurzacza. Mostek ponownie odczytuje mapę i sprawdza jej ID oraz SHA-256 siatki. Zakres działania pokoi i stref zależy od zgodności ich danych oraz kalibracji z aktualnie używaną mapą.
 
 ## Archiwalne podglądy PNG/SVG
 
@@ -76,6 +87,7 @@ Z katalogu głównego repozytorium:
 ```sh
 python3 home_assistant/viomi/audit-map-sections.py --self-test
 python3 -m unittest discover -s tests -p 'test_viomi_archive_preview.py' -v
+python3 -m unittest discover -s home_assistant/viomi/native-preview -p 'test_*.py' -v
 ```
 
 Testy generują archiwa w katalogu tymczasowym. Orientacja siatki, kody komórek oraz przeliczenie współrzędnych stref opierają się na [referencyjnym parserze Viomi](https://github.com/PiotrMachowski/Python-package-vacuum-map-parser-viomi).
