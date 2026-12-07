@@ -112,6 +112,13 @@ test("missing, duplicate or contradictory comparisons refuse",()=>{
   const two=fixture();two.archived_floor_comparisons[1].archive_content_candidate=true;refused(two);
   const missingProof=fixture();missingProof.archived_floor_comparisons[0].same_static_scheme_grid=false;refused(missingProof);
   const missingRoom=fixture();missingRoom.archived_floor_comparisons[0].stable_scheme_sections_qualified=false;refused(missingRoom);
+  const covertDual=fixture();
+  covertDual.archived_floor_comparisons[1].same_map_id=true;
+  covertDual.archived_floor_comparisons[1].same_map_catalogue=true;
+  covertDual.archived_floor_comparisons[1].same_static_scheme_grid=true;
+  covertDual.archived_floor_comparisons[1].stable_scheme_sections_qualified=true;
+  // Even an inconsistent provider flag cannot hide a dual-floor identity.
+  refused(covertDual);
 });
 test("invalid checkpoint data refuse",()=>{
   for(const [key,value] of [
