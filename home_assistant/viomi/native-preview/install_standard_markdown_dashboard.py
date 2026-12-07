@@ -257,6 +257,14 @@ def target(ws,path=None,view=None):
                 continue
             if references_vacuum(v):
                 matches.append((p,i,config))
+    # Since HA 2026 may resolve the default url_path=None to the named
+    # "lovelace" storage dashboard, those two paths can be aliases.
+    # Collapse ONLY byte-identical aliases; never collapse separate dashboards.
+    if not explicit:
+        matches=[item for item in matches
+                 if not (item[0] is None and
+                         any(other[0]=="lovelace" and other[1]==item[1]
+                             and other[2]==item[2] for other in matches))]
     require(len(matches)==1,
             "Expected exactly one dashboard/view with "+VACUUM+
             "; use --dashboard and optionally --view to choose explicitly")
