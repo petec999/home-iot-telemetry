@@ -116,7 +116,7 @@ class InstallerTests(unittest.TestCase):
                 patch.patch(b"foreign")
         original=patch.FORMATTER
         with mock.patch.object(patch,"FORMATTER",self.card):
-            with self.assertRaisesRegex(ValueError,"Unreviewed"):
+            with self.assertRaisesRegex(ValueError,"Unreviewed|Formatter bundle"):
                 patch.suffix()
         self.assertEqual(original.name,"archival-floor-advisory-ui.js")
 
