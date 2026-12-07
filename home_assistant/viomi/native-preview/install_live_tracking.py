@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import stat
@@ -30,6 +31,14 @@ OLD_URLS={
     BASE_URL+"?v=saved-gallery-"+OLD_SHA[:16],
 }
 MAX_SIZE=250000
+KNOWN_LEGACY=re.compile(r"\\?v=(?:native-preview|native-floors|direct-position-15s|saved-gallery)-[0-9a-f]{10,64}\\Z")
+
+
+def known_resource_url(url):
+    return url in OLD_URLS or (
+        isinstance(url,str) and url.startswith(BASE_URL+"?v=") and
+        KNOWN_LEGACY.fullmatch(url[len(BASE_URL):]) is not None
+    )
 
 
 def require(ok,msg):
@@ -111,7 +120,7 @@ def run():
                 print(json.dumps({"result":"already_installed","version":desired,
                                   "robot_commands":0,"map_files_modified":False}))
                 return
-            require(prior["url"] in OLD_URLS or
+            require(known_resource_url(prior["url"]) or
                     (prior["url"]==desired and before==after),
                     "Unexpected existing Viomi resource version: refusing overwrite")
 
