@@ -19,7 +19,7 @@ Po krótkich przejazdach i zatrzymaniu na stacji odczyt SSH zgłosił brak gotow
 
 ## Walidacja i wdrożenie
 
-Testy syntetyczne: dwie archiwalne mapy, różny SHA, niezgodne nazwy, brakujące lub zmienione PNG, odmowa symlinków, atomowy zapis, idempotencja instalacji, odrzucenie obcych wersji karty oraz podstawowe testy przełączenia zakładek. Składnia frontendowego JavaScript jest sprawdzana przez Node.js w CI.
+Testy syntetyczne: dwie archiwalne mapy, różny SHA, niezgodne nazwy, brakujące lub zmienione PNG, odmowa symlinków, atomowy zapis, idempotencja instalacji, odrzucenie obcych wersji karty oraz sprawdzenie bezpieczeństwa kodu wyświetlającego zakładki (w tym składni JavaScript). Składnia frontendowego JavaScript jest sprawdzana przez Node.js w CI.
 
 Wdrożenie przez mostek v4 wymaga przygotowania planu **przypiętego do pełnego commitu GitHub i SHA-256 plików**, osobnego potwierdzenia konkretnego wykonania oraz odczytu wyników. Zalecana forma: `kind=python`, `entry=install_saved_gallery.py` i dokładnie dwa moduły zależne `saved_gallery_index.py` i `patch_saved_gallery_card.py`, z pozostałymi zależnościami niezbędnymi do walidacji archiwów (`native_room_diagnostics.py`, `manual_area_names.py`, `private_named_hook.py`). Wszystkie pobierane źródła to publikowany, sprawdzony snapshot. Po udanym `returncode=0` użytkownik odświeża stronę HA (Ctrl+F5), ale nie potwierdza aktualnej mapy dopóki warunki `proof()` pozostają niespełnione.
 
