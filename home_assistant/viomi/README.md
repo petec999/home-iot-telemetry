@@ -7,6 +7,19 @@
 - Natywna kopia piętra i test odtworzenia różnych map pozostają niepotwierdzone.
 - Edytor dodatkowych pomieszczeń 0.1.14 jest kandydatem migracji, nie potwierdzonym wdrożeniem.
 
+## Ujednolicenie z publiczną wersją — 07.12.2026
+
+Publiczny [Viomi V8 Local Map Manager rc.28](https://github.com/petec999/viomi-v8-local-map-manager/tree/checkpoint/0.1.0-rc.28) przeszedł CI; nadal nie zastępuje domowej integracji. Kolejność migracji określa [feature parity](https://github.com/petec999/viomi-v8-local-map-manager/blob/main/docs/FEATURE-PARITY.md).
+
+Pierwszy kandydat do przeglądu: [preview-core-freshness.py](preview-core-freshness.py). W domowym kodzie `always_update=False` i brak znacznika próbki mogą powodować stary czas publikacji mimo poprawnego odpytywania. Znacznik `sampled_at` będzie pochodził z udanego odczytu rdzenia, a `has_map` i `charging` z osobnych bieżących odczytów, bez zastępowania brakujących danych cache. Sam stary `last_reported` nie dowodzi awarii komunikacji.
+
+```sh
+python3 preview-core-freshness.py --self-test
+python3 preview-core-freshness.py /config/custom_components/xiaomi_viomi/coordinator.py
+```
+
+Skrypt generuje diff do przeglądu, nie instaluje plików, nie restartuje HA i nie komunikuje się z robotem. Test syntetyczny przeszedł; zgodność z dokładnym zainstalowanym źródłem, rzeczywiste czasy odczytów oraz obciążenie i historia wymagają weryfikacji przed wdrożeniem.
+
 ## Moduły
 
 | Moduł | Plik |
