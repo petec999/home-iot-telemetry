@@ -48,6 +48,9 @@ class AuditTest(unittest.TestCase):
         result=audit.report(self.manifest,self.files,FakeCollector(self.live),"fixture")
         self.assertFalse(result["stored_equals_recomputed_raw"])
         self.assertTrue(result["stored_equals_recomputed_after_json"])
+        self.assertFalse(result["serialized_stored_equals_raw_recomputed"])
+        self.assertTrue(result["json_only_type_mismatch"])
+        self.assertTrue(result["serialized_stored_vs_raw_recomputed"])
         self.assertFalse(result["navigation_authorized"])
         self.assertFalse(result["restore_authorized"])
         self.assertEqual(result["robot_writes"],0)
@@ -59,6 +62,7 @@ class AuditTest(unittest.TestCase):
         changed["map_stats"]["frame"]=[0.,1.,3.]
         result=audit.report(self.manifest,self.files,FakeCollector(changed),"fixture")
         self.assertFalse(result["stored_equals_recomputed_after_json"])
+        self.assertFalse(result["json_only_type_mismatch"])
         self.assertTrue(result["stored_json_vs_recomputed_json_differences"])
 
     def test_safe_paths_redact_detailed_ids(self):
