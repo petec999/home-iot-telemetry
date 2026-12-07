@@ -66,10 +66,15 @@ def read_evidence(path: Path):
         # The installed v0.16 collector stores the manifest under a metadata
         # prefix; standalone offline fixtures use a top-level manifest. Never
         # assume there is just one unverified path with a matching basename.
-        allowed_manifests = {'manifest.json','meta/manifest.json',
-                             'metadata/manifest.json'}
-        manifest_names = [name for name in names if name in allowed_manifests]
-        require(len(manifest_names) == 1, 'Expected one native ZIP manifest at a supported path')
+        # The v0.16 collector stores the manifest under a private namespace.
+        # Its precise prefix is an archive-format detail, not a map identity.
+        # Accept exactly one *bounded, relative* manifest ending in manifest.json;
+        # never accept traversal paths, directories or multiple candidates.
+        valid_manifest = re.compile(r'(?:[a-zA-Z0-9_-]+/){0,6}manifest\\.json\\Z')
+        manifest_names = [name for name in names if name.endswith('manifest.json')]
+        require(len(manifest_names) == 1 and
+                valid_manifest.fullmatch(manifest_names[0]) is not None,
+                'Expected one safe and unique native ZIP manifest')
         manifest_name = manifest_names[0]
         manifest = json.loads(member_payload(z, z.getinfo(manifest_name)),
                               object_pairs_hook=no_duplicate_pairs,
