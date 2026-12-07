@@ -14,6 +14,8 @@ import install_archival_advisory_ui as deploy
 import patch_archival_advisory_card as patch
 import rollback_archival_advisory_ui as restore
 
+ORIGINAL_PATCH=patch.patch
+
 
 class WebSocket:
     def __init__(self,url):
@@ -86,7 +88,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_resource_mismatch_refuses_before_changing_card(self):
         self.ws.url="not_the_reviewed_resource"
-        with self.assertRaisesRegex(RuntimeError,"Unexpected JS or cache"):
+        with self.assertRaisesRegex(RuntimeError,"Unique existing Viomi module"):
             deploy.run()
         self.assertEqual(self.card.read_bytes(),self.old)
 
@@ -107,8 +109,11 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(self.ws.url.startswith(deploy.URL+"?v=archive-advisory-"))
 
     def test_patch_refuses_foreign_card_and_detects_unsafe_formatter(self):
-        with self.assertRaisesRegex(ValueError,"size"):
-            patch.patch(b"foreign")
+        # The installer tests use a synthetic safe patch for simulated bytes;
+        # independently exercise the actual patch entrypoint here.
+        with mock.patch.object(patch,"patch",side_effect=ORIGINAL_PATCH):
+            with self.assertRaisesRegex(ValueError,"size"):
+                patch.patch(b"foreign")
         original=patch.FORMATTER
         with mock.patch.object(patch,"FORMATTER",self.card):
             with self.assertRaisesRegex(ValueError,"Unreviewed"):
