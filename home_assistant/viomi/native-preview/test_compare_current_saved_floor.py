@@ -32,14 +32,22 @@ class Wrapper:
            "parsed_optional":{"unfinished_grid":{"cells_sha256":"b"*64}},
            "simulation_eligible":True,"scheme_matches_finished_grid":True,
            "simulation_review_flags":[],"room_count":5}
+        names=("carto_slam.data","resume_data.info","customer_map_list_path.plan",
+               "scheme_data.info10","unfinished_carto_slam.data","unfinished_data.info")
+        files={("mnt/UDISK/log/"+name):b"dummy" for name in names}
+        marker="mnt/UDISK/config/memory_map_specail.ini"
+        files[marker]=b""
+        hints={"mnt/UDISK/config/"+name for name in
+               ("followWall-icp-params.ini","map_builder.lua","sparse_pose_graph.lua")}
+        inventory={"directories":{"mnt/UDISK/log":"present","mnt/UDISK/config":"present",
+                                   "data/log":"missing","data/config":"missing"},
+                   "candidates":{p:"regular" for p in {marker,*hints,*files}},
+                   "unrepresentable_candidate_counts":None}
         manifest={"matching_read_passes":2,"transport":"authorized-ssh",
-                  "remote_write_requested":False,
+                  "remote_write_requested":False,"inventory":inventory,
                   "analysis":{"structure_status":"candidate_parsed",
                               "selected_candidate_root":"mnt/UDISK",
                               "candidate_validation":v}}
-        files={("mnt/UDISK/log/"+name):b"dummy"
-               for name in ("carto_slam.data","resume_data.info","customer_map_list_path.plan",
-                            "unfinished_carto_slam.data","unfinished_data.info")}
         return manifest,files
 
 
@@ -92,16 +100,106 @@ class ComparisonTests(unittest.TestCase):
         self.assertTrue(result["capture"]["two_consistent_ssh_reads"])
         self.assertTrue(result["capture"]["finished_files_present"])
         self.assertTrue(result["capture"]["unfinished_files_present"])
+        self.assertEqual(result["capture"]["unfinished_pair_state"],"complete_pair")
+        self.assertTrue(result["capture"]["inventory_consistent"])
+        self.assertTrue(result["capture"]["finished_candidate_evidence_qualified"])
         self.assertEqual(result["current"]["decoder"],"candidate_parsed")
         self.assertTrue(result["saved_floor_comparisons"]["parter"]["same_map_id"])
         self.assertTrue(result["saved_floor_comparisons"]["parter"]["same_finished_grid_sha256"])
         self.assertFalse(result["saved_floor_comparisons"]["pietro"]["same_finished_grid_sha256"])
         self.assertFalse(result["floor_control_strict_validator"]["accepted"])
+        self.assertEqual(result["observed_saved_floor_finished_grid_match"],"parter")
+        self.assertTrue(result["observation_is_not_authorization"])
         self.assertFalse(result["active_floor_confirmation"])
         self.assertFalse(result["floor_switch_or_restore_authorized"])
         self.assertEqual(result["robot_commands"],0)
         self.assertEqual(result["robot_file_writes"],0)
         self.assertEqual(result["ha_config_writes"],0)
+
+    def report(self):
+        stdout=io.StringIO()
+        with contextlib.redirect_stdout(stdout),contextlib.redirect_stderr(io.StringIO()):
+            comparison.main()
+        return json.loads(stdout.getvalue())
+
+    def test_partial_unfinished_pair_never_qualifies(self):
+        original=self.wrapper.collect
+        def incomplete(transport,floor):
+            manifest,files=original(transport,floor)
+            name="mnt/UDISK/log/unfinished_data.info"
+            files.pop(name)
+            manifest["inventory"]["candidates"].pop(name)
+            return manifest,files
+        with mock.patch.object(self.wrapper,"collect",side_effect=incomplete):
+            result=self.report()
+        self.assertEqual(result["capture"]["unfinished_pair_state"],"partial_pair")
+        self.assertFalse(result["capture"]["finished_candidate_evidence_qualified"])
+        self.assertIsNone(result["observed_saved_floor_finished_grid_match"])
+        self.assertFalse(result["active_floor_confirmation"])
+
+    def test_unknown_native_file_never_qualifies(self):
+        original=self.wrapper.collect
+        def extra(transport,floor):
+            manifest,files=original(transport,floor)
+            name="mnt/UDISK/log/unknown-map-file"
+            files[name]=b"unexpected"
+            manifest["inventory"]["candidates"][name]="regular"
+            return manifest,files
+        with mock.patch.object(self.wrapper,"collect",side_effect=extra):
+            result=self.report()
+        self.assertEqual(result["capture"]["unexpected_log_files_count"],1)
+        self.assertFalse(result["capture"]["finished_candidate_evidence_qualified"])
+        self.assertIsNone(result["observed_saved_floor_finished_grid_match"])
+
+    def test_one_missing_finished_scheme_never_qualifies(self):
+        original=self.wrapper.collect
+        def missing(transport,floor):
+            manifest,files=original(transport,floor)
+            name="mnt/UDISK/log/scheme_data.info10"
+            files.pop(name)
+            manifest["inventory"]["candidates"].pop(name)
+            return manifest,files
+        with mock.patch.object(self.wrapper,"collect",side_effect=missing):
+            result=self.report()
+        self.assertFalse(result["capture"]["finished_files_present"])
+        self.assertFalse(result["capture"]["finished_candidate_evidence_qualified"])
+        self.assertIsNone(result["observed_saved_floor_finished_grid_match"])
+
+    def test_saved_floors_ambiguous_never_produce_a_single_match(self):
+        original=self.fc.read_saved
+        def both(reader,folder,floor):
+            return original(reader,folder,"parter")
+        with mock.patch.object(self.fc,"read_saved",side_effect=both):
+            result=self.report()
+        self.assertIsNone(result["observed_saved_floor_finished_grid_match"])
+        self.assertTrue(result["saved_floor_comparisons"]["pietro"]["same_finished_grid_sha256"])
+
+    def test_changed_grid_hash_with_valid_map_id_does_not_match(self):
+        original=self.wrapper.collect
+        def changed(transport,floor):
+            manifest,files=original(transport,floor)
+            manifest["analysis"]["candidate_validation"]["finished_grid"]["cells_sha256"]="f"*64
+            return manifest,files
+        with mock.patch.object(self.wrapper,"collect",side_effect=changed):
+            result=self.report()
+        self.assertTrue(result["capture"]["finished_candidate_evidence_qualified"])
+        self.assertIsNone(result["observed_saved_floor_finished_grid_match"])
+        self.assertFalse(result["active_floor_confirmation"])
+
+    def test_unfinished_absent_but_finished_valid_is_observation_only(self):
+        original=self.wrapper.collect
+        def finished(transport,floor):
+            manifest,files=original(transport,floor)
+            for name in ("unfinished_carto_slam.data","unfinished_data.info"):
+                item="mnt/UDISK/log/"+name
+                files.pop(item)
+                manifest["inventory"]["candidates"].pop(item)
+            return manifest,files
+        with mock.patch.object(self.wrapper,"collect",side_effect=finished):
+            result=self.report()
+        self.assertEqual(result["capture"]["unfinished_pair_state"],"absent")
+        self.assertEqual(result["observed_saved_floor_finished_grid_match"],"parter")
+        self.assertFalse(result["active_floor_confirmation"])
 
     def test_owner_run_script_pins_exact_comparator_sha(self):
         """A comparator edit must force a reviewed installer pin update."""
