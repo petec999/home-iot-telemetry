@@ -92,6 +92,14 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(index,0)
         self.assertEqual(config,base())
 
+    def test_explicit_default_dashboard_is_not_auto_discovered(self):
+        ws=FakeWS(models={"lovelace":base(),
+                          "second-dashboard":base()},aliases=True)
+        choice,index,config=mod.target(ws,"default","robot")
+        self.assertIsNone(choice)
+        self.assertEqual(index,0)
+        self.assertEqual(config,base())
+
     def test_dry_run_never_writes_or_backs_up(self):
         ws=FakeWS()
         output=mod.install(ws)
