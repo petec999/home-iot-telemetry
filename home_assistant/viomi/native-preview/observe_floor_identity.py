@@ -9,7 +9,8 @@ immutable owner-labelled archives while allowing the live SLAM cell values
 and two scheme poses to change. Every output is descriptive, not executable.
 
 The installed Floor Control validator remains untouched and authoritative.
-Requires separately authorized double SSH read and unchanged docked guards.
+Requires separately authorized double SSH read and both fresh Floor Control
+and legacy docked guards.
 Raw geometry, ID, hashes, positions and household names never leave HA.
 """
 from __future__ import annotations
@@ -201,6 +202,10 @@ def main():
                 require(not (prior.FLOORS/"pending.json").exists(),
                         "Floor transaction started during read")
                 stage="first_docked_guard"
+                # Installed Floor Control forces a NEW local HA report and
+                # verifies its age. The legacy wrapper guard alone only reads
+                # the current state and may see stale telemetry.
+                fc.docked(wrapper)
                 wrapper.docked()
                 checks=1
                 stage="authorized_native_ssh_read"
@@ -208,6 +213,7 @@ def main():
                 live,files=reader.c.collect(t,"parter")
                 captured=True
                 stage="second_docked_guard"
+                fc.docked(wrapper)
                 wrapper.docked()
                 checks=2
                 stage="verified_saved_floor_archives"
