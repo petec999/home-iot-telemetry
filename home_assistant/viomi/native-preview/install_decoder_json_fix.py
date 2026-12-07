@@ -15,7 +15,7 @@ import stat
 import time
 
 import build_decoder_json_fix as builder
-import bridge_worker_helpers as helpers
+import install as helpers
 
 BASE=Path("/config/viomi-map-manager")
 FLOORS=BASE/"floor-control"
