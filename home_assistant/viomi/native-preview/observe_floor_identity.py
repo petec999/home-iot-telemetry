@@ -23,6 +23,7 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+import time
 
 import audit_scheme_grid_consistency as grids
 import audit_scheme_semantic_sections as schemes
@@ -154,6 +155,7 @@ def inspect(live,live_files,saved_archives,codec):
     return {
         "format":FORMAT,
         "type":"ARCHIVE_OBSERVATION_ONLY",
+        "observed_at_epoch":int(time.time()),
         "verified_archive_count":len(saved_archives),
         "two_consistent_ssh_reads":True,
         "archive_content_candidate":candidate,
