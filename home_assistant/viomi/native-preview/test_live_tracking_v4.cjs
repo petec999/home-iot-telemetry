@@ -95,8 +95,8 @@ assert.strictEqual(plausibleStep({x:0,y:0,t},{x:0.4,y:0,t:t+5000}),true);
 assert.strictEqual(plausibleStep({x:0,y:0,t},{x:2,y:0,t:t+1000}),false);
 assert.strictEqual(plausibleStep({x:0,y:0,t},{x:0.4,y:0,t:t+30000}),false);
 
-for(const forbidden of ("vacuum.start","callService(","map_restore",
-                       "shell_command","input_text.set_value"))
+for(const forbidden of ["vacuum.start","callService(","map_restore",
+                       "shell_command","input_text.set_value"])
   assert.ok(!source.includes(forbidden),"Forbidden action in V4: "+forbidden);
 assert.ok(source.includes('ui.path.setAttribute("d",currentRaster?path.trim():"")'));
 assert.ok(source.includes('ui.path.style.display=ui.showTrace&&currentRaster'));
