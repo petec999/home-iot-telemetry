@@ -38,3 +38,29 @@ Wciąż nie znamy: (a) tożsamości archiwalnej punktu 7.12 10:08 względem osob
 **Następny kierunek:** offline porównać archive z 7.12 10:08 z **drugą zweryfikowaną referencją piętra**, a dla ostatniego snapshotu porównać trzema klasami surowe zmiany `scheme`/`finished`/`unfinished` (wyłącznie statystycznie). Nie wykonywać przywracania map, kasowania `unfinished_*`, zmian `Floor Control`, uruchamiania sprzątania ani zmiany fizycznego piętra na podstawie tych wyników.
 
 **Status uprawnień pozostaje bezwarunkowo negatywny:** `active_floor_confirmation=false`, `navigation_authorized=false`, `restore_authorized=false`, `room_cleaning_authorized=false`.
+
+## Drugi krok: obie zweryfikowane kondygnacje (V2, kod gotowy)
+
+Raport V1 odnosił wszystkie snapshoty tylko do parteru. **Nie potrafił zatem rozstrzygnąć, czy archiwum z 7.12 10:08 CET**, niepasujące do parteru, zgadza się z zachowanym piętrem. Dodatkowo V1 udostępniał tylko odległości parami dla ostatniego snapshotu — bez dokładnej klasyfikacji nakładania się różnic trzech siatek.
+
+Dodano [`audit_stored_checkpoint_timeline_v2.py`](audit_stored_checkpoint_timeline_v2.py), który **offline i bez SSH do robota**:
+- weryfikuje z osobna **obie** zachowane referencje `parter.zip` i `pietro.zip` (w tym zgodność `scheme` ↔ `finished` każdej), odmawia dwóm niedistinct/niezależnym referencjom;
+- kwalifikuje najwyżej jedną etykietę `archival_grid_catalogue_candidate=parter/pietro` na podstawie jednoczesnej zgodności nazwy pliku schematu, katalogu map, osadzonej siatki schematu i układu metrycznego z **jedną z dwóch** referencji. Jest to **jedynie dopasowanie archiwalnych danych, nie potwierdzenie fizycznego piętra**, a pełne statyczne `CSchemeData` nadal wymaga osobnego sprawdzenia;
+- dla snapshotów z kompletem trzech siatek `scheme`, `finished` i `unfinished` liczy dokładnie pięć kategorii komórek: wszystkie równe, zmienione wyłącznie w `finished`, wyłącznie w `unfinished`, zmienione na tę samą wartość w obu oraz różne we wszystkich trzech. Nie wypisuje wartości, współrzędnych ani hashy prywatnych danych.
+- na każde nieznane archiwum zwraca `refused`, bez wpływu na inne poprawne snapshoty. Żaden wynik nie autoryzuje ruchu, przywracania map ani wyboru pokoi.
+
+Testy `test_audit_stored_checkpoint_timeline_v2.py` na sztucznych ZIP-ach oraz kontrola [`run-stored-checkpoint-timeline-v2.sh`](run-stored-checkpoint-timeline-v2.sh) zakończyły się **8/8 PASS** na commicie `85061e71696023df63334ba01eb2c1bef473dc91`.
+
+### Jednorazowe lokalne wykonanie tylko do odczytu
+
+Nowy launcher jest przypięty do commitu `85061e71696023df63334ba01eb2c1bef473dc91` i ma sprawdzoną sumę SHA-256 `c5c1241a661a69c53eb8ece3c521b01a52c5b4e0c1b5b761f5ea904844f736db`. Sam pobiera i SHA-weryfikuje **pięć** konkretnej wersji źródeł Pythona, uruchamianych w izolowanym `python3 -I -B`.
+
+```bash
+REF=85061e71696023df63334ba01eb2c1bef473dc91
+SCRIPT=/tmp/run-stored-checkpoint-timeline-v2.sh
+curl -fsSL "https://raw.githubusercontent.com/petec999/home-iot-telemetry/$REF/home_assistant/viomi/native-preview/run-stored-checkpoint-timeline-v2.sh" -o "$SCRIPT" &&
+printf '%s  %s\n' "c5c1241a661a69c53eb8ece3c521b01a52c5b4e0c1b5b761f5ea904844f736db" "$SCRIPT" | sha256sum -c - &&
+bash "$SCRIPT"
+```
+
+**Status:** kod V2 oraz testy gotowe; rzeczywiste sześć archiwów **nie zostało jeszcze przeanalizowanych V2**. Nie domniemywać, że archiwum 7.12 10:08 pasuje do piętra, dopóki ten raport tego nie zweryfikuje. Stary V1 pozostaje nienaruszony. Obie referencje, mapy, kontrola piętra i plik JS V4 nie są przez V2 modyfikowane.
