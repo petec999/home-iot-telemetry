@@ -79,7 +79,7 @@ def load_all():
     v3=verified_module("patch_live_tracking_v3",v2)
     v4=verified_module("patch_live_tracking_v4",v3)
     ws=verified_module("install_standard_markdown_dashboard",None)
-    require(v4.INSTALLED_V2_SHA==OLD_SHA and
+    require(v4.INSTALLED_V2_SHA=="065e22f614c58e63e3b423ee24d4b0896934e1c587506d9230b0a4a15a799c08" and
             v4.V4_MARKER=="// VIOMI_LIVE_CLEANING_VIEW_V4" and
             v2.V2_MARKER=="// VIOMI_LIVE_CLEANING_VIEW_V2" and
             ws.HASocket is not None,
