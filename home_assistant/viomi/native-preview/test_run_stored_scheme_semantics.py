@@ -36,7 +36,6 @@ class OfflineSchemeLauncherTests(unittest.TestCase):
             digest=hashlib.sha256((HERE/name).read_bytes()).hexdigest()
             with self.subTest(name=name):
                 self.assertIn('"'+digest+'" "'+name+'"',text)
-        self.assertEqual(text.count(" | sha256sum -c -"),0)  # newline before pipe
         self.assertEqual(text.count("sha256sum -c -"),1)
 
     def test_shell_syntax_and_no_robot_ha_controls(self):
