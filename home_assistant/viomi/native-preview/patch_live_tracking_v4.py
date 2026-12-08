@@ -89,6 +89,18 @@ def upgraded_suffix():
       return null;
     return Number.isFinite(age)&&age>=-5000&&age<=45000?pose:null;
   }
+  // The last MOVING pose is not a dock position. Only a position explicitly
+  // sampled AFTER the HA transition to docked may anchor the station.
+  function dockedPose(card){
+    if(card.vac?.state!=="docked"||
+       card.vac?.attributes?.charging!=="on")return null;
+    const pose=position(card),stateChanged=Date.parse(
+      card.vac?.last_changed||"");
+    const age=pose?Date.now()-pose.t:NaN;
+    if(!pose||!Number.isFinite(stateChanged)||!Number.isFinite(age)||
+       age< -5000||age>10000||pose.t<stateChanged)return null;
+    return pose;
+  }
   function disconnect(card){""")
 
     s=one(s,"    const current=position(card);",
@@ -154,6 +166,13 @@ def upgraded_suffix():
       typeof map.state==="string"&&
       !["unknown","unavailable"].includes(map.state);
     if(pictureAvailable&&good&&ui.loadedState!==map.state){''')
+    s=one(s,'''      const pose=position(card);
+      if(card.vac?.state!=="docked"||card.vac?.attributes?.charging!=="on"||!pose||
+         !storeDock(card,pose.x,pose.y)){''',
+          '''      const pose=dockedPose(card);
+      if(!pose||!storeDock(card,pose.x,pose.y)){''')
+    s=one(s,'''       card.vac?.state==="docked"&&a.charging==="on"&&position(card));''',
+          '''       dockedPose(card));''')
     s=one(s,'''        " · obraz "+time(stamp(map.last_updated));''',
           '''        " · raster "+String(map.state).slice(11,19);''')
 
