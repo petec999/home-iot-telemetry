@@ -186,8 +186,8 @@ def upgraded_suffix():
          !storeDock(card,pose.x,pose.y)){''',
           '''      const pose=dockedPose(card);
       if(!pose||!storeDock(card,pose.x,pose.y)){''')
-    s=one(s,'''       card.vac?.state==="docked"&&a.charging==="on"&&position(card));''',
-          '''       dockedPose(card));''')
+    s=one(s,'''      card.vac?.state==="docked"&&a.charging==="on"&&position(card));''',
+          '''      dockedPose(card));''')
     s=one(s,'''        " · obraz "+time(stamp(map.last_updated));''',
           '''        " · raster "+String(map.state).slice(11,19);''')
 
