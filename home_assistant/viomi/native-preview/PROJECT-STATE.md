@@ -282,3 +282,10 @@ Wycofanie samej nowej encji MQTT: opublikowanie pustego, zachowanego komunikatu 
 - Poprzednia blokada platformy dla niestandardowej podmiany JS pozostaje wiążąca i nie jest obchodzona. W przypadku odmowy również nowego planu należy przerwać, bez prób alternatywnej egzekucji.
 - Szczegóły procesu: [HA-BRIDGE-V4-MAPS.md](HA-BRIDGE-V4-MAPS.md). Nie publikowano prywatnego kodu autoryzacji planu w repo.
 
+
+## Zatwierdzony plan galerii zablokowany przed wykonaniem (08.12.2026)
+
+- Użytkownik oddzielnie i dokładnie zatwierdził plan Bridge v4 `c9eeec1ac2e84f65ac6745784e87b375`, digest `8acb4fb911ffe0562082229b2e896ba2d261946eef5bc19aa28513687b2a1b3c`, uruchomienie **wyłącznie** `execute_maps_gallery_ha_v4.py` z dwoma dodatkowymi przypiętymi SHA-256 modułami.
+- `inspect_exec` **przed wykonaniem** potwierdził dokładny digest, argv, trzy SHA i `state=prepared`. Próba **jednego** `run_exec` została zatrzymana komunikatem platformy **„This tool call was blocked by OpenAI's safety checks”**. Nie otrzymano wyniku skryptu ani żadnego potwierdzenia zapisu. Nie ponawiano wykonania i nie obchodzono odmowy innym kanałem.
+- Kontrola **po odmowie**: `inspect_exec` nadal zwraca `state=prepared`; w `/config/viomi-map-manager/markdown-dashboard-backups` znajduje się wyłącznie **wcześniejszy** `viomi-markdown-1796713344-fffbef1bbade.json` (08:02), bez nowych kopii `viomi-maps-layout-*.json`. Lokalny HA o **08:39 CET**: `vacuum.viomi_v8_local=docked`, ładowanie włączone, Floor Control `r=1`, `a=""`, `b=0`, `p=0`.
+- **Wniosek:** aktualizacji galerii w HA **nie wykonano**; plan jest przygotowany, ale blokowany przez niezależne zabezpieczenia wykonania platformy. Nie jest to brak uprawnień użytkownika HA ani potrzeba osłabienia mostka. Kod i testy w repo pozostają gotowe, ale nie deklarować ukończonego wdrożenia bez potwierdzenia prawidłowej, wspieranej ścieżki.
