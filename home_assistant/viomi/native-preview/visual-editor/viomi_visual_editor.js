@@ -206,8 +206,46 @@
     try{parsed=JSON.parse(source);}catch(_){fail("Nieprawidłowy JSON");}
     return valid(parsed,expected);
   }
+  // Pure fallback: local HTTP Home Assistant origins do not always expose
+  // crypto.subtle. Verify immutable PNG identity in every browser.
+  function sha256(bytes){
+    guard(bytes instanceof Uint8Array && bytes.length<=8*1024*1024,
+      "Nieprawidłowy obraz do kontroli SHA-256");
+    const b=Array.from(bytes),bitlen=BigInt(b.length)*8n;
+    b.push(128);while(b.length%64!==56)b.push(0);
+    for(let i=7;i>=0;i--)b.push(Number((bitlen>>BigInt(i*8))&255n));
+    const primes=[];
+    for(let n=2;primes.length<64;n++)if(primes.every(p=>n%p!==0))primes.push(n);
+    const frac=n=>Math.floor((n-Math.floor(n))*4294967296)>>>0;
+    const H=primes.slice(0,8).map(n=>frac(Math.sqrt(n)));
+    const K=primes.map(n=>frac(Math.cbrt(n)));
+    const rr=(n,j)=>(n>>>j)|(n<<(32-j));
+    for(let chunk=0;chunk<b.length;chunk+=64){
+      const w=new Array(64).fill(0);
+      for(let i=0;i<16;i++)
+        w[i]=((b[chunk+4*i]<<24)|(b[chunk+4*i+1]<<16)|
+              (b[chunk+4*i+2]<<8)|b[chunk+4*i+3])>>>0;
+      for(let i=16;i<64;i++){
+        const a=w[i-15],z=w[i-2];
+        w[i]=(w[i-16]+(rr(a,7)^rr(a,18)^(a>>>3))+w[i-7]+
+              (rr(z,17)^rr(z,19)^(z>>>10)))>>>0;
+      }
+      let [a,c,d,e,f,g,h,j]=H;
+      for(let i=0;i<64;i++){
+        const t1=(j+(rr(f,6)^rr(f,11)^rr(f,25))+
+                  ((f&g)^(~f&h))+K[i]+w[i])>>>0;
+        const t2=((rr(a,2)^rr(a,13)^rr(a,22))+
+                  ((a&c)^(a&d)^(c&d)))>>>0;
+        j=h;h=g;g=f;f=(e+t1)>>>0;e=d;d=c;c=a;
+        a=(t1+t2)>>>0;
+      }
+      const updated=[a,c,d,e,f,g,h,j];
+      for(let i=0;i<8;i++)H[i]=(H[i]+updated[i])>>>0;
+    }
+    return H.map(x=>x.toString(16).padStart(8,"0")).join("");
+  }
   return Object.freeze({FORMAT,fresh,valid,identity,name,point,polygon,area,
-    add,rename,remove,moveVertex,split,merge,labelPin,dropPin,areaFraction,importText});
+    add,rename,remove,moveVertex,split,merge,labelPin,dropPin,areaFraction,importText,sha256});
 });
 
 
@@ -340,7 +378,7 @@ class ViomiVisualEditor extends HTMLElement {
   status(text,error=false){
     const e=this.$("status");e.textContent=text;e.className="status "+(error?"error":"");
   }
-  async readMedia(filename,kind){
+  async readMedia(filename,kind,expectedHash){
     if(!this._hass||typeof filename!=="string"||!/^saved-(?:parter|pietro)-named\.png$|^saved-map-gallery-v1\.json$/.test(filename))
       throw Error("Nieznane źródło prywatnej mapy");
     const id=SOURCE+filename, path=MEDIA+filename;
@@ -357,8 +395,12 @@ class ViomiVisualEditor extends HTMLElement {
     const blob=await response.blob();
     if(blob.size<1||blob.size>8*1024*1024)throw Error("Nieprawidłowy rozmiar danych");
     if(kind==="json")return blob.text();
-    const prefix=new Uint8Array(await blob.slice(0,8).arrayBuffer());
-    if(prefix.join(",")!=="137,80,78,71,13,10,26,10")throw Error("Nieprawidłowy format obrazu");
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    if(bytes.slice(0,8).join(",")!=="137,80,78,71,13,10,26,10")
+      throw Error("Nieprawidłowy format obrazu");
+    if(typeof expectedHash!=="string"||!/(?:^[a-f0-9]{64}$)/.test(expectedHash)||
+       Engine.sha256(bytes)!==expectedHash)
+      throw Error("Obraz mapy nie zgadza się z prywatnym manifestem");
     return URL.createObjectURL(blob);
   }
   validateManifest(data){
@@ -382,8 +424,8 @@ class ViomiVisualEditor extends HTMLElement {
     let fetched={};
     try{
       const data=this.validateManifest(JSON.parse(await this.readMedia("saved-map-gallery-v1.json","json")));
-      fetched.parter=await this.readMedia("saved-parter-named.png","png");
-      fetched.pietro=await this.readMedia("saved-pietro-named.png","png");
+      fetched.parter=await this.readMedia("saved-parter-named.png","png",data.floors.parter.image_sha256);
+      fetched.pietro=await this.readMedia("saved-pietro-named.png","png",data.floors.pietro.image_sha256);
       if(generation!==this._generation){Object.values(fetched).forEach(u=>URL.revokeObjectURL(u));return;}
       this._data=data;
       for(const old of Object.values(this._imageUrls))URL.revokeObjectURL(old);
