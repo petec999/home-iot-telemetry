@@ -8,7 +8,7 @@ set -euo pipefail
 umask 077
 
 REPO="petec999/home-iot-telemetry"
-REF="70cf745016f5fa315f5a40e63052303291674f7e"
+REF="a5297ab77485034417a96dd34420cd3d93f9d7bd"
 BASE="https://raw.githubusercontent.com/${REPO}/${REF}/home_assistant/viomi/native-preview"
 DIR="$(mktemp -d /tmp/viomi-native-map-gallery-v2.XXXXXXXX)"
 trap 'rm -rf -- "$DIR"' EXIT
@@ -25,7 +25,7 @@ curl --proto '=https' --tlsv1.2 -fsSL --retry 2 --connect-timeout 12 --max-time 
   printf '%s  %s\n' \
     "e2db140ccf9456fd4a8de62eef700b4f98482c2356d8b8c78cc1eaaca0c1437b" \
     "install_standard_markdown_dashboard.py" \
-    "4d8af2dc93c898be284c8949f077fb527bed6f4f1611805805b444c55e252c4e" \
+    "2aa2027c8c1b09e4141cafc77acaa2b014033163c98a89c4efd55aa75c051601" \
     "upgrade_viomi_maps_dashboard.py" | sha256sum -c -
 )
 
