@@ -77,6 +77,7 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v2.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v2.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v3.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v4.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v3.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_native_decoder_roundtrip.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_build_decoder_json_fix.py' -v
@@ -123,3 +124,6 @@ jobs:
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_v3 import upgraded_suffix; pathlib.Path('/tmp/viomi-live-v3.js').write_text(upgraded_suffix(),encoding='utf-8')"
           node --check /tmp/viomi-live-v3.js
           node home_assistant/viomi/native-preview/test_live_tracking_v3.cjs /tmp/viomi-live-v3.js
+          python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_v4 import upgraded_suffix; pathlib.Path('/tmp/viomi-live-v4.js').write_text(upgraded_suffix(),encoding='utf-8')"
+          node --check /tmp/viomi-live-v4.js
+          node home_assistant/viomi/native-preview/test_live_tracking_v4.cjs /tmp/viomi-live-v4.js
