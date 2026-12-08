@@ -133,6 +133,12 @@ jobs:
           python -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_archival_advisory_card import suffix; pathlib.Path('/tmp/viomi-archival-advisory-suffix.js').write_bytes(suffix())"
           node --check /tmp/viomi-archival-advisory-suffix.js
           node home_assistant/viomi/native-preview/test_archival_floor_card_runtime.cjs /tmp/viomi-archival-advisory-suffix.js
+      - name: Validate private visual map editor
+        run: |
+          node --check home_assistant/viomi/native-preview/visual-editor/visual_editor_engine.js
+          node --check home_assistant/viomi/native-preview/visual-editor/visual_editor_ui.js
+          node --check home_assistant/viomi/native-preview/visual-editor/viomi_visual_editor.js
+          node home_assistant/viomi/native-preview/visual-editor/test_visual_editor.cjs
       - name: Validate saved-map gallery browser JavaScript
         run: |
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_saved_gallery_card import SUFFIX; pathlib.Path('/tmp/viomi-saved-gallery.js').write_text(SUFFIX,encoding='utf-8')"
