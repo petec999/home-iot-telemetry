@@ -13,6 +13,19 @@ import upgrade_viomi_maps_dashboard as mod
 from test_install_standard_markdown_dashboard import FakeWS,base
 
 
+class VerifiedCompanionWS(FakeWS):
+    """Raise the verified companion's error type, as real HA would do.
+
+    Python -I loads its trusted helper as an explicitly SHA-checked module,
+    separate from the ordinary test fixture's module instance.
+    """
+    def call(self,kind,**kwargs):
+        try:
+            return super().call(kind,**kwargs)
+        except old.RemoteError as error:
+            raise mod.original.RemoteError(error.code) from None
+
+
 def installed():
     config=base()
     config["views"].append(old.new_view())
@@ -33,7 +46,7 @@ class VisualGalleryTests(unittest.TestCase):
                 b"\x89PNG\r\n\x1a\n"+b"test synthetic pixel bytes"*100)
         self.root=root
         self.media=media
-        self.ws=FakeWS(models={"lovelace":installed()})
+        self.ws=VerifiedCompanionWS(models={"lovelace":installed()})
         patches=[
             mock.patch.object(mod,"ROOT",root),
             mock.patch.object(mod,"LOCK",root/"viomi-maps-dashboard-upgrade.lock"),
@@ -160,7 +173,7 @@ class VisualGalleryTests(unittest.TestCase):
         self.assertEqual(self.ws.saves,[])
 
     def test_two_dashboards_require_explicit_choice(self):
-        ws=FakeWS(models={"one":installed(),"two":installed()},aliases=False)
+        ws=VerifiedCompanionWS(models={"one":installed(),"two":installed()},aliases=False)
         with self.assertRaisesRegex(ValueError,"one original"):
             mod.upgrade(ws,apply=True)
         result=mod.upgrade(ws,dashboard="one",apply=False)
@@ -176,7 +189,7 @@ class VisualGalleryTests(unittest.TestCase):
         self.assertEqual(self.ws.models["lovelace"],current)
 
     def test_pre_save_concurrent_edit_refuses_without_backup(self):
-        class Concurrent(FakeWS):
+        class Concurrent(VerifiedCompanionWS):
             def __init__(self):super().__init__(models={"lovelace":installed()})
             def call(self,kind,**kwargs):
                 if kind=="lovelace/config":
