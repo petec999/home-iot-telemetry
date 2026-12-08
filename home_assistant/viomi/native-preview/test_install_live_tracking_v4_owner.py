@@ -65,6 +65,11 @@ class OwnerV4InstallTests(unittest.TestCase):
         self.patch, self.helper=installer.load_all()
         p=mock.patch.object(self.patch,"INSTALLED_V2_SHA",self.v2sha)
         p.start();self.addCleanup(p.stop)
+        # Exact modules are deliberately loaded under python -I, so the
+        # reviewed V1 guard used by V4 belongs to that module instance.
+        p=mock.patch.object(self.patch.v2.prior,"BASELINE",
+                            hashlib.sha256(self.prefix).hexdigest())
+        p.start();self.addCleanup(p.stop)
 
     def test_isolated_python_self_test_loads_verified_companions(self):
         result=subprocess.run([sys.executable,"-I",str(Path(installer.__file__)),
