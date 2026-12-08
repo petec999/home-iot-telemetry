@@ -42,6 +42,7 @@ SAVED={
     "parter":"saved-parter-named.png",
     "pietro":"saved-pietro-named.png",
 }
+SUBVIEWS={"parter":"viomi-mapa-parter","pietro":"viomi-mapa-pietro"}
 LIVE="image.salon_mi_robot_vacuum_mop_p_live_map"
 
 def require(ok, message):
@@ -70,29 +71,72 @@ def navigation(config, index, dashboard):
         return None
     return "/"+board+"/"+slug
 
-def picture(floor):
-    filename=SAVED[floor]
+def board_name(dashboard):
+    board=dashboard if dashboard is not None else "lovelace"
+    require(type(board) is str and
+            re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,80}",board) is not None,
+            "Unsupported dashboard URL path")
+    return board
+
+def picture_card(floor,board,clickable=False):
+    name="Parter" if floor=="parter" else "Piętro"
+    card={
+        "type":"picture",
+        "image":MAP_BASE+SAVED[floor],
+        "alt_text":name+" — zapisana, opisana mapa Viomi; bez sterowania",
+        "tap_action":{"action":"navigate",
+                      "navigation_path":"/"+board+"/"+SUBVIEWS[floor]}
+                     if clickable else {"action":"none"},
+        "hold_action":{"action":"none"},
+    }
+    return card
+
+def picture(floor,board):
     name="Parter" if floor=="parter" else "Piętro"
     return {
         "type":"vertical-stack","cards":[
             {"type":"markdown",
-             "content":"### "+name+"\nZapisana mapa z nazwami pokojów. Podgląd, bez sterowania."},
-            {"type":"picture",
-             "image":MAP_BASE+filename,
-             "alt_text":name+" — zapisana, opisana mapa Viomi; tylko archiwum",
-             "tap_action":{"action":"none"},
-             "hold_action":{"action":"none"}},
+             "content":"### "+name+
+                       "\nDotknij mapy, aby powiększyć. Kopia, bez sterowania."},
+            picture_card(floor,board,True),
         ],
     }
 
-def gallery_view(navigate=None):
+def full_map_subview(floor,board):
+    name="Parter" if floor=="parter" else "Piętro"
+    other="pietro" if floor=="parter" else "parter"
+    return {
+        "title":"Viomi — "+name,
+        "path":SUBVIEWS[floor],
+        "subview":True,
+        "back_path":"/"+board+"/"+VPATH,
+        "type":"panel",
+        "cards":[{"type":"vertical-stack","cards":[
+            {"type":"markdown","content":"## "+name+
+             "\nArchiwalna mapa z podpisami pokojów. "
+             "**Nie potwierdza aktywnego piętra ani nie steruje robotem.**"},
+            picture_card(floor,board,False),
+            {"type":"grid","columns":2,"square":False,"cards":[
+                {"type":"button","name":"Wróć do map Viomi","icon":"mdi:arrow-left",
+                 "tap_action":{"action":"navigate",
+                               "navigation_path":"/"+board+"/"+VPATH}},
+                {"type":"button","name":"Zobacz "+("piętro" if other=="pietro" else "parter"),
+                 "icon":"mdi:floor-plan",
+                 "tap_action":{"action":"navigate",
+                               "navigation_path":"/"+board+"/"+SUBVIEWS[other]}},
+            ]},
+        ]}],
+    }
+
+def gallery_view(navigate=None,dashboard="lovelace"):
     """Deliberately ordinary HA cards; no custom frontend code or map commands."""
     cards=[
         {"type":"markdown","content":
          "## Mapy Viomi V8\nParter i piętro z prywatnych, zapisanych kopii. "
          "Nazwy pokojów są naniesione na obrazach. **Nie są to mapy sterowania.**"},
         {"type":"grid","columns":2,"square":False,
-         "cards":[picture("parter"),picture("pietro")]},
+         "cards":[picture("parter",board_name(dashboard)),
+                  picture("pietro",board_name(dashboard))]},
         {"type":"entities","title":"Robot — stan","show_header_toggle":False,
          "entities":[
              {"type":"simple-entity","entity":"vacuum.viomi_v8_local",
@@ -134,15 +178,25 @@ def locate(config):
     return i,v
 
 def prepared(config,source_index,dashboard):
-    """Create one exact replacement view while preserving all other objects."""
+    """Replace only the original archive tab and append two full-page subviews."""
     where,current=locate(config)
-    desired=gallery_view(navigation(config,source_index,dashboard))
+    board=board_name(dashboard)
+    desired=gallery_view(navigation(config,source_index,dashboard),board)
+    detail=[full_map_subview(floor,board) for floor in ("parter","pietro")]
+    found=[(i,x) for i,x in enumerate(config["views"]) if type(x) is dict and
+           (x.get("path") in SUBVIEWS.values() or
+            x.get("title") in ("Viomi — Parter","Viomi — Piętro"))]
     if current==desired:
+        require(len(found)==2 and [x for i,x in found]==detail,
+                "Archive gallery subviews missing or changed; no overwrite")
         return copy.deepcopy(config),False
     require(current==original.new_view(),
             "Archive view was manually altered; refuse to overwrite")
+    require(not found and len(config["views"])<=78,
+            "Subview path/title occupied or dashboard too large")
     after=copy.deepcopy(config)
     after["views"][where]=desired
+    after["views"].extend(detail)
     return after,True
 
 def lock():
@@ -217,7 +271,8 @@ def upgrade(ws,dashboard=None,view=None,apply=False):
         "source_view":str(before["views"][source_index].get("title",""))[:80],
         "updated_view_path":VPATH,
         "named_maps":list(SAVED),
-        "card_count":len(gallery_view(navigation(before,source_index,p))["cards"]),
+        "card_count":len(gallery_view(navigation(before,source_index,p),board_name(p))["cards"]),
+        "full_map_subviews":list(SUBVIEWS.values()),
         "changes_to_robot":False,"changes_to_floor_control":False,
         "changes_to_js_card":False,
     }
@@ -250,7 +305,7 @@ def upgrade(ws,dashboard=None,view=None,apply=False):
             pass
         raise
     return {**report,"result":"installed","backup_filename":path.name,
-            "original_views_preserved":True}
+            "original_views_preserved":True,"subviews_added":2}
 
 def rollback(ws,name):
     require(type(name) is str and BACKUP_NAME.fullmatch(name) is not None,
