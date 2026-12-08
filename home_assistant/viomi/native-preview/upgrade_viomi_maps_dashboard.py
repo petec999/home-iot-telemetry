@@ -157,8 +157,9 @@ def backup(data):
             "Unknown backup destination")
     if not BACKUPS.exists():
         BACKUPS.mkdir(mode=0o700)
-    require(BACKUPS.is_dir() and not BACKUPS.is_symlink(),
-            "Unsafe backup directory")
+    require(BACKUPS.is_dir() and not BACKUPS.is_symlink() and
+            stat.S_IMODE(BACKUPS.stat().st_mode)==0o700,
+            "Unsafe backup directory or permissions")
     name="viomi-maps-layout-"+str(int(time.time()))+"-"+secrets.token_hex(6)+".json"
     path=BACKUPS/name
     payload=original.canonical(data)
@@ -172,8 +173,44 @@ def backup(data):
     finally:os.close(handle)
     return path
 
+def target_robot(ws, path=None, view=None):
+    """Select uniquely the ORIGINAL vacuum view, not the new read-only gallery.
+
+    The gallery deliberately also displays the vacuum entity as status. It
+    must never be treated as an additional source robot panel on re-runs.
+    """
+    explicit=path is not None
+    if path=="default":
+        path=None
+    paths=[path] if explicit else original.dashboard_paths(ws)
+    matches=[]
+    for p in paths[:48]:
+        try:
+            config=ws.call("lovelace/config",url_path=p)
+        except original.RemoteError:
+            continue
+        if type(config) is not dict or type(config.get("views")) is not list:
+            continue
+        if "strategy" in config:
+            continue
+        for index,candidate in enumerate(config["views"]):
+            if type(candidate) is not dict or candidate.get("path")==VPATH:
+                continue
+            if view is not None and candidate.get("path")!=view and candidate.get("title")!=view:
+                continue
+            if original.references_vacuum(candidate):
+                matches.append((p,index,config))
+    if not explicit:
+        matches=[item for item in matches
+                 if not (item[0] is None and
+                         any(other[0]=="lovelace" and other[1]==item[1]
+                             and other[2]==item[2] for other in matches))]
+    require(len(matches)==1,
+            "Expected one original Viomi view; use --dashboard/--view to select")
+    return matches[0]
+
 def upgrade(ws,dashboard=None,view=None,apply=False):
-    p,source_index,before=original.target(ws,dashboard,view)
+    p,source_index,before=target_robot(ws,dashboard,view)
     after,changed=prepared(before,source_index,p)
     report={
         "result":"dry_run","dashboard":p if p is not None else "default",
