@@ -66,6 +66,11 @@ test("cannot import the other floor or changed grid",()=>{
   assert.equal(E.importText(a,id).regions.length,1);
   assert.throws(()=>E.importText(a.replace('"navigation_actions_allowed":false','"navigation_actions_allowed":true'),id));
 });
+test("browser-safe SHA-256 validates private snapshot identity",()=>{
+  const text=new Uint8Array([97,98,99]);
+  assert.equal(E.sha256(text),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  assert.throws(()=>E.sha256("abc"));
+});
 test("reject unknown fields, excessive coordinates and import sizes",()=>{
   const d=E.fresh("parter",1234,HEX);
   assert.throws(()=>E.importText(JSON.stringify({...d,run_command:"start"}),id));
@@ -119,6 +124,15 @@ async function runtime(){
   const raw=await v.readMedia("saved-map-gallery-v1.json","json");
   assert.equal(JSON.parse(raw).floors.parter.map_id,1234);
   assert.equal(calls,1);
+  const pngBytes=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
+  const pngHash=E.sha256(pngBytes);
+  v._hass.callWS=async()=>({url:"/media/local/viomi-native-preview/saved-parter-named.png"});
+  v._hass.fetchWithAuth=async()=>({ok:true,headers:{get:()=>null},
+    blob:async()=>new Blob([pngBytes],{type:"image/png"})});
+  await assert.rejects(()=>v.readMedia("saved-parter-named.png","png",HEX));
+  const imageURL=await v.readMedia("saved-parter-named.png","png",pngHash);
+  assert.ok(imageURL.startsWith("blob:"));
+  URL.revokeObjectURL(imageURL);
   await assert.rejects(()=>v.readMedia("other-private.json","json"));
   v._hass.callWS=async()=>({url:"https://bad.example/private-map"});
   await assert.rejects(()=>v.readMedia("saved-map-gallery-v1.json","json"));
