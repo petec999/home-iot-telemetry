@@ -64,3 +64,36 @@ bash "$SCRIPT"
 ```
 
 **Status:** kod V2 oraz testy gotowe; rzeczywiste sześć archiwów **nie zostało jeszcze przeanalizowanych V2**. Nie domniemywać, że archiwum 7.12 10:08 pasuje do piętra, dopóki ten raport tego nie zweryfikuje. Stary V1 pozostaje nienaruszony. Obie referencje, mapy, kontrola piętra i plik JS V4 nie są przez V2 modyfikowane.
+
+## Zakończony odczyt V2 — jednoznaczne odniesienie piętra i rozkład trzech siatek
+
+Właściciel uruchomił lokalnie `run-stored-checkpoint-timeline-v2.sh`; kontrola SHA-256 samego launchera i pięciu dokładnie przypiętych źródeł Python zakończyła się `OK`. Raport `viomi-private-checkpoint-timeline-v2` przetworzył **6/6 archiwów**, bez jakichkolwiek poleceń do robota, SSH, modyfikacji plików lub HA.
+
+**Najważniejsze rozstrzygnięcie:** wcześniejsze niedopasowane do parteru archiwum z **7 grudnia, 10:08:36 CET** jest **archiwalnym kandydatem piętra**: przy weryfikowanej referencji `pietro.zip` schemat i katalog pasują, `scheme_vs_finished.changed_cells=0`, `finished_vs_archived.changed_cells=0`. **Pozostałych pięć** archiwów ma analogiczny referencyjny *punkt odniesienia siatki schematu oraz katalogu map* do parteru. Jest to **zgodność zapisanych danych**, a nie dowód fizycznego poziomu robota ani pełnego dopasowania wszystkich statycznych pól `CSchemeData`.
+
+| Czas archiwum CET | Archiwalna referencja siatki i katalogu | Pliki | Zmiana finished do referencji | Zmiana unfinished do referencji |
+|---|---|---|---:|---:|
+| 05.12 19:40:26 | parter | finished_only | 0 | brak |
+| 07.12 10:08:36 | **piętro** | finished_only | 0 | brak |
+| 07.12 10:29:31 | parter | finished_only | 0 | brak |
+| 07.12 11:11:36 | parter | finished_only | 0 | brak |
+| 07.12 13:06:14 | parter | unfinished_only | brak | 17 920 |
+| 08.12 10:32:45 | parter | finished_and_unfinished | 9 965 | 17 500 |
+
+Ostatni z zapisów zawiera trzy porównywalne siatki po **640 000** komórek. Dokładny, kompletny podział wartości (*w obrębie tego jednego archiwum, bez twierdzenia o kolejności zapisów*):
+
+| Klasa komórek | Liczba | Interpretacja |
+|---|---:|---|
+| scheme = finished = unfinished | **616 090** | Wszystkie trzy aktualne wartości identyczne |
+| Tylko finished różny od scheme | **6 410** | unfinished ma wartość scheme |
+| Tylko unfinished różny od scheme | **13 945** | finished ma wartość scheme |
+| finished = unfinished, oba różne od scheme | **1 989** | Oba checkpointy zgadzają się co do zmienionej wartości |
+| scheme, finished i unfinished wszystkie różne | **1 566** | Dwa checkpointy różnią się również między sobą |
+
+**Kontrola spójności**: suma kategorii = **640 000**; suma różnic scheme–finished = 6410 + 1989 + 1566 = **9 965**; scheme–unfinished = 13945 + 1989 + 1566 = **17 500**; finished–unfinished = 6410 + 13945 + 1566 = **21 921**. Łącznie **23 910 komórek (3,736%)** różni się od scheme w co najmniej jednym z dwóch checkpointów. Oba checkpointy różnią się od scheme w tej samej komórce dla 3 555 pozycji; z nich 1 989 ma w checkpointach identyczną wartość, a 1 566 — różne wartości.
+
+**Interpretacja uzasadniona materiałem:** istnieją oddzielne obszary surowych zmian checkpointów `finished` i `unfinished` oraz wspólne zmiany, podczas gdy osadzona siatka scheme zachowuje zgodność z referencją parteru. W przechowywanych danych jednoznacznie wystąpił zarówno archiwalny punkt odniesienia piętra, jak i parteru. **Nie wyprowadzamy** z tego informacji o tym, kiedy i gdzie fizycznie był robot, która siatka jest prawdziwa w sensie aktualnego stanu domu, czy o poprawności/szkodliwości działania firmware.
+
+Zewnętrzne zgłoszenia dotyczące modelu `viomi.vacuum.v8`/firmware `3.5.3_0017` opisują problemy odświeżania mapy w pewnych trybach sprzątania (np. [Valetudo #607](https://github.com/Hypfer/Valetudo/issues/607)), ale **nie dokumentują**, że wewnętrzne `scheme`, `finished` i `unfinished` powinny być identyczne. Nie traktować ich jako dowodu root cause.
+
+**Następny kierunek o największej wartości:** offline porównać **pełne statyczne sekcje** `CSchemeData v1` każdego przechowywanego schematu z właściwym archiwum parteru lub piętra, dopuszczając jedynie obserwowane dynamiczne `two_poses`. Niezależnie porównać daty i wartości ukończonego checkpointu w całej sekwencji. Tylko dodatkowe, bezpieczne dowody mogą uzasadniać zmianę procedury zatwierdzania; żadna z dotychczasowych analiz **nie** włącza `navigation_authorized`, `restore_authorized` ani `room_cleaning_authorized`.
