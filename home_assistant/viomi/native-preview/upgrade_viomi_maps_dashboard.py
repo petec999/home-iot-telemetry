@@ -17,6 +17,8 @@ from __future__ import annotations
 import argparse
 import copy
 import fcntl
+import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -26,7 +28,29 @@ import stat
 import sys
 import time
 
-import install_standard_markdown_dashboard as original
+# Python -I deliberately removes the script directory from sys.path.
+# Load ONLY the reviewed companion from the same directory after verifying
+# its exact SHA-256; do not disable isolated mode or accept arbitrary paths.
+COMPANION_SHA256="e2db140ccf9456fd4a8de62eef700b4f98482c2356d8b8c78cc1eaaca0c1437b"
+
+def load_verified_companion():
+    helper=Path(__file__).resolve().with_name(
+        "install_standard_markdown_dashboard.py")
+    if (not helper.is_file() or helper.is_symlink() or
+            helper.stat().st_nlink!=1 or
+            not 10000<=helper.stat().st_size<=100000):
+        raise ValueError("Verified companion module missing or unsafe")
+    if hashlib.sha256(helper.read_bytes()).hexdigest()!=COMPANION_SHA256:
+        raise ValueError("Verified companion SHA-256 mismatch; abort")
+    spec=importlib.util.spec_from_file_location(
+        "_viomi_verified_markdown_dashboard", helper)
+    if spec is None or spec.loader is None:
+        raise ValueError("Companion import loader unavailable")
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+original=load_verified_companion()
 
 ROOT=Path("/config/viomi-map-manager")
 LOCK=ROOT/"viomi-maps-dashboard-upgrade.lock"
