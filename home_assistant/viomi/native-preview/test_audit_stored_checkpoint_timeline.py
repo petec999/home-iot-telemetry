@@ -76,7 +76,7 @@ class TimelineTests(unittest.TestCase):
         report=timeline.run()
         self.assertEqual(report["capture_count"],2)
         self.assertEqual(report["parsed_capture_count"],2)
-        self.assertEqual(report["archival_parter_scheme_aligned_count"],2)
+        self.assertEqual(report["archival_parter_grid_catalogue_aligned_count"],2)
         self.assertEqual(
             report["preserved_scheme_but_finished_changed_consecutive_pairs"],1)
         first,second=report["captures"]
@@ -105,9 +105,9 @@ class TimelineTests(unittest.TestCase):
         report=timeline.run()
         row=report["captures"][0]
         self.assertEqual(row["status"],"parsed")
-        self.assertFalse(row["archive_scheme_reference_qualified"])
+        self.assertFalse(row["reference_grid_catalogue_aligned"])
         self.assertFalse(row["finished_vs_archived"]["comparable"])
-        self.assertEqual(report["archival_parter_scheme_aligned_count"],0)
+        self.assertEqual(report["archival_parter_grid_catalogue_aligned_count"],0)
         self.assertFalse(report["active_floor_confirmation"])
         self.assertNotIn("PRIVATE_OTHER_FLOOR",json.dumps(report))
 
@@ -126,7 +126,7 @@ class TimelineTests(unittest.TestCase):
         row=report["captures"][0]
         self.assertEqual(row["status"],"refused")
         self.assertEqual(row["reason"],"unsupported_snapshot_structure")
-        self.assertEqual(report["archival_parter_scheme_aligned_count"],0)
+        self.assertEqual(report["archival_parter_grid_catalogue_aligned_count"],0)
 
     def test_tampered_member_sha_or_missing_readonly_flag_refused(self):
         a=self.capture(0,sample(finished=(1,1,1,2)))
