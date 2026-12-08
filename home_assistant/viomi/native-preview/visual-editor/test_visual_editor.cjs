@@ -74,10 +74,12 @@ test("reject unknown fields, excessive coordinates and import sizes",()=>{
 });
 test("editor UI has no command interfaces or external endpoints",()=>{
   const code=fs.readFileSync(path.join(__dirname,"visual_editor_ui.js"),"utf8");
+  // SVG requires the standard W3C XML namespace; it is not a network request.
+  const checked=code.replace("http://www.w3.org/2000/svg","");
   for(const word of ["vacuum.start","vacuum.return_to_base","callService(","call_action(",
     "input_text.set_value","set_map(","map_restore","mqtt.publish","shell_command",
     "https://github.com","http://"]){
-    assert.ok(!code.includes(word),"No device/backend write or remote host: "+word);
+    assert.ok(!checked.includes(word),"No device/backend write or remote host: "+word);
   }
   assert.ok(code.includes('media_source/resolve_media'));
   assert.ok(code.includes('same-origin'));
