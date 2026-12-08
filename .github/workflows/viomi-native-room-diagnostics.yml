@@ -60,6 +60,7 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/execute_maps_gallery_ha_v4.py
           python -m py_compile home_assistant/viomi/native-preview/upgrade_viomi_layout_v3.py
           python -m py_compile home_assistant/viomi/native-preview/audit_stored_checkpoint_timeline.py
+          python -m py_compile home_assistant/viomi/native-preview/audit_stored_checkpoint_timeline_v2.py
           python home_assistant/viomi/native-preview/mqtt_floor_advisory.py
           sh -n home_assistant/viomi/native-preview/manual-install-decoder-json-fix.sh
           bash -n home_assistant/viomi/native-preview/run-viomi-map-gallery-v2.sh
@@ -94,6 +95,7 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_compare_current_saved_floor.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_scheme_grid_consistency.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_stored_checkpoint_timeline.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_stored_checkpoint_timeline_v2.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_stored_checkpoint_timeline.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_scheme_semantic_sections.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_floor_identity.py' -v
