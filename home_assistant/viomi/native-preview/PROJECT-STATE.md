@@ -272,3 +272,13 @@ Wycofanie samej nowej encji MQTT: opublikowanie pustego, zachowanego komunikatu 
 - Podmieniono **przypięty REF** wrappera do `a5297ab77485034417a96dd34420cd3d93f9d7bd` oraz SHA-256 samego `upgrade_viomi_maps_dashboard.py` na `2aa2027c8c1b09e4141cafc77acaa2b014033163c98a89c4efd55aa75c051601`. Nowy, zweryfikowany wrapper do pobrania ma commit `231a4a223275b6f8b916072563f35b11df307864` i SHA-256 `068ac258cf38757fdff058dc50ae2ed911d7ad17cc9135aee7b83349179745ca`. **Nie używać starej pobranej kopii**. Komenda i informacje: [MAP-GALLERY-V2.md](MAP-GALLERY-V2.md).
 - Nowego wrappera nie wykonano jeszcze w rzeczywistym HA przez model. Właściciel może powtórzyć własny operatorowy `--apply`, który nadal najpierw robi dry-run, z pełnymi SHA i prywatnym rollbackiem. Sterowanie robotem oraz Floor Control pozostają poza zakresem.
 
+
+## Zdalna aktualizacja map przez istniejący Bridge v4 — przygotowana (08.12.2026)
+
+- Na prośbę użytkownika, aby ChatGPT sam wykonywał kolejne aktualizacje HA, zweryfikowano obecność faktycznego Maintenance Bridge v4 z `approved_execution.py`, `operations.py`, `runner.py` i istniejącą akcją `shell_command.maintenance_bridge_manage`. **Nie potrzeba rozszerzać powłoki ani zmieniać Bridge, aby wykonać jedną natywną aktualizację Lovelace.**
+- Dodano [`execute_maps_gallery_ha_v4.py`](execute_maps_gallery_ha_v4.py), który ładuje wyłącznie dwa precyzyjnie SHA-przypięte moduły (`upgrade_viomi_maps_dashboard.py`, `install_standard_markdown_dashboard.py`) w `python3 -I`. Testuje `dry_run` i dopiero potem aktualizuje **jedną** zakładkę `viomi-archiwum`, tworząc backup i weryfikując zapis. Żadnego sterowania robotem, zapisu map, restartu ani podmiany custom JS.
+- Nowe testy `test_execute_maps_gallery_ha_v4.py` obejmują prawdziwe uruchomienie `-I --self-test`, podmianę modułu, odmowę bez preflightu i `already_installed`. **8/8 GitHub CI PASS** na przypiętym commicie `be24a3a22517be3de6419b561700e24426d110b2`.
+- Utworzono przez `prepare_exec` **jeden ściśle ograniczony plan** z SHA-256 wszystkich 3 źródeł, z wynikiem `state=prepared`. **Nie wykonano** go. Wymaga od właściciela osobnego zatwierdzenia dokładnego ID/digest/kodu, jak przewiduje obecny Bridge v4. Po zgodzie ChatGPT sam uruchomi `run_exec` i zweryfikuje wynik, backup oraz dashboard; właściciel **nie musi wklejać komend do terminala**.
+- Poprzednia blokada platformy dla niestandardowej podmiany JS pozostaje wiążąca i nie jest obchodzona. W przypadku odmowy również nowego planu należy przerwać, bez prób alternatywnej egzekucji.
+- Szczegóły procesu: [HA-BRIDGE-V4-MAPS.md](HA-BRIDGE-V4-MAPS.md). Nie publikowano prywatnego kodu autoryzacji planu w repo.
+
