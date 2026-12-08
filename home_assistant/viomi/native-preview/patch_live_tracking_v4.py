@@ -82,6 +82,11 @@ def upgraded_suffix():
     const pose=position(card);
     if(!pose)return null;
     const age=Date.now()-pose.t;
+    const rasterTime=localImageStamp(map?.state);
+    // A recent pose against a different, earlier raster is still misleading.
+    // Observed source-map and XY samples were seconds apart during motion.
+    if(!Number.isFinite(rasterTime)||Math.abs(rasterTime-pose.t)>30000)
+      return null;
     return Number.isFinite(age)&&age>=-5000&&age<=45000?pose:null;
   }
   function disconnect(card){""")
