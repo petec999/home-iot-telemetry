@@ -57,6 +57,7 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/upgrade_viomi_maps_dashboard.py
           python home_assistant/viomi/native-preview/mqtt_floor_advisory.py
           sh -n home_assistant/viomi/native-preview/manual-install-decoder-json-fix.sh
+          bash -n home_assistant/viomi/native-preview/run-viomi-map-gallery-v2.sh
       - name: Run isolated synthetic regression tests
         run: |
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_room_diagnostics.py' -v
@@ -87,6 +88,7 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_standard_markdown_card.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_standard_markdown_dashboard.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_upgrade_viomi_maps_dashboard.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_map_gallery_wrapper.py' -v
       - name: Verify pinned public native MRPT scheme parser
         run: |
           curl --fail --silent --show-error --location --retry 2 --connect-timeout 12 \
