@@ -35,3 +35,18 @@ W repo jest również nieinstalowany `patch_live_tracking_v3.py` ostrzegający o
 Po naturalnym sprzątaniu powinny istnieć jednocześnie: co najmniej kilka kolejnych świeżych par X/Y, zgodność zmiany rastra z poruszaniem się urządzenia, poprawna kalibracja i ślad bez sztucznych przekątnych. Jeśli robot porusza się, ale X/Y nadal nie są dostępne, najpierw diagnozować lokalną metodę `get_curpos` i mapę źródłową, zamiast rysować sztuczny punkt na podstawie starej bitmapy.
 
 **Status:** do 08.12.2026, 09:00 CET, robot stał w ładowarce. Brak realnego testu podczas nowego sprzątania; nie deklarujemy pełnego rozwiązania śledzenia pozycji.
+
+## Test ruchu wykonany 08.12.2026 — potwierdzony przez HA
+
+Właściciel wyraźnie polecił „rusz go kawałek i zobacz”. Przeprowadzono **jednorazowy krótki test**, korzystając wyłącznie ze standardowych usług `vacuum.start`, `homeassistant.update_entity` i `vacuum.return_to_base`, bez sterowania pokojami, zmian aktywnej mapy, ustawień Floor Control, restartów ani ręcznych zapisów map.
+
+- **Preflight 09:08:22 CET:** świeży raport, `docked`, ładowanie włączone, 100% baterii; `position_x/y=null`; Floor Control `review=1`, `active_floor=""`, `busy=pending=0`. Usługi start/stop/return-to-base były obsługiwane. Jedna akcja `vacuum.start` została przyjęta przez HA.
+- **09:09:19 CET:** `state=cleaning`, ale jeszcze brak X/Y. Raster mapy miał stary znacznik z poprzedniego dnia.
+- **09:09:22 CET po zwykłym `update_entity`:** `state=cleaning`; pojawiły się jednocześnie prawdziwe X/Y, heading i `position_sampled_at` oraz identyczne odczyty z osobnych sensorów X/Y. **Stan rastra zmienił się na 09:09:22 CET**. To potwierdza, że lokalne próbkowanie pozycji i odświeżanie właściwego obrazu ruszają, gdy odkurzacz sprząta.
+- Następnie bez zwłoki wysłano **jedną akcję** `vacuum.return_to_base`, zaakceptowaną przez HA. W kolejnych odczytach `state=returning`, `position_x/y` pojawiały się okresowo i zmieniały, a raster odświeżał się m.in. o 09:09:44, 09:09:55, 09:10:06, 09:10:50 i 09:11:56 CET. Nie każdy raport HA oznaczał nową próbkę pozycji. **Nie łączyć automatycznie tych punktów w linię** — istnieją odstępy, a część próbek jest powtórzona.
+- **09:12:09 CET: powrót zakończony.** HA potwierdził `state=docked`, ładowanie włączone, bateria 98%, przyrost pola `cleaned_area≈0.58 m²`. Po zadokowaniu `position_x/y` i `position_sampled_at` znowu miały wartość `null`.
+- **Floor Control nie został naruszony**: po zakończeniu nadal `review=1`, aktywne piętro puste. Nie ma podstaw do odblokowania nawigacji stref/pokoi lub twierdzenia, że aktywna mapa jest fizycznie potwierdzona.
+- Publiczne repo nie zawiera surowych współrzędnych domu, geometrii trasy, prywatnego PNG ani danych identyfikujących odkurzacz. Zapisano jedynie stany, znaczniki czasu, pole powierzchni oraz informację, że współrzędne były wiarygodnie dostępne podczas ruchu.
+
+**Wniosek techniczny:** głównym problemem nie jest brak obsługi X/Y ani kalibracji — podczas ruchu odczyty i raster pojawiają się i aktualizują. Obraz w HA po zadokowaniu może pozostać ostatnim rastrem z trasy, chociaż `last_successful_update_timestamp` integracji nadal postępuje. Istniejący frontend V2 powinien traktować brak aktualnej pozycji po zadokowaniu jako brak współrzędnych, a ręczny znacznik ładowarki jako odrębną informację. Ślad można konstruować z realnych nowych próbek X/Y z zachowaniem kontroli synchronizacji i przerw; nie trzeba wymyślać pozycji. **Nie twierdzić, że sprawdzono wizualnie overlay w przeglądarce** — test potwierdził telemetrię w HA, nie rendering piksela na karcie.
+
