@@ -26,7 +26,7 @@ Oficjalna dokumentacja: https://www.home-assistant.io/dashboards/picture/ oraz h
 
 ## Instalacja — świadomie przez operatora
 
-Pełny launcher: [`run-viomi-map-gallery-v2.sh`](run-viomi-map-gallery-v2.sh). Pobiera dwa pliki Python wyłącznie z konkretnego commitu `70cf745016f5fa315f5a40e63052303291674f7e`, sprawdza sumy SHA-256 obu i dopiero potem uruchamia je w terminalu Advanced SSH & Web Terminal:
+Pełny launcher: [`run-viomi-map-gallery-v2.sh`](run-viomi-map-gallery-v2.sh). Pobiera dwa pliki Python wyłącznie z konkretnego commitu `a5297ab77485034417a96dd34420cd3d93f9d7bd`, sprawdza sumy SHA-256 obu i dopiero potem uruchamia je w terminalu Advanced SSH & Web Terminal:
 
 - `install_standard_markdown_dashboard.py` — oryginalny obsługiwany WebSocket klient HA z wersji poprzednio użytej przez właściciela.
 - `upgrade_viomi_maps_dashboard.py` — tylko aktualizacja wizualnego widoku.
@@ -49,17 +49,17 @@ Ta aktualizacja **nie potwierdza fizycznego piętra**, nie zmienia `active_floor
 
 ## Komenda instalacji ze sprawdzeniem SHA-256 launchera
 
-Do wykonania **osobiście w Advanced SSH & Web Terminal**. Wrapper jest przypięty do commitu `71eae229f75cafa054d079d0561d13bf044194fa` i ma SHA-256 `cad10f0b285175d391118d77d33f42e3cf5dd83d54faaa880f5e213d47a79c1d`.
+Do wykonania **osobiście w Advanced SSH & Web Terminal**. Wrapper jest przypięty do commitu `231a4a223275b6f8b916072563f35b11df307864` i ma SHA-256 `068ac258cf38757fdff058dc50ae2ed911d7ad17cc9135aee7b83349179745ca`.
 
 ```bash
-REF=71eae229f75cafa054d079d0561d13bf044194fa
+REF=231a4a223275b6f8b916072563f35b11df307864
 SCRIPT=/tmp/run-viomi-map-gallery-v2.sh
 curl -fsSL "https://raw.githubusercontent.com/petec999/home-iot-telemetry/$REF/home_assistant/viomi/native-preview/run-viomi-map-gallery-v2.sh" -o "$SCRIPT" &&
-printf '%s  %s\n' 'cad10f0b285175d391118d77d33f42e3cf5dd83d54faaa880f5e213d47a79c1d' "$SCRIPT" | sha256sum -c - &&
+printf '%s  %s\n' '068ac258cf38757fdff058dc50ae2ed911d7ad17cc9135aee7b83349179745ca' "$SCRIPT" | sha256sum -c - &&
 bash "$SCRIPT" --apply
 ```
 
-Dwa przypięte moduły Pythona mają sumy SHA-256 `e2db140ccf9456fd4a8de62eef700b4f98482c2356d8b8c78cc1eaaca0c1437b` i `4d8af2dc93c898be284c8949f077fb527bed6f4f1611805805b444c55e252c4e`; wrapper je weryfikuje. Nie uruchamia żadnego pliku, jeśli suma się nie zgadza. Przy `--apply` wykonuje automatycznie `dry_run` i dopiero potem właściwy zapis, o ile preflight zakończy się sukcesem.
+Dwa przypięte moduły Pythona mają sumy SHA-256 `e2db140ccf9456fd4a8de62eef700b4f98482c2356d8b8c78cc1eaaca0c1437b` i `2aa2027c8c1b09e4141cafc77acaa2b014033163c98a89c4efd55aa75c051601`; wrapper je weryfikuje. Nie uruchamia żadnego pliku, jeśli suma się nie zgadza. Przy `--apply` wykonuje automatycznie `dry_run` i dopiero potem właściwy zapis, o ile preflight zakończy się sukcesem.
 
 Rollback:
 
@@ -72,3 +72,10 @@ Zachowaj wypisany `backup_filename`. Nazwa jest generowana podczas rzeczywistej 
 ## Wynik testów
 
 Workflow GitHub Actions na aktualnej gałęzi po dodaniu upgrade i testów: **8/8 kontrole PASS** (w tym Python offline, kontrola danych dashboardu i składnia skryptu shell). To testy syntetyczne. Pełne podwidoki są oparte na oficjalnym typie `subview`, a obrazy na oficjalnych adresach Media Source. **Wdrożenie w domowym HA jeszcze nie zostało wykonane.**
+
+## Poprawka izolowanego Pythona po pierwszej próbie (08.12.2026)
+
+- Pierwsze uruchomienie przez użytkownika zatrzymało się po poprawnych kontrolach SHA-256 dwóch modułów, już na importowaniu `install_standard_markdown_dashboard`: `ModuleNotFoundError`. Opcja `python3 -I` celowo usuwa katalog skryptu z `sys.path`, a poprzedni kod używał zwykłego `import`. **Ani dry-run, ani apply nie zostały uruchomione i nie zmieniono dashboardu.**
+- Poprawiony `upgrade_viomi_maps_dashboard.py` nadal uruchamia się z `-I`, lecz pobiera **jedynie sąsiedni, znany plik helpera**, sprawdza jego regularność, brak symlinka, pojedynczy hardlink, zakres rozmiaru i **ściśle przypięty SHA-256**. Następnie ładuje go przez `importlib.util.spec_from_file_location`, bez dodawania niezaufanej ścieżki do `sys.path`.
+- Testy CI obejmują teraz rzeczywiste `python3 -I upgrade_viomi_maps_dashboard.py --help` (powinno przejść, wcześniej kończyło się `ModuleNotFoundError`) oraz test celowego uszkodzenia sąsiedniego helpera (ma zostać **odrzucony** po błędzie SHA-256).
+- `run-viomi-map-gallery-v2.sh` ma zaktualizowany, przypięty commit i sumy obu modułów. **Nie uruchamiać starej pobranej kopii launchera**; ponownie pobrać go spod powyższego, nowego pełnego commitu i sprawdzić nową sumę `068ac258...`.
