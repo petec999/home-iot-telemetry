@@ -41,14 +41,30 @@ def upgraded_suffix():
   // The first two timestamps are naive HA local-time strings, so their
   // DIFFERENCE is timezone-independent. map.last_updated is an absolute ISO
   // timestamp; its age plus the raster lag yields the raster's real age.
+  // HA emits these source-image timestamps as naive local time. If the
+  // browser is in a different timezone, strict checks may hide the marker,
+  // which is preferable to presenting an unverified "live" robot position.
+  function localImageStamp(value){
+    if(typeof value!=="string"||
+       !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/.test(value))
+      return NaN;
+    return Date.parse(value.replace(" ","T").replace(/(\.\d{3})\d+$/,"$1"));
+  }
   function rasterFresh(map){
     if(!map||map.entity_id!==IMAGE||typeof map.state!=="string"||
        ["unknown","unavailable"].includes(map.state))return false;
     const lag=rasterLag(map),updated=Date.parse(map.last_updated||"");
     const pollAge=Date.now()-updated,rasterAge=pollAge+lag;
+    const directRasterAge=Date.now()-localImageStamp(map.state);
+    const directPollAge=Date.now()-localImageStamp(
+      map.attributes?.last_successful_update_timestamp);
+    // Defend against unrelated HA attribute changes refreshing last_updated
+    // while the actual source polling and image both remain old.
     return Number.isFinite(lag)&&lag>=0&&
       Number.isFinite(pollAge)&&pollAge>=-10000&&pollAge<=90000&&
-      Number.isFinite(rasterAge)&&rasterAge>=-10000&&rasterAge<=120000;
+      Number.isFinite(rasterAge)&&rasterAge>=-10000&&rasterAge<=120000&&
+      Number.isFinite(directPollAge)&&directPollAge>=-10000&&directPollAge<=90000&&
+      Number.isFinite(directRasterAge)&&directRasterAge>=-10000&&directRasterAge<=120000;
   }
   // Room bounding boxes can change while SLAM scans; calibrations define
   // the source coordinate basis. Never mix a trace across calibration changes.
