@@ -206,6 +206,44 @@
     try{parsed=JSON.parse(source);}catch(_){fail("Nieprawidłowy JSON");}
     return valid(parsed,expected);
   }
+  // Pure fallback: local HTTP Home Assistant origins do not always expose
+  // crypto.subtle. Verify immutable PNG identity in every browser.
+  function sha256(bytes){
+    guard(bytes instanceof Uint8Array && bytes.length<=8*1024*1024,
+      "Nieprawidłowy obraz do kontroli SHA-256");
+    const b=Array.from(bytes),bitlen=BigInt(b.length)*8n;
+    b.push(128);while(b.length%64!==56)b.push(0);
+    for(let i=7;i>=0;i--)b.push(Number((bitlen>>BigInt(i*8))&255n));
+    const primes=[];
+    for(let n=2;primes.length<64;n++)if(primes.every(p=>n%p!==0))primes.push(n);
+    const frac=n=>Math.floor((n-Math.floor(n))*4294967296)>>>0;
+    const H=primes.slice(0,8).map(n=>frac(Math.sqrt(n)));
+    const K=primes.map(n=>frac(Math.cbrt(n)));
+    const rr=(n,j)=>(n>>>j)|(n<<(32-j));
+    for(let chunk=0;chunk<b.length;chunk+=64){
+      const w=new Array(64).fill(0);
+      for(let i=0;i<16;i++)
+        w[i]=((b[chunk+4*i]<<24)|(b[chunk+4*i+1]<<16)|
+              (b[chunk+4*i+2]<<8)|b[chunk+4*i+3])>>>0;
+      for(let i=16;i<64;i++){
+        const a=w[i-15],z=w[i-2];
+        w[i]=(w[i-16]+(rr(a,7)^rr(a,18)^(a>>>3))+w[i-7]+
+              (rr(z,17)^rr(z,19)^(z>>>10)))>>>0;
+      }
+      let [a,c,d,e,f,g,h,j]=H;
+      for(let i=0;i<64;i++){
+        const t1=(j+(rr(f,6)^rr(f,11)^rr(f,25))+
+                  ((f&g)^(~f&h))+K[i]+w[i])>>>0;
+        const t2=((rr(a,2)^rr(a,13)^rr(a,22))+
+                  ((a&c)^(a&d)^(c&d)))>>>0;
+        j=h;h=g;g=f;f=(e+t1)>>>0;e=d;d=c;c=a;
+        a=(t1+t2)>>>0;
+      }
+      const updated=[a,c,d,e,f,g,h,j];
+      for(let i=0;i<8;i++)H[i]=(H[i]+updated[i])>>>0;
+    }
+    return H.map(x=>x.toString(16).padStart(8,"0")).join("");
+  }
   return Object.freeze({FORMAT,fresh,valid,identity,name,point,polygon,area,
-    add,rename,remove,moveVertex,split,merge,labelPin,dropPin,areaFraction,importText});
+    add,rename,remove,moveVertex,split,merge,labelPin,dropPin,areaFraction,importText,sha256});
 });
