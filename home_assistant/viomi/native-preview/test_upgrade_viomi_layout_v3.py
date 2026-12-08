@@ -41,7 +41,6 @@ class GalleryV3Tests(unittest.TestCase):
             (mod.v2,"ROOT",root),
             (mod.v2,"LOCK",root/"viomi-maps-dashboard-upgrade.lock"),
             (mod.v2,"BACKUPS",self.backups),
-            (mod,"BACKUPS",self.backups),
             (mod.v2,"MAP_DIR",media),
         ):
             patch=mock.patch.object(obj,key,value)
