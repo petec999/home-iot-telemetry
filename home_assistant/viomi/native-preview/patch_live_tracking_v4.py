@@ -50,6 +50,14 @@ def upgraded_suffix():
       Number.isFinite(pollAge)&&pollAge>=-10000&&pollAge<=90000&&
       Number.isFinite(rasterAge)&&rasterAge>=-10000&&rasterAge<=120000;
   }
+  // Room bounding boxes can change while SLAM scans; calibrations define
+  // the source coordinate basis. Never mix a trace across calibration changes.
+  function calibrationKey(map){
+    const cal=map?.attributes?.calibration_points;
+    if(!Array.isArray(cal)||cal.length!==3||!mapping(map))return "";
+    return JSON.stringify(cal.map(p=>[
+      p.vacuum.x,p.vacuum.y,p.map.x,p.map.y]));
+  }
   // An old X/Y or a briefly cached position after docked must NEVER render
   // as current robot position. The pose belongs only to the source map.
   function activePose(card,map){
@@ -101,7 +109,7 @@ def upgraded_suffix():
           '''    const active=["cleaning","returning"].includes(card.vac?.state);
     // Drop previously captured XY on a new cleaning run or changed map
     // geometry. Do not mix separate sessions and static calibrations.
-    const geometry=mapKey(map),state=card.vac?.state||"unavailable";
+    const geometry=calibrationKey(map),state=card.vac?.state||"unavailable";
     if(geometry&&ui.geometry&&geometry!==ui.geometry){
       ui.points=[];
       ui.lastSample=0;
@@ -119,6 +127,12 @@ def upgraded_suffix():
     ui.lastVacuumState=state;
     const isDocked=card.vac?.state==="docked"&&a.charging==="on";''')
 
+    s=one(s,'''    if(mapFresh&&good&&ui.loadedState!==map.state){''',
+          '''    // Retain a historical picture, but no live robot dot / trace.
+    const pictureAvailable=map?.entity_id===IMAGE&&
+      typeof map.state==="string"&&
+      !["unknown","unavailable"].includes(map.state);
+    if(pictureAvailable&&good&&ui.loadedState!==map.state){''')
     s=one(s,'''        " · obraz "+time(stamp(map.last_updated));''',
           '''        " · raster "+String(map.state).slice(11,19);''')
 
