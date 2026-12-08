@@ -45,7 +45,7 @@ class VisualGalleryTests(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def test_gallery_is_native_real_images_and_never_issues_vacuum_actions(self):
-        view=mod.gallery_view("/lovelace/robot")
+        view=mod.gallery_view("/lovelace/robot","lovelace")
         self.assertEqual(view["path"],"viomi-archiwum")
         self.assertEqual(view["title"],"Viomi — mapy")
         self.assertEqual(view["cards"][1]["type"],"grid")
@@ -59,6 +59,17 @@ class VisualGalleryTests(unittest.TestCase):
             mod.MAP_BASE+"saved-parter-named.png",
             mod.MAP_BASE+"saved-pietro-named.png",
         ])
+        self.assertEqual(
+            [x["cards"][-1]["tap_action"]["navigation_path"]
+             for x in view["cards"][1]["cards"]],
+            ["/lovelace/viomi-mapa-parter","/lovelace/viomi-mapa-pietro"])
+        for floor in ("parter","pietro"):
+            detail=mod.full_map_subview(floor,"lovelace")
+            self.assertTrue(detail["subview"])
+            self.assertEqual(detail["type"],"panel")
+            self.assertEqual(detail["back_path"],"/lovelace/viomi-archiwum")
+            self.assertEqual(detail["cards"][0]["cards"][1]["type"],"picture")
+            self.assertEqual(detail["cards"][0]["cards"][1]["tap_action"]["action"],"none")
         self.assertEqual(view["cards"][4]["image_entity"],mod.LIVE)
         self.assertEqual(view["cards"][5],old.CARD)
         self.assertEqual(view["cards"][-1]["tap_action"]["action"],"navigate")
@@ -94,8 +105,12 @@ class VisualGalleryTests(unittest.TestCase):
         self.assertEqual(len(self.ws.saves),1)
         after=self.ws.models["lovelace"]
         self.assertEqual(after["views"][:2],before["views"][:2])
-        self.assertEqual(after["views"][-1],mod.gallery_view("/lovelace/robot"))
-        self.assertEqual(len(after["views"]),len(before["views"]))
+        self.assertEqual(after["views"][2],
+                         mod.gallery_view("/lovelace/robot","lovelace"))
+        self.assertEqual(after["views"][3],mod.full_map_subview("parter","lovelace"))
+        self.assertEqual(after["views"][4],mod.full_map_subview("pietro","lovelace"))
+        self.assertEqual(len(after["views"]),len(before["views"])+2)
+        self.assertEqual(result["subviews_added"],2)
         file=mod.BACKUPS/result["backup_filename"]
         self.assertTrue(file.is_file())
         self.assertEqual(file.stat().st_mode&0o777,0o600)
@@ -132,6 +147,16 @@ class VisualGalleryTests(unittest.TestCase):
             "title":"Viomi — mapy","path":"other","cards":[]})
         with self.assertRaisesRegex(ValueError,"exactly one"):
             mod.upgrade(self.ws,apply=True)
+        self.assertEqual(self.ws.saves,[])
+
+    def test_existing_full_map_subview_path_never_overwritten(self):
+        self.ws.models["lovelace"]["views"].append({
+            "title":"Someones custom map","path":"viomi-mapa-parter",
+            "cards":[{"type":"markdown","content":"Do not touch"}]})
+        before=copy.deepcopy(self.ws.models)
+        with self.assertRaisesRegex(ValueError,"occupied"):
+            mod.upgrade(self.ws,apply=True)
+        self.assertEqual(self.ws.models,before)
         self.assertEqual(self.ws.saves,[])
 
     def test_two_dashboards_require_explicit_choice(self):
