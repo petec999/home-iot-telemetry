@@ -14,7 +14,7 @@ class OwnerLauncherTest(unittest.TestCase):
         src=(HERE/"run-viomi-map-gallery-v2.sh").read_text()
         self.assertIn('set -euo pipefail',src)
         self.assertIn("sha256sum -c -",src)
-        self.assertIn('REF="70cf745016f5fa315f5a40e63052303291674f7e"',src)
+        self.assertIn('REF="a5297ab77485034417a96dd34420cd3d93f9d7bd"',src)
         for file in ("install_standard_markdown_dashboard.py",
                      "upgrade_viomi_maps_dashboard.py"):
             digest=hashlib.sha256((HERE/file).read_bytes()).hexdigest()
