@@ -41,6 +41,7 @@ class FreshnessCardTests(unittest.TestCase):
         self.assertIn("position_x",self.template)
         self.assertIn("position_y",self.template)
         self.assertIn("position_sampled_at",self.template)
+        self.assertIn("sampled=as_timestamp(state_attr(vac,'position_sampled_at'),default=none)",self.template)
         self.assertIn("is_state(vac,'cleaning')",self.template)
         self.assertIn("is_state(vac,'returning')",self.template)
         self.assertIn("pose_age >= 0 and pose_age <= 45",self.template)
