@@ -5,7 +5,7 @@ const source=fs.readFileSync(process.argv[2],"utf8");
 const anchor="  function disconnect(card){";
 assert.strictEqual(source.split(anchor).length,2,"Must expose one reviewed helper anchor");
 const patched=source.replace(anchor,
-  "  globalThis.__v4tests={rasterLag,rasterFresh,activePose,calibrationKey,"+
+  "  globalThis.__v4tests={rasterLag,rasterFresh,activePose,dockedPose,calibrationKey,"+
   "pairedHistory,plausibleStep,stamp,position};\n"+anchor);
 class ViomiRoomMap{
   setConfig(){}
@@ -14,7 +14,7 @@ class ViomiRoomMap{
 }
 globalThis.ViomiRoomMap=ViomiRoomMap;
 vm.runInThisContext(patched,{filename:"viomi-live-v4-reviewed.js"});
-const {rasterLag,rasterFresh,activePose,calibrationKey,pairedHistory,
+const {rasterLag,rasterFresh,activePose,dockedPose,calibrationKey,pairedHistory,
        plausibleStep,stamp,position}=globalThis.__v4tests;
 assert.strictEqual(typeof rasterFresh,"function");
 assert.strictEqual(typeof activePose,"function");
@@ -72,6 +72,18 @@ assert.strictEqual(activePose(card("cleaning",4),stale),null,
   "Fresh pose must not be drawn over a stale raster");
 assert.strictEqual(position(card("docked",4))!==null,true,
   "Legacy manual dock-anchor source remains separate from live dot");
+const priorMotion=card("docked",4);
+priorMotion.vac.last_changed=new Date(now-3000).toISOString();
+assert.strictEqual(dockedPose(priorMotion),null,
+  "A moving-position sample older than docked state is NOT the dock");
+const afterDock=card("docked",1);
+afterDock.vac.last_changed=new Date(now-3000).toISOString();
+assert.ok(dockedPose(afterDock),
+  "A proven post-docking XY sample, if ever available, may locate station");
+const noTransition=card("docked",1);
+assert.strictEqual(dockedPose(noTransition),null,
+  "Do not infer dock without explicit transition timestamp");
+
 assert.ok(Number.isFinite(stamp((now-1000)/1000)));
 
 // Room bounds update in SLAM should not lose path when CALIBRATION is unchanged.
