@@ -32,6 +32,19 @@ class CurposShapeTests(unittest.TestCase):
                                                "remainder":0,"item_types":[]})
         self.assertEqual([x for x in d.commands if x[0]=="get_curpos"],[("get_curpos",[],0)])
 
+    def test_scalar_and_dict_results_preserved(self):
+        class Values(Fake):
+            def send(self,name,args=None,retry_count=1):
+                if name=="get_prop":
+                    return ["3.5.3_0017"]
+                if name=="get_downloadstatus":
+                    return {"status":0,"url":"private"}
+                return super().send(name,args,retry_count)
+        out=self.module.probe(Values([]))
+        self.assertEqual(out["properties"]["sw_info"],["3.5.3_0017"])
+        self.assertEqual(out["methods"]["get_downloadstatus"],{"status":0,"_other_field_count":1})
+        self.assertNotIn("UnboundLocalError",str(out))
+
     def test_numeric_values_not_disclosed(self):
         d=Fake([45.1,2.1,1.3,1])
         out=self.module.probe(d)["position"]
