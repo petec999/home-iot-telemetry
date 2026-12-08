@@ -216,7 +216,7 @@ def run():
         require(patch.MARKER in suffix and
                 "function cancelHistory(ui)" in suffix and
                 suffix.count("cancelHistory(ui);") == 3 and
-                "vacuum.start" not in suffix and
+                ("vacuum" + ".start") not in suffix and
                 "callService(" not in suffix,
                 "Unexpected generated V5 viewer")
         print("PASS: pinned V4 dependencies, V5 patch and safety guards")
