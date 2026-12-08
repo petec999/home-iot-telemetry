@@ -1,0 +1,635 @@
+/* Viomi V8 visual-only geometry and private annotation editor.
+ * Portable, deterministic; no Home Assistant controls, robot commands, or network.
+ * Region shapes are NOT verified robot room masks.
+ */
+(function(root,factory){
+  "use strict";
+  const api=factory();
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  else root.ViomiVisualEngine=api;
+})(typeof globalThis!=="undefined"?globalThis:this,function(){
+  "use strict";
+  const FORMAT="viomi-visual-editor-v1";
+  const FLOOR=["parter","pietro"];
+  const HEX=/^[a-f0-9]{64}$/;
+  const CODE=/^(?:K(?:0|[1-9][0-9]{0,2})|U(?:[1-9]|1[0-9]|2[0-4]))$/;
+  const MAX_REGIONS=80,MAX_PARTS=80,MAX_PINS=88,MAX_VERTICES=64;
+  const fail=(why)=>{throw new Error(why);};
+  const guard=(ok,why)=>{if(!ok)fail(why);};
+  const plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x)&&
+      (Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
+  const finite=x=>typeof x==="number"&&Number.isFinite(x);
+  const exact=(obj,keys)=>plain(obj)&&Object.keys(obj).sort().join("|")===keys.slice().sort().join("|");
+  const clone=obj=>JSON.parse(JSON.stringify(obj));
+  function name(value){
+    guard(typeof value==="string","Nazwa musi być tekstem");
+    const result=value.trim().replace(/\s+/gu," ");
+    guard(result.length>=1&&result.length<=60&&!/[<>{}\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(result),"Niedozwolona nazwa");
+    return result;
+  }
+  function point(p){
+    guard(Array.isArray(p)&&p.length===2&&p.every(v=>finite(v)&&v>=0&&v<=1000),"Punkt poza mapą");
+    return p;
+  }
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  const area=p=>p.reduce((sum,v,i)=>sum+v[0]*p[(i+1)%p.length][1]-p[(i+1)%p.length][0]*v[1],0)/2;
+  const equals=(a,b,eps=1e-6)=>Math.abs(a[0]-b[0])<=eps&&Math.abs(a[1]-b[1])<=eps;
+  function onSegment(a,b,p){
+    return Math.abs(cross(a,b,p))<1e-7&&p[0]>=Math.min(a[0],b[0])-1e-7&&
+      p[0]<=Math.max(a[0],b[0])+1e-7&&p[1]>=Math.min(a[1],b[1])-1e-7&&
+      p[1]<=Math.max(a[1],b[1])+1e-7;
+  }
+  function intersects(a,b,c,d){
+    const u=cross(a,b,c),v=cross(a,b,d),w=cross(c,d,a),z=cross(c,d,b);
+    if((u>0&&v<0||u<0&&v>0)&&(w>0&&z<0||w<0&&z>0))return true;
+    return onSegment(a,b,c)||onSegment(a,b,d)||onSegment(c,d,a)||onSegment(c,d,b);
+  }
+  function polygon(poly){
+    guard(Array.isArray(poly)&&poly.length>=3&&poly.length<=MAX_VERTICES,"Nieprawidłowa liczba wierzchołków");
+    poly.forEach(point);
+    guard(Math.abs(area(poly))>=30,"Obszar jest za mały");
+    for(let i=0;i<poly.length;i++){
+      const a=poly[i],b=poly[(i+1)%poly.length];
+      guard(!equals(a,b),"Powtórzony wierzchołek");
+      for(let j=i+1;j<poly.length;j++){
+        if(j===i+1||(i===0&&j===poly.length-1))continue;
+        guard(!intersects(a,b,poly[j],poly[(j+1)%poly.length]),"Obrys się przecina");
+      }
+    }
+    return poly;
+  }
+  function convex(poly){
+    let sign=0;
+    for(let i=0;i<poly.length;i++){
+      const c=cross(poly[i],poly[(i+1)%poly.length],poly[(i+2)%poly.length]);
+      if(Math.abs(c)<1e-8)continue;
+      if(sign&&sign*c<0)return false;
+      sign=Math.sign(c);
+    }
+    return !!sign;
+  }
+  function identity(floor,mapId,grid){
+    guard(FLOOR.includes(floor)&&Number.isSafeInteger(mapId)&&mapId>0&&mapId<=0xffffffff&&
+      typeof grid==="string"&&HEX.test(grid),"Niezgodna tożsamość prywatnej mapy");
+    return {floor,map_id:mapId,grid_sha256:grid};
+  }
+  function fresh(floor,mapId,grid){
+    return {format:FORMAT,snapshot_only:true,navigation_actions_allowed:false,
+      ...identity(floor,mapId,grid),area_fraction:0.84,next_id:1,regions:[],pins:[]};
+  }
+  function valid(doc,expected){
+    guard(exact(doc,["format","snapshot_only","navigation_actions_allowed","floor",
+      "map_id","grid_sha256","area_fraction","next_id","regions","pins"])&&
+      doc.format===FORMAT&&doc.snapshot_only===true&&doc.navigation_actions_allowed===false,
+      "To nie jest prywatny dokument wizualny");
+    const id=identity(doc.floor,doc.map_id,doc.grid_sha256);
+    if(expected)guard(id.floor===expected.floor&&id.map_id===expected.map_id&&
+      id.grid_sha256===expected.grid_sha256,"Zmieniła się mapa lub kondygnacja — import odrzucony");
+    guard(finite(doc.area_fraction)&&doc.area_fraction>=0.55&&doc.area_fraction<=1&&
+      Number.isSafeInteger(doc.next_id)&&doc.next_id>=1&&doc.next_id<=100000&&
+      Array.isArray(doc.regions)&&doc.regions.length<=MAX_REGIONS&&
+      Array.isArray(doc.pins)&&doc.pins.length<=MAX_PINS,
+      "Przekroczono limity edytora");
+    const seen=new Set(),pins=new Set();
+    let parts=0;
+    for(const r of doc.regions){
+      guard(exact(r,["id","name","parts"])&&/^R[1-9][0-9]{0,5}$/.test(r.id)&&
+        !seen.has(r.id)&&r.name===name(r.name)&&Array.isArray(r.parts)&&
+        r.parts.length>=1&&r.parts.length<=MAX_PARTS,"Niespójny obszar");
+      seen.add(r.id);parts+=r.parts.length;
+      r.parts.forEach(polygon);
+    }
+    guard(parts<=MAX_PARTS,"Za dużo podobszarów");
+    for(const pin of doc.pins){
+      guard(exact(pin,["code","name","at"])&&typeof pin.code==="string"&&CODE.test(pin.code)&&
+        !pins.has(pin.code)&&pin.name===name(pin.name),"Nieprawidłowa etykieta K/U");
+      point(pin.at);pins.add(pin.code);
+    }
+    guard(!seen.has("R"+doc.next_id),"Kolizja numeru kolejnego obszaru");
+    return doc;
+  }
+  function changed(doc,doEdit){
+    const next=clone(valid(doc));
+    doEdit(next);
+    return valid(next,identity(doc.floor,doc.map_id,doc.grid_sha256));
+  }
+  function add(doc,poly,label){
+    return changed(doc,d=>{
+      guard(d.regions.length<MAX_REGIONS,"Zbyt wiele obszarów");
+      d.regions.push({id:"R"+d.next_id++,name:name(label),parts:[polygon(poly)]});
+    });
+  }
+  function rename(doc,id,label){
+    return changed(doc,d=>{
+      const r=d.regions.find(x=>x.id===id);
+      guard(!!r,"Wybierz obszar");
+      r.name=name(label);
+    });
+  }
+  function remove(doc,id){
+    return changed(doc,d=>{guard(d.regions.some(r=>r.id===id),"Nieznany obszar");
+      d.regions=d.regions.filter(r=>r.id!==id);});
+  }
+  function moveVertex(doc,id,part,vertex,to){
+    return changed(doc,d=>{
+      const r=d.regions.find(x=>x.id===id);
+      guard(!!r&&Number.isSafeInteger(part)&&Number.isSafeInteger(vertex)&&
+        !!r.parts[part]&&!!r.parts[part][vertex],"Nieznany wierzchołek");
+      r.parts[part][vertex]=point(to);
+      polygon(r.parts[part]);
+    });
+  }
+  function clip(poly,a,b,keepPositive){
+    const inside=p=>keepPositive?cross(a,b,p)>=-1e-9:cross(a,b,p)<=1e-9;
+    const out=[];
+    const push=p=>{const safe=p.map(n=>Math.max(0,Math.min(1000,Math.round(n*1e6)/1e6)));
+      if(!out.length||!equals(out[out.length-1],safe))out.push(safe);};
+    for(let i=0;i<poly.length;i++){
+      const s=poly[i],e=poly[(i+1)%poly.length],si=inside(s),ei=inside(e);
+      if(si)push(s);
+      if(si!==ei){
+        const ds=cross(a,b,s),de=cross(a,b,e);
+        const t=ds/(ds-de);
+        push([s[0]+t*(e[0]-s[0]),s[1]+t*(e[1]-s[1])]);
+      }
+    }
+    if(out.length>1&&equals(out[0],out[out.length-1]))out.pop();
+    return out;
+  }
+  function split(doc,id,a,b){
+    return changed(doc,d=>{
+      point(a);point(b);guard(!equals(a,b),"Linia podziału ma zerową długość");
+      const idx=d.regions.findIndex(r=>r.id===id);
+      guard(idx>=0,"Wybierz istniejący obszar");
+      const r=d.regions[idx];
+      guard(r.parts.length===1&&convex(r.parts[0]),
+        "Automatyczny podział wymaga jednego wypukłego obszaru. Wklęsły obrys narysuj ponownie.");
+      guard(d.regions.length<MAX_REGIONS,"Za dużo obszarów");
+      const one=clip(r.parts[0],a,b,true),two=clip(r.parts[0],a,b,false);
+      polygon(one);polygon(two);
+      const lost=Math.abs(Math.abs(area(one))+Math.abs(area(two))-Math.abs(area(r.parts[0])));
+      guard(lost<1,"Podział nie zachowuje geometrii");
+      const label=r.name.slice(0,56);
+      d.regions.splice(idx,1,{id:"R"+d.next_id++,name:name(label+" A"),parts:[one]},
+                            {id:"R"+d.next_id++,name:name(label+" B"),parts:[two]});
+    });
+  }
+  function merge(doc,first,second){
+    return changed(doc,d=>{
+      guard(first!==second,"Wybierz dwa różne obszary");
+      const a=d.regions.find(r=>r.id===first),b=d.regions.find(r=>r.id===second);
+      guard(!!a&&!!b&&a.parts.length+b.parts.length<=MAX_PARTS,"Nie można połączyć obszarów");
+      // A MultiPolygon is a VISUAL GROUP, not a geometric union of robot masks.
+      a.parts.push(...b.parts);
+      d.regions=d.regions.filter(r=>r.id!==second);
+    });
+  }
+  function labelPin(doc,code,label,at){
+    return changed(doc,d=>{
+      guard(typeof code==="string"&&CODE.test(code),"Oczekiwano K10 lub U1");
+      point(at);
+      const p=d.pins.find(x=>x.code===code);
+      if(p){p.name=name(label);p.at=at;}
+      else {guard(d.pins.length<MAX_PINS,"Za dużo etykiet");d.pins.push({code,name:name(label),at});}
+    });
+  }
+  function dropPin(doc,code){
+    return changed(doc,d=>{guard(d.pins.some(p=>p.code===code),"Nieznana etykieta");
+      d.pins=d.pins.filter(p=>p.code!==code);});
+  }
+  function areaFraction(doc,value){
+    return changed(doc,d=>{guard(finite(value)&&value>=0.55&&value<=1,"Błędna wysokość obrazu");d.area_fraction=value;});
+  }
+  function importText(source,expected){
+    guard(typeof source==="string"&&source.length<=120000,"Za duży plik");
+    let parsed;
+    try{parsed=JSON.parse(source);}catch(_){fail("Nieprawidłowy JSON");}
+    return valid(parsed,expected);
+  }
+  return Object.freeze({FORMAT,fresh,valid,identity,name,point,polygon,area,
+    add,rename,remove,moveVertex,split,merge,labelPin,dropPin,areaFraction,importText});
+});
+
+
+/* Viomi V8 visual editor card for Home Assistant.
+ * Requires visual_editor_engine.js loaded first (installer concatenates both).
+ * NEVER sends commands to the vacuum or enables navigation based on archived maps.
+ */
+(function(){
+"use strict";
+const Engine=globalThis.ViomiVisualEngine;
+if(!Engine)throw new Error("Viomi visual engine not loaded");
+const MEDIA="/media/local/viomi-native-preview/";
+const SOURCE="media-source://media_source/local/viomi-native-preview/";
+const FLOORS=["parter","pietro"];
+const NS="http://www.w3.org/2000/svg";
+const css=`
+  :host{display:block;color:var(--primary-text-color,#202631);font:inherit}
+  .editor{padding:16px;background:var(--card-background-color,#fff);border-radius:16px;box-shadow:0 2px 6px #0001}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  h3{margin:0;font-size:1.15rem}.help{font-size:.84rem;color:var(--secondary-text-color,#59636e)}
+  .warning{background:var(--secondary-background-color,#f3f5f7);padding:10px;border-radius:8px;margin:12px 0}
+  .tabs,.tools,.actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+  button{font:inherit;cursor:pointer;border:1px solid var(--divider-color,#cbd5df);padding:7px 10px;
+         color:inherit;background:var(--card-background-color,#fff);border-radius:8px}
+  button.active{border:2px solid var(--primary-color,#1473e6)}
+  button:disabled{opacity:.5;cursor:default}
+  .layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:14px}
+  @media(max-width:760px){.layout{grid-template-columns:1fr}}
+  .imagebox{position:relative;max-width:100%;user-select:none;touch-action:pan-y;
+            border:1px solid var(--divider-color,#ccd2d8);border-radius:10px;overflow:hidden}
+  .imagebox img{display:block;width:100%;height:auto;pointer-events:none}
+  svg.overlay{position:absolute;top:0;left:0;width:100%;touch-action:none;overflow:visible}
+  .region{fill:#20a4a033;stroke:#159895;stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer}
+  .region.selected{fill:#efae433c;stroke:#d37717;stroke-width:3}
+  .vertex{fill:#fff;stroke:#bb661b;stroke-width:2;cursor:grab;vector-effect:non-scaling-stroke}
+  .pending{stroke:#d32f2f;stroke-width:3;fill:#d32f2f15;stroke-dasharray:10 6;vector-effect:non-scaling-stroke}
+  .point{fill:#d32f2f}.pin{fill:#4f46e5}.pintext,.regionlabel{font:600 26px sans-serif;paint-order:stroke;stroke:#fff;stroke-width:5px;fill:#111827}
+  .panel{border:1px solid var(--divider-color,#d7dde2);border-radius:10px;padding:12px;min-width:0}
+  label{display:block;font-size:.85rem;margin:10px 0 4px}
+  input,select{box-sizing:border-box;width:100%;max-width:100%;min-height:34px;
+               border:1px solid var(--divider-color,#aebbc4);border-radius:7px;
+               padding:6px;color:inherit;background:var(--card-background-color,#fff);font:inherit}
+  input[type=range]{padding:0}.row{display:flex;gap:6px;flex-wrap:wrap}
+  .row button{flex:1}.small{font-size:.83rem}
+  .status{min-height:22px;margin:6px 0}.error{color:var(--error-color,#bb2929)}
+  .good{color:var(--success-color,#177249)}
+  .rows{max-height:220px;overflow:auto;list-style:none;padding:0}
+  .rows li{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #ccc5;padding:6px 0}
+  .rows button{padding:4px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .footer{font-size:.8rem;margin-top:12px}
+`;
+const markup=`<style>${css}</style>
+<div class="editor">
+  <header><h3>Viomi — wizualny edytor map</h3><span class="help">Tylko kopie archiwalne</span></header>
+  <div class="warning" role="note">Poprawki są wyłącznie wizualne. Nie zmieniają map SLAM, ścian robota, sprzątania pokoi ani potwierdzenia aktualnego piętra.</div>
+  <div class="status" id="status" role="status">Otwieranie prywatnych map…</div>
+  <div class="tabs"><button data-floor="parter">Parter</button><button data-floor="pietro">Piętro</button></div>
+  <div class="tools">
+    <button data-tool="select">Wybierz</button>
+    <button data-tool="draw">Rysuj pokój</button>
+    <button data-tool="split">Podziel</button>
+    <button data-tool="pin">Nazwij K/U</button>
+    <button id="finish" disabled>Zamknij obrys</button><button id="cancel">Anuluj rysowanie</button>
+  </div>
+  <div class="layout">
+    <div><div class="imagebox" id="imagebox"><img id="image" alt="Prywatna archiwalna mapa Viomi" />
+      <svg class="overlay" id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Edytowalne obrysy wizualne"></svg>
+    </div><div class="help" id="identity">Edycja nie daje prawa do sterowania robotem.</div></div>
+    <section class="panel">
+      <strong>Wybrany obszar</strong>
+      <label for="region-name">Nazwa</label><input id="region-name" maxlength="60" placeholder="Np. pokój" />
+      <div class="row"><button id="rename">Zmień nazwę</button><button id="delete">Usuń obrys</button></div>
+      <label for="merge-target">Połącz wizualnie z obszarem</label>
+      <select id="merge-target"></select><button id="merge">Połącz</button>
+      <p class="help">Podział działa dla pojedynczego wypukłego obrysu. Połączenie grupuje kształty, nie rozszerza mapy robota.</p>
+      <strong>Oznacz obszar K/U</strong>
+      <label for="pin-code">Kod</label><input id="pin-code" maxlength="4" placeholder="K10 lub U1" />
+      <label for="pin-name">Nazwa</label><input id="pin-name" maxlength="60" placeholder="Własna nazwa" />
+      <p class="help">Wybierz „Nazwij K/U”, a następnie kliknij miejsce podpisu na mapie. Nie modyfikuje to wbudowanej legendy obrazu.</p>
+      <label for="fraction">Wysokość edytowanej części obrazu (bez legendy)</label>
+      <input id="fraction" type="range" min="55" max="100" step="1" value="84" />
+      <div id="fraction-text" class="help">84% obrazu</div>
+      <strong>Moje obszary i etykiety</strong><ul class="rows" id="regions"></ul><ul class="rows" id="pins"></ul>
+    </section>
+  </div>
+  <div class="actions"><button id="undo">Cofnij</button><button id="redo">Ponów</button>
+    <button id="save">Zapisz w tej przeglądarce</button>
+    <button id="export">Eksportuj prywatny JSON</button>
+    <button id="import">Importuj JSON</button>
+    <input id="import-file" type="file" accept=".json,application/json" hidden /></div>
+  <div class="footer help">Zapis w przeglądarce jest lokalny dla tego urządzenia; eksport przenosi poprawki między urządzeniami. Nie publikuj pliku — może opisywać układ domu. Ten widok nie jest nawigacyjną mapą robota.</div>
+</div>`;
+const q=(root,id)=>root.getElementById(id);
+function svgElement(name,attrs={},text){
+  const n=document.createElementNS(NS,name);
+  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));
+  if(text!==undefined)n.textContent=String(text);
+  return n;
+}
+function polygonCentroid(poly){
+  let x=0,y=0;
+  for(const v of poly){x+=v[0];y+=v[1];}
+  return [x/poly.length,y/poly.length];
+}
+class ViomiVisualEditor extends HTMLElement {
+  constructor(){
+    super();this.attachShadow({mode:"open"});this.shadowRoot.innerHTML=markup;
+    this.$=id=>q(this.shadowRoot,id);
+    this._ready=false;this._pending=false;this._generation=0;
+    this._floor="parter";this._doc=null;this._data={};this._imageUrls={};
+    this._tool="select";this._chosen=null;this._points=[];this._splitPoints=[];
+    this._history={parter:[],pietro:[]};this._future={parter:[],pietro:[]};
+    this._dirty={parter:false,pietro:false};this._drag=null;
+    this._installHandlers();
+  }
+  setConfig(config){
+    if(config&&Object.keys(config).some(k=>k!=="type"))throw Error("Edytor Viomi nie przyjmuje konfiguracji sterującej");
+  }
+  set hass(value){
+    this._hass=value;
+    if(this.isConnected&&!this._ready&&!this._pending)this.load();
+  }
+  getCardSize(){return 10;}
+  connectedCallback(){if(this._hass&&!this._ready&&!this._pending)this.load();}
+  disconnectedCallback(){
+    ++this._generation;
+    for(const url of Object.values(this._imageUrls))URL.revokeObjectURL(url);
+    this._imageUrls={};this._ready=false;
+  }
+  status(text,error=false){
+    const e=this.$("status");e.textContent=text;e.className="status "+(error?"error":"");
+  }
+  async readMedia(filename,kind){
+    if(!this._hass||typeof filename!=="string"||!/^saved-(?:parter|pietro)-named\.png$|^saved-map-gallery-v1\.json$/.test(filename))
+      throw Error("Nieznane źródło prywatnej mapy");
+    const id=SOURCE+filename, path=MEDIA+filename;
+    const resolved=await this._hass.callWS({type:"media_source/resolve_media",media_content_id:id});
+    const url=new URL(resolved.url,location.origin);
+    if(url.origin!==location.origin||url.pathname!==path||url.username||url.password)
+      throw Error("Nieprawidłowy adres uwierzytelnionych Mediów HA");
+    const options={cache:"no-store",credentials:"same-origin",redirect:"error"};
+    const response=typeof this._hass.fetchWithAuth==="function"?
+      await this._hass.fetchWithAuth(url.pathname+url.search,options):
+      await fetch(url.href,options);
+    if(!response.ok||Number(response.headers.get("content-length"))>8*1024*1024)
+      throw Error("Prywatny obraz lub indeks jest niedostępny");
+    const blob=await response.blob();
+    if(blob.size<1||blob.size>8*1024*1024)throw Error("Nieprawidłowy rozmiar danych");
+    if(kind==="json")return blob.text();
+    const prefix=new Uint8Array(await blob.slice(0,8).arrayBuffer());
+    if(prefix.join(",")!=="137,80,78,71,13,10,26,10")throw Error("Nieprawidłowy format obrazu");
+    return URL.createObjectURL(blob);
+  }
+  validateManifest(data){
+    if(!data||data.format!=="viomi-saved-map-gallery-v1"||data.snapshot_only!==true||
+       data.navigation_actions_allowed!==false||data.robot_current_floor_verified!==false||
+       !data.floors||Object.keys(data.floors).sort().join()!=="parter,pietro")
+      throw Error("Niezweryfikowany indeks archiwalnych map");
+    for(const floor of FLOORS){
+      const x=data.floors[floor];
+      Engine.identity(floor,x?.map_id,x?.grid_sha256);
+      if(x?.label_count<0||x?.label_count>88||
+         typeof x?.image_sha256!=="string"||!/^[a-f0-9]{64}$/.test(x.image_sha256))
+        throw Error("Błędna tożsamość prywatnego PNG");
+    }
+    return data;
+  }
+  async load(){
+    if(this._pending)return;
+    const generation=++this._generation;this._pending=true;
+    this.status("Ładowanie uwierzytelnionych map archiwalnych…");
+    let fetched={};
+    try{
+      const data=this.validateManifest(JSON.parse(await this.readMedia("saved-map-gallery-v1.json","json")));
+      fetched.parter=await this.readMedia("saved-parter-named.png","png");
+      fetched.pietro=await this.readMedia("saved-pietro-named.png","png");
+      if(generation!==this._generation){Object.values(fetched).forEach(u=>URL.revokeObjectURL(u));return;}
+      this._data=data;
+      for(const old of Object.values(this._imageUrls))URL.revokeObjectURL(old);
+      this._imageUrls=fetched;
+      this._ready=true;
+      this.chooseFloor(this._floor);
+    }catch(err){
+      Object.values(fetched).forEach(u=>URL.revokeObjectURL(u));
+      if(generation===this._generation)this.status("Nie udało się otworzyć galerii: "+err.message,true);
+    }finally{this._pending=false;}
+  }
+  storageKey(floor){
+    const item=this._data.floors[floor];
+    return "viomi-visual-editor-v1:"+floor+":"+item.map_id+":"+item.grid_sha256;
+  }
+  chooseFloor(floor){
+    if(!this._ready||!FLOORS.includes(floor))return;
+    this._floor=floor;this._chosen=null;this._points=[];this._splitPoints=[];this._tool="select";
+    const item=this._data.floors[floor],expected=Engine.identity(floor,item.map_id,item.grid_sha256);
+    if(!this._data["local_"+floor]){
+      let doc=Engine.fresh(floor,item.map_id,item.grid_sha256);
+      try{
+        const saved=localStorage.getItem(this.storageKey(floor));
+        if(saved)doc=Engine.importText(saved,expected);
+      }catch(err){this.status("Lokalny zapis odrzucony: "+err.message,true);}
+      this._data["local_"+floor]=doc;
+    }
+    this._doc=this._data["local_"+floor];
+    this.$("image").src=this._imageUrls[floor];
+    this.$("image").alt="Prywatna archiwalna mapa "+(floor==="parter"?"parteru":"piętra");
+    this.$("identity").textContent="Archiwalny obraz — "+(floor==="parter"?"parter":"piętro")+
+      " · "+item.label_count+" etykiet w prywatnym obrazie · niepotwierdzona aktualna mapa";
+    this.status("Mapa archiwalna gotowa. Zmiany pozostają tylko wizualne.");
+    this.render();
+  }
+  operation(edit){
+    try{
+      const next=edit(this._doc);
+      Engine.valid(next,Engine.identity(this._doc.floor,this._doc.map_id,this._doc.grid_sha256));
+      this._history[this._floor].push(this._doc);
+      if(this._history[this._floor].length>40)this._history[this._floor].shift();
+      this._future[this._floor]=[];this._doc=next;this._data["local_"+this._floor]=next;
+      this._dirty[this._floor]=true;this.status("Zmiany niezapisane — użyj „Zapisz w tej przeglądarce”.");
+      this.render();return true;
+    }catch(err){this.status(err.message,true);return false;}
+  }
+  undo(){
+    const a=this._history[this._floor];
+    if(!a.length)return;
+    this._future[this._floor].push(this._doc);
+    this._doc=a.pop();this._data["local_"+this._floor]=this._doc;this._dirty[this._floor]=true;this.render();
+  }
+  redo(){
+    const a=this._future[this._floor];
+    if(!a.length)return;
+    this._history[this._floor].push(this._doc);
+    this._doc=a.pop();this._data["local_"+this._floor]=this._doc;this._dirty[this._floor]=true;this.render();
+  }
+  screenPoint(event){
+    const rect=this.$("overlay").getBoundingClientRect();
+    if(!rect.width||!rect.height)return null;
+    const x=(event.clientX-rect.left)*1000/rect.width,y=(event.clientY-rect.top)*1000/rect.height;
+    return x>=0&&x<=1000&&y>=0&&y<=1000?
+      [Math.round(x*100)/100,Math.round(y*100)/100]:null;
+  }
+  onMap(event){
+    if(!this._ready||this._drag)return;
+    const p=this.screenPoint(event);if(!p)return;
+    if(this._tool==="draw"){
+      if(this._points.length>=64){this.status("Maksymalnie 64 wierzchołki",true);return;}
+      this._points.push(p);this.render();return;
+    }
+    if(this._tool==="split"){
+      if(!this._chosen){this.status("Najpierw wybierz obszar",true);return;}
+      this._splitPoints.push(p);
+      if(this._splitPoints.length===2){
+        const id=this._chosen;
+        if(this.operation(d=>Engine.split(d,id,this._splitPoints[0],this._splitPoints[1])))
+          this._chosen=null;
+        this._splitPoints=[];
+      }
+      this.render();return;
+    }
+    if(this._tool==="pin"){
+      const code=this.$("pin-code").value.trim().toUpperCase();
+      const label=this.$("pin-name").value;
+      this.operation(d=>Engine.labelPin(d,code,label,p));this._tool="select";this.render();return;
+    }
+    const elt=event.target.closest("[data-region]");
+    this._chosen=elt?.getAttribute("data-region")||null;
+    const region=this._doc.regions.find(x=>x.id===this._chosen);
+    this.$("region-name").value=region?.name||"";
+    this.render();
+  }
+  finish(){
+    if(this._tool!=="draw"||this._points.length<3){this.status("Narysuj co najmniej trzy punkty",true);return;}
+    const points=this._points.slice(),label=this.$("region-name").value||"Nowy obszar";
+    if(this.operation(d=>Engine.add(d,points,label))){
+      this._chosen="R"+(this._doc.next_id-1);this._points=[];this._tool="select";
+    }
+    this.render();
+  }
+  setTool(tool){
+    if(!["select","draw","split","pin"].includes(tool))return;
+    this._tool=tool;this._points=[];this._splitPoints=[];
+    this.render();
+    if(tool==="split"&&!this._chosen)this.status("Najpierw zaznacz obszar w trybie „Wybierz”.");
+    else if(tool==="pin")this.status("Wpisz kod K/U i nazwę, następnie kliknij na mapie.");
+  }
+  save(){
+    try{
+      const json=JSON.stringify(Engine.valid(this._doc));
+      localStorage.setItem(this.storageKey(this._floor),json);
+      this._dirty[this._floor]=false;
+      this.status("Zapisano tylko w lokalnej przeglądarce. Nie zmieniono map HA ani robota.");
+    }catch(err){this.status("Nie udało się zapisać lokalnie: "+err.message,true);}
+  }
+  export(){
+    const blob=new Blob([JSON.stringify(Engine.valid(this._doc),null,2)+"\n"],{type:"application/json"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="viomi-edytor-"+this._floor+".json";a.click();
+    URL.revokeObjectURL(url);
+    this.status("Wyeksportowano prywatny plik. Nie publikuj go w repozytorium.");
+  }
+  async import(file){
+    if(!file||file.size>120000){this.status("Plik jest za duży",true);return;}
+    try{
+      const expected=Engine.identity(this._doc.floor,this._doc.map_id,this._doc.grid_sha256);
+      const doc=Engine.importText(await file.text(),expected);
+      this.operation(()=>doc);
+      this._chosen=null;this._points=[];this._splitPoints=[];this.render();
+      this.status("Zaimportowano wizualne poprawki. Zapisz je lokalnie po sprawdzeniu.");
+    }catch(err){this.status("Import odrzucony: "+err.message,true);}
+  }
+  _installHandlers(){
+    const root=this.shadowRoot;
+    root.querySelectorAll("[data-floor]").forEach(b=>b.addEventListener("click",()=>this.chooseFloor(b.dataset.floor)));
+    root.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>this.setTool(b.dataset.tool)));
+    this.$("overlay").addEventListener("click",e=>this.onMap(e));
+    this.$("overlay").addEventListener("pointerdown",e=>{
+      const h=e.target.closest("[data-vertex]");
+      if(!h||this._tool!=="select")return;
+      const p=+h.dataset.part,v=+h.dataset.vertex,id=h.dataset.region;
+      this._drag={id,part:p,vertex:v,point:null};
+      e.stopPropagation();
+      this.$("overlay").setPointerCapture(e.pointerId);
+    });
+    this.$("overlay").addEventListener("pointermove",e=>{
+      if(!this._drag)return;
+      this._drag.point=this.screenPoint(e);
+    });
+    this.$("overlay").addEventListener("pointerup",e=>{
+      if(!this._drag)return;
+      const d=this._drag;this._drag=null;
+      if(d.point)this.operation(doc=>Engine.moveVertex(doc,d.id,d.part,d.vertex,d.point));
+      e.stopPropagation();this.render();
+    });
+    this.$("overlay").addEventListener("pointercancel",()=>{this._drag=null;this.render();});
+    this.$("finish").onclick=()=>this.finish();
+    this.$("cancel").onclick=()=>{this._points=[];this._splitPoints=[];this._tool="select";this.render();};
+    this.$("rename").onclick=()=>{
+      if(!this._chosen){this.status("Wybierz obrys na mapie",true);return;}
+      this.operation(doc=>Engine.rename(doc,this._chosen,this.$("region-name").value));
+    };
+    this.$("delete").onclick=()=>{
+      if(!this._chosen){this.status("Wybierz obrys",true);return;}
+      if(this.operation(doc=>Engine.remove(doc,this._chosen)))this._chosen=null;
+      this.render();
+    };
+    this.$("merge").onclick=()=>{
+      const second=this.$("merge-target").value;
+      if(!this._chosen||!second){this.status("Wybierz dwa obszary",true);return;}
+      this.operation(doc=>Engine.merge(doc,this._chosen,second));
+    };
+    this.$("fraction").onchange=e=>this.operation(doc=>Engine.areaFraction(doc,Number(e.target.value)/100));
+    this.$("undo").onclick=()=>this.undo();this.$("redo").onclick=()=>this.redo();
+    this.$("save").onclick=()=>this.save();this.$("export").onclick=()=>this.export();
+    this.$("import").onclick=()=>this.$("import-file").click();
+    this.$("import-file").onchange=e=>{const file=e.target.files?.[0];if(file)this.import(file);e.target.value="";};
+  }
+  render(){
+    if(!this._doc)return;
+    const doc=this._doc,overlay=this.$("overlay");
+    for(const b of this.shadowRoot.querySelectorAll("[data-floor]"))b.classList.toggle("active",b.dataset.floor===this._floor);
+    for(const b of this.shadowRoot.querySelectorAll("[data-tool]"))b.classList.toggle("active",b.dataset.tool===this._tool);
+    this.$("fraction").value=String(Math.round(doc.area_fraction*100));
+    this.$("fraction-text").textContent=Math.round(doc.area_fraction*100)+"% obrazu";
+    overlay.style.height=(100*doc.area_fraction)+"%";
+    this.$("finish").disabled=this._points.length<3||this._tool!=="draw";
+    this.$("undo").disabled=!this._history[this._floor].length;
+    this.$("redo").disabled=!this._future[this._floor].length;
+    overlay.replaceChildren();
+    for(const r of doc.regions){
+      for(let part=0;part<r.parts.length;part++){
+        const pts=r.parts[part];
+        const poly=svgElement("polygon",{"points":pts.map(p=>p.join(",")).join(" "),
+          "class":"region"+(r.id===this._chosen?" selected":""),"data-region":r.id});
+        overlay.append(poly);
+        if(this._chosen===r.id&&this._tool==="select")pts.forEach((v,i)=>{
+          const vertex=svgElement("circle",{cx:v[0],cy:v[1],r:12,"class":"vertex",
+            "data-region":r.id,"data-part":part,"data-vertex":i});
+          overlay.append(vertex);
+        });
+      }
+      const c=polygonCentroid(r.parts[0]);
+      overlay.append(svgElement("text",{x:c[0],y:c[1],class:"regionlabel",
+         "text-anchor":"middle","pointer-events":"none"},r.name));
+    }
+    for(const p of doc.pins){
+      overlay.append(svgElement("circle",{cx:p.at[0],cy:p.at[1],r:12,class:"pin","pointer-events":"none"}));
+      overlay.append(svgElement("text",{x:p.at[0]+16,y:p.at[1]-14,class:"pintext","pointer-events":"none"},p.code+" · "+p.name));
+    }
+    if(this._points.length){
+      overlay.append(svgElement("polyline",{points:this._points.map(p=>p.join(",")).join(" "),class:"pending"}));
+      for(const p of this._points)overlay.append(svgElement("circle",{cx:p[0],cy:p[1],r:8,class:"point"}));
+    }
+    if(this._splitPoints.length){
+      const p=this._splitPoints[0];
+      overlay.append(svgElement("circle",{cx:p[0],cy:p[1],r:12,class:"point"}));
+    }
+    const region=this._doc.regions.find(r=>r.id===this._chosen);
+    const select=this.$("merge-target");
+    select.replaceChildren();
+    select.append(new Option("Wybierz drugi obszar",""));
+    for(const r of doc.regions.filter(r=>r.id!==this._chosen))select.append(new Option(r.name,r.id));
+    this.$("rename").disabled=!region;
+    this.$("delete").disabled=!region;
+    this.$("merge").disabled=!region||doc.regions.length<2;
+    const list=this.$("regions");list.replaceChildren();
+    for(const r of doc.regions){
+      const li=document.createElement("li"),button=document.createElement("button");
+      button.textContent=r.id+" · "+r.name;button.onclick=()=>{
+        this._chosen=r.id;this._tool="select";this.$("region-name").value=r.name;this.render();};
+      li.append(button);list.append(li);
+    }
+    const pins=this.$("pins");pins.replaceChildren();
+    for(const pin of doc.pins){
+      const li=document.createElement("li"),button=document.createElement("button"),del=document.createElement("button");
+      button.textContent=pin.code+" · "+pin.name;
+      button.onclick=()=>{this.$("pin-code").value=pin.code;this.$("pin-name").value=pin.name;
+        this._tool="pin";this.render();};
+      del.textContent="Usuń";
+      del.onclick=()=>this.operation(d=>Engine.dropPin(d,pin.code));
+      li.append(button,del);pins.append(li);
+    }
+  }
+}
+if(!customElements.get("viomi-visual-editor"))customElements.define("viomi-visual-editor",ViomiVisualEditor);
+})();
