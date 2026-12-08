@@ -106,9 +106,17 @@ def main():
     return 0
 
 
+def entry():
+    if sys.argv[1:]==["--self-test"]:
+        load()
+        print("PASS: verified, exact SHA companion imports under python -I")
+        return 0
+    require(len(sys.argv)==1,"Unexpected command-line arguments")
+    return main()
+
 if __name__=="__main__":
-    try:sys.exit(main())
-    except (OSError,ValueError,RuntimeError,TimeoutError) as error:
+    try:sys.exit(entry())
+    except Exception as error:
         # Keep the error type/phase without echoing private HA dashboard JSON.
         print(json.dumps({"result":"refused","error_type":type(error).__name__,
                           "robot_commands":0,"floor_control_changed":False,
