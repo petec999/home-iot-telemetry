@@ -16,7 +16,6 @@ from pathlib import Path
 import stat
 import tempfile
 
-from install_standard_markdown_dashboard import HASocket
 
 FILE=Path("/config/www/viomi/viomi-visual-editor.js")
 SHA="259691bfd26907eb260f7bd901b4ed7ec6231a25ea38c248c303604518df59df"
@@ -158,6 +157,7 @@ def main():
     host,port,path=(("supervisor",80,"/core/websocket")
                     if os.environ.get("SUPERVISOR_TOKEN") else
                     ("homeassistant",8123,"/api/websocket"))
+    from install_standard_markdown_dashboard import HASocket
     with HASocket(host,port,token,path) as ws:
         output=rollback(ws) if args.rollback else run(ws,args.apply)
     print(json.dumps(output,ensure_ascii=False,sort_keys=True))
