@@ -1,0 +1,31 @@
+"""Verify the user-run shell launcher executes exactly reviewed SHA-pinned files."""
+import hashlib
+from pathlib import Path
+import unittest
+
+HERE=Path(__file__).parent
+
+class OwnerLauncherTest(unittest.TestCase):
+    def test_exact_pins_match_pinned_python_source_files(self):
+        src=(HERE/"run-viomi-map-gallery-v2.sh").read_text()
+        self.assertIn('set -euo pipefail',src)
+        self.assertIn("sha256sum -c -",src)
+        self.assertIn('REF="70cf745016f5fa315f5a40e63052303291674f7e"',src)
+        for file in ("install_standard_markdown_dashboard.py",
+                     "upgrade_viomi_maps_dashboard.py"):
+            digest=hashlib.sha256((HERE/file).read_bytes()).hexdigest()
+            self.assertRegex(digest,r"^[0-9a-f]{64}$")
+            self.assertIn('"'+digest+'"',src)
+            self.assertIn('"'+file+'"',src)
+        self.assertIn('python3 -I "$DIR/upgrade_viomi_maps_dashboard.py"',src)
+        self.assertNotIn("curl ",src.split("if [[",1)[1])
+    def test_only_dedicated_dashboard_and_no_robot_execution(self):
+        s=(HERE/"run-viomi-map-gallery-v2.sh").read_text()
+        for dangerous in ("vacuum.start","set_map","reboot","ha core restart",
+                          "maintenance_bridge_exec","eval ", "sudo ", "bash -c"):
+            self.assertNotIn(dangerous,s)
+        self.assertIn("mktemp -d",s)
+        self.assertIn('if [[ "\${1:-}" == "--apply" ]]'.replace("\\$","$"),s)
+
+if __name__=="__main__":
+    unittest.main()
