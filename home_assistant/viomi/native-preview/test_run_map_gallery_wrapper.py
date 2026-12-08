@@ -49,7 +49,7 @@ class OwnerLauncherTest(unittest.TestCase):
                 [sys.executable,"-I",str(script),"--help"],
                 capture_output=True,text=True,timeout=12,check=False)
             self.assertNotEqual(result.returncode,0)
-            self.assertIn("Companion SHA-256 mismatch",result.stderr)
+            self.assertIn("Verified companion SHA-256 mismatch",result.stderr)
 
     def test_only_dedicated_dashboard_and_no_robot_execution(self):
         s=(HERE/"run-viomi-map-gallery-v2.sh").read_text()
