@@ -137,6 +137,11 @@ def upgraded_suffix():
           '''    const a=card.vac?.attributes||{},map=card._hass?.states?.[IMAGE],
           mapFresh=rasterFresh(map),live=activePose(card,map);''')
 
+    s=one(s,'''      const minT=now-Math.min(3*3600000,Math.max(60000,(Number.isFinite(mins)?mins+0.5:2)*60000));''',
+          '''      // Never pull recorder samples from a previous cleaning cycle.
+      const candidate=now-Math.min(3*3600000,Math.max(60000,(Number.isFinite(mins)?mins+0.5:2)*60000));
+      const minT=Math.max(candidate,Number.isFinite(ui.runStartAt)?ui.runStartAt:0);''')
+
     s=one(s,'''    const active=["cleaning","returning"].includes(card.vac?.state);
     const isDocked=card.vac?.state==="docked"&&a.charging==="on";''',
           '''    const active=["cleaning","returning"].includes(card.vac?.state);
@@ -150,12 +155,22 @@ def upgraded_suffix():
       ui.historyNote="Zmieniono geometrię mapy — ślad przerwany";
     }
     if(geometry)ui.geometry=geometry;
-    if(state==="cleaning"&&ui.lastVacuumState&&
-       !["cleaning","returning"].includes(ui.lastVacuumState)){
+    if(state==="cleaning"&&(!ui.lastVacuumState||
+       !["cleaning","returning"].includes(ui.lastVacuumState))){
       ui.points=[];
       ui.lastSample=0;
       ui.historyRequested=false;
+      const changed=Date.parse(card.vac?.last_changed||"");
+      ui.runStartAt=Number.isFinite(changed)&&
+        changed<=Date.now()+10000&&changed>=Date.now()-3*3600000?
+        changed:Date.now();
       ui.historyNote="Nowy cykl sprzątania";
+    }
+    if(state==="returning"&&!ui.lastVacuumState){
+      // A card opened halfway through return has no verified cycle start:
+      // collect future live points rather than stitch previous history.
+      ui.historyRequested=true;
+      ui.historyNote="Ślad od otwarcia panelu (brak początku cyklu)";
     }
     ui.lastVacuumState=state;
     const isDocked=card.vac?.state==="docked"&&a.charging==="on";''')
@@ -178,7 +193,7 @@ def upgraded_suffix():
 
     s=one(s,'''              showTrace:false,placingDock:false};''',
           '''              showTrace:false,placingDock:false,
-              geometry:"",lastVacuumState:null};''')
+              geometry:"",lastVacuumState:null,runStartAt:null};''')
 
     return s
 
