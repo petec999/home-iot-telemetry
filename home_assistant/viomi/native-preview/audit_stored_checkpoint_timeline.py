@@ -118,7 +118,6 @@ def snapshot(files,reference):
     matching_catalog=(CATALOG in files and CATALOG in reference and
                       files[CATALOG]==reference[CATALOG])
     anchored=bool(valid_scheme and matching_catalog)
-    names_role="scheme" if valid_scheme else "unknown"
     ref_scheme=(grid(reference,reference_schemes[0],True)
                 if len(reference_schemes)==1 else None)
     live_scheme=grid(files,names[0],True) if len(names)==1 else None
@@ -133,7 +132,6 @@ def snapshot(files,reference):
     finished=grid(files,FINISHED)
     unfinished=grid(files,UNFINISHED)
     reference_finished=grid(reference,FINISHED)
-    present={name in files for name in (FINISHED,LOG+"resume_data.info")}
     unfinished_pair=[UNFINISHED in files,
                      LOG+"unfinished_data.info" in files]
     complete_finished=(FINISHED in files and
@@ -151,7 +149,7 @@ def snapshot(files,reference):
                         delta(reference_finished,ref_scheme).get("same_cells"))
     return {
         "state":state,
-        "archive_scheme_reference_qualified":same_reference,
+        "reference_grid_catalogue_aligned":same_reference,
         "scheme_vs_saved":archive_scheme_vs_live if anchored
                            else {"comparable":False,"reason":"unmatched_catalogue_or_scheme"},
         "scheme_vs_finished":delta(live_scheme,finished),
@@ -199,7 +197,7 @@ def describe_snapshots(reference, snapshots):
             row={"status":"refused","reason":"unsupported_snapshot_structure"}
             prev=None
         result.append({"capture_utc":label,**row})
-    anchored=sum(x.get("archive_scheme_reference_qualified") is True for x in result)
+    anchored=sum(x.get("reference_grid_catalogue_aligned") is True for x in result)
     changed_finished_pairs=sum(
         x.get("previous_capture",{}).get("scheme",{}).get("same_cells") is True
         and x.get("previous_capture",{}).get("finished",{}).get("comparable") is True
@@ -210,7 +208,7 @@ def describe_snapshots(reference, snapshots):
         "source":"PREVIOUSLY_STORED_PRIVATE_EVIDENCE_ONLY",
         "capture_count":len(result),
         "parsed_capture_count":sum(x["status"]=="parsed" for x in result),
-        "archival_parter_scheme_aligned_count":anchored,
+        "archival_parter_grid_catalogue_aligned_count":anchored,
         "preserved_scheme_but_finished_changed_consecutive_pairs":changed_finished_pairs,
         "captures":result,
         "checkpoint_evolution_is_not_physical_floor_confirmation":True,
