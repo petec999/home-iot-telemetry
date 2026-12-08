@@ -90,7 +90,7 @@ class TwoArchiveReviewTests(unittest.TestCase):
         # Even if the same pixels/catalogue appear under a distinct native ID,
         # no physical floor may be inferred; if archive IDs collide, refuse.
         write_zip(self.saved/"pietro.zip",self.part)
-        with self.assertRaisesRegex(ValueError,"not distinct"):
+        with self.assertRaisesRegex(ValueError,"duplicated saved floor reference"):
             v2.run()
 
     def test_bad_pietro_backup_blocks_whole_report(self):
