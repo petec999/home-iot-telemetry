@@ -127,7 +127,7 @@ class ViomiVisualEditor extends HTMLElement {
   status(text,error=false){
     const e=this.$("status");e.textContent=text;e.className="status "+(error?"error":"");
   }
-  async readMedia(filename,kind){
+  async readMedia(filename,kind,expectedHash){
     if(!this._hass||typeof filename!=="string"||!/^saved-(?:parter|pietro)-named\.png$|^saved-map-gallery-v1\.json$/.test(filename))
       throw Error("Nieznane źródło prywatnej mapy");
     const id=SOURCE+filename, path=MEDIA+filename;
@@ -144,8 +144,12 @@ class ViomiVisualEditor extends HTMLElement {
     const blob=await response.blob();
     if(blob.size<1||blob.size>8*1024*1024)throw Error("Nieprawidłowy rozmiar danych");
     if(kind==="json")return blob.text();
-    const prefix=new Uint8Array(await blob.slice(0,8).arrayBuffer());
-    if(prefix.join(",")!=="137,80,78,71,13,10,26,10")throw Error("Nieprawidłowy format obrazu");
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    if(bytes.slice(0,8).join(",")!=="137,80,78,71,13,10,26,10")
+      throw Error("Nieprawidłowy format obrazu");
+    if(typeof expectedHash!=="string"||!/(?:^[a-f0-9]{64}$)/.test(expectedHash)||
+       Engine.sha256(bytes)!==expectedHash)
+      throw Error("Obraz mapy nie zgadza się z prywatnym manifestem");
     return URL.createObjectURL(blob);
   }
   validateManifest(data){
@@ -169,8 +173,8 @@ class ViomiVisualEditor extends HTMLElement {
     let fetched={};
     try{
       const data=this.validateManifest(JSON.parse(await this.readMedia("saved-map-gallery-v1.json","json")));
-      fetched.parter=await this.readMedia("saved-parter-named.png","png");
-      fetched.pietro=await this.readMedia("saved-pietro-named.png","png");
+      fetched.parter=await this.readMedia("saved-parter-named.png","png",data.floors.parter.image_sha256);
+      fetched.pietro=await this.readMedia("saved-pietro-named.png","png",data.floors.pietro.image_sha256);
       if(generation!==this._generation){Object.values(fetched).forEach(u=>URL.revokeObjectURL(u));return;}
       this._data=data;
       for(const old of Object.values(this._imageUrls))URL.revokeObjectURL(old);
