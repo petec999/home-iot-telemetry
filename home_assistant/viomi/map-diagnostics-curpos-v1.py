@@ -24,18 +24,7 @@ def safe_result(value,depth=0):
         allowed={"id","cur","map_id","mapID","mapid","status","state","code","result","maps","map_list","count"}
         out={k:safe_result(v,depth+1) for k,v in value.items() if k in allowed}
         out["_other_field_count"]=sum(k not in allowed for k in value)
-        # VIOMI_CURPOS_SHAPE_DIAGNOSTIC_V1: read-only, no coordinate values returned.
-    try:
-        raw=device.send("get_curpos",[],retry_count=0)
-        if isinstance(raw,(list,tuple)):
-            out["position"]={"response_type":type(raw).__name__,
-                "count":len(raw),"quartets":len(raw)//4,"remainder":len(raw)%4,
-                "item_types":[type(v).__name__ for v in raw[:8]]}
-        else:
-            out["position"]={"response_type":type(raw).__name__}
-    except Exception as err:
-        out["position"]={"error_type":type(err).__name__}
-    return out
+        return out
     return safe_scalar(value)
 
 def probe(device):
@@ -57,4 +46,15 @@ def probe(device):
             out["methods"][method+"_no_params"]=safe_result(device.send(method,retry_count=1))
         except Exception as err:
             out["methods"][method+"_no_params"]={"error_type":type(err).__name__}
+    # VIOMI_CURPOS_SHAPE_DIAGNOSTIC_V1: read-only, no coordinate values returned.
+    try:
+        raw=device.send("get_curpos",[],retry_count=0)
+        if isinstance(raw,(list,tuple)):
+            out["position"]={"response_type":type(raw).__name__,
+                "count":len(raw),"quartets":len(raw)//4,"remainder":len(raw)%4,
+                "item_types":[type(v).__name__ for v in raw[:8]]}
+        else:
+            out["position"]={"response_type":type(raw).__name__}
+    except Exception as err:
+        out["position"]={"error_type":type(err).__name__}
     return out
