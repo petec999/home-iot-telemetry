@@ -73,14 +73,17 @@ assert.strictEqual(activePose(card("cleaning",4),stale),null,
 assert.strictEqual(position(card("docked",4))!==null,true,
   "Legacy manual dock-anchor source remains separate from live dot");
 const priorMotion=card("docked",4);
+priorMotion.vac.attributes.charging="on";
 priorMotion.vac.last_changed=new Date(now-3000).toISOString();
 assert.strictEqual(dockedPose(priorMotion),null,
   "A moving-position sample older than docked state is NOT the dock");
 const afterDock=card("docked",1);
+afterDock.vac.attributes.charging="on";
 afterDock.vac.last_changed=new Date(now-3000).toISOString();
 assert.ok(dockedPose(afterDock),
   "A proven post-docking XY sample, if ever available, may locate station");
 const noTransition=card("docked",1);
+noTransition.vac.attributes.charging="on";
 assert.strictEqual(dockedPose(noTransition),null,
   "Do not infer dock without explicit transition timestamp");
 
