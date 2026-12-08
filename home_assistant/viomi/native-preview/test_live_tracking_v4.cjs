@@ -66,6 +66,8 @@ assert.strictEqual(activePose(card("docked",4),fresh),null,
 assert.strictEqual(activePose(card("idle",4),fresh),null);
 assert.strictEqual(activePose(card("cleaning",55),fresh),null,
   "Position older than 45s is not current");
+assert.strictEqual(activePose(card("cleaning",40),fresh),null,
+  "Recent pose must match actual raster timestamp within 30 seconds");
 assert.strictEqual(activePose(card("cleaning",4),stale),null,
   "Fresh pose must not be drawn over a stale raster");
 assert.strictEqual(position(card("docked",4))!==null,true,
