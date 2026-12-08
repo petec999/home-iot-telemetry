@@ -351,6 +351,7 @@ function polygonCentroid(poly){
   return [x/poly.length,y/poly.length];
 }
 class ViomiVisualEditor extends HTMLElement {
+  static getConfigForm(){return {schema:[]};}
   constructor(){
     super();this.attachShadow({mode:"open"});this.shadowRoot.innerHTML=markup;
     this.$=id=>q(this.shadowRoot,id);
