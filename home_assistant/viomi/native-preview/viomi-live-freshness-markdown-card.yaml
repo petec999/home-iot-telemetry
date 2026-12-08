@@ -19,7 +19,7 @@ content: |
   {% set lag=polled-raster if polled is number and raster is number else none %}
   {% set x=state_attr(vac,'position_x') %}
   {% set y=state_attr(vac,'position_y') %}
-  {% set sampled=state_attr(vac,'position_sampled_at') %}
+  {% set sampled=as_timestamp(state_attr(vac,'position_sampled_at'),default=none) %}
   {% set pose_age=now_s-sampled if sampled is number else none %}
   {% set active=is_state(vac,'cleaning') or is_state(vac,'returning') %}
   {% set fresh_pose=active and x is number and y is number
