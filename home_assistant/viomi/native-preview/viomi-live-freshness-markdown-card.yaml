@@ -1,0 +1,49 @@
+# Viomi V8: read-only native Home Assistant Markdown status.
+# It never alters maps, floor-control or sends vacuum commands.
+# Time-based rendering is recomputed by now() when opened in HA.
+type: markdown
+title: Viomi — aktualność mapy i pozycji
+entity_id:
+  - image.salon_mi_robot_vacuum_mop_p_live_map
+  - vacuum.viomi_v8_local
+  - sensor.viomi_v8_local_map_position_x
+  - sensor.viomi_v8_local_map_position_y
+content: |
+  {% set map='image.salon_mi_robot_vacuum_mop_p_live_map' %}
+  {% set vac='vacuum.viomi_v8_local' %}
+  {% set raw=states(map) %}
+  {% set raster=as_timestamp(raw,default=none) %}
+  {% set polled=as_timestamp(state_attr(map,'last_successful_update_timestamp'),default=none) %}
+  {% set now_s=as_timestamp(now()) %}
+  {% set age=now_s-raster if raster is number else none %}
+  {% set lag=polled-raster if polled is number and raster is number else none %}
+  {% set x=state_attr(vac,'position_x') %}
+  {% set y=state_attr(vac,'position_y') %}
+  {% set sampled=state_attr(vac,'position_sampled_at') %}
+  {% set pose_age=now_s-sampled if sampled is number else none %}
+  {% set active=is_state(vac,'cleaning') or is_state(vac,'returning') %}
+  {% set fresh_pose=active and x is number and y is number
+      and pose_age is number and pose_age >= 0 and pose_age <= 45 %}
+  {% set fresh_image=age is number and age >= 0 and age <= 120 %}
+  **Obraz źródłowy:**
+  {% if age is number and age >= 0 %}
+  {{ age|int//3600 }} h {{ ((age|int%3600)//60)|int }} min od ostatniego rastra ({{ raw[:16]|replace('T',' ') }}).
+  {% else %}
+  Brak wiarygodnego znacznika obrazu.
+  {% endif %}
+  {% if lag is number and lag >= 120 %}
+  **Uwaga:** ostatni odczyt integracji jest nowszy niż raster o {{ (lag/60)|int }} min. Odpytywanie nie oznacza nowej mapy.
+  {% elif lag is number and lag >= 0 %}
+  Różnica czasu odpytywania i rastra: {{ (lag/60)|round(1) }} min.
+  {% else %}
+  Nie można potwierdzić czasu ostatniego odczytu integracji.
+  {% endif %}
+  {% if is_state(vac,'docked') %}
+  **Robot: zadokowany (HA).** Ikona na obrazie może oznaczać dawną pozycję; aktualne X/Y nie są potwierdzone.
+  {% elif fresh_pose and fresh_image %}
+  **Pozycja MiIO:** próbka sprzed {{ pose_age|int }} s. Możliwa do porównania tylko z kalibracją bieżącej mapy źródłowej; nie potwierdza aktywnego piętra.
+  {% elif fresh_pose %}
+  **Pozycja MiIO:** świeża próbka, ale obraz jest nieaktualny. Nie rysuj jej jako bieżącej na starym rastrze.
+  {% else %}
+  **Brak potwierdzonej, świeżej pozycji X/Y.** Nie wyznaczaj punktu robota na mapie.
+  {% endif %}
