@@ -32,3 +32,11 @@ Poprzedni frontend podglądu (V2, zainstalowana karta SHA-256 `065e22f614c58e63e
 Gdy dostępna będzie dopuszczona ścieżka instalacji custom JS, V4 wymaga weryfikacji dokładnego SHA istniejącego V2, kopii pliku i URL zasobu Lovelace, osobnego zatwierdzenia instalacji oraz testu UI podczas naturalnego sprzątania. Dopiero wtedy można potwierdzić, czy pomarańczowy punkt i niebieski ślad są geometrycznie zgodne z rzeczywistym położeniem robota.
 
 **Nie planujemy kolejnych ruchów robota wyłącznie w celu symulacji testu kodu.** Korzystamy z wyniku kontrolowanego cyklu z 8 grudnia i testów offline, zachowując istniejące mapy oraz Floor Control bez zmian.
+
+## Dodatkowe zabezpieczenie historii sesji (08.12.2026)
+
+Po testach integracyjnych dopisano ograniczenie odtwarzania historii do momentu rozpoczęcia aktualnego sprzątania z HA `vacuum.last_changed`, jeżeli ten moment jest wiarygodny. Otwarcie panelu dopiero podczas `returning`, bez obserwowanego początku cyklu, wyłącza automatyczne odtwarzanie starych próbek i zbiera wyłącznie kolejne świeże odczyty. Zapobiega to połączeniu krótkich, następujących po sobie sesji w jeden ślad nawet wtedy, gdy czasy próbek obu osi są poprawne.
+
+Dodatkowo odczyt stacji z pozycji robota po zadokowaniu wymaga daty pomiaru **późniejszej niż przejście HA do `docked`** i wieku pomiaru nie większego niż 10 s. Nie wystarczy sam stan `charging=on`, który w prawdziwym teście utrzymywał się także podczas `returning`.
+
+Testy `test_live_tracking_v4.py` i `test_live_tracking_v4.cjs` są uruchamiane przez prawdziwe GitHub Actions. Ostatni pomyślny commit testów: `9a272dec6e002e499c274f7b68784e02b31706c7`, **8/8 PASS**. Kod jest w repo, ale nadal **niezainstalowany w domowym HA**.
