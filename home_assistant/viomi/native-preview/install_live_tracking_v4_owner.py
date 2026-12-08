@@ -188,7 +188,7 @@ def plan(patch,ws):
             "V2 asset/resource changed; refusing")
     require(sha(desired)!=sha(source) and
             patch.V4_MARKER.encode() in desired and
-            patch.V2_MARKER.encode() not in desired,
+            patch.INSTALLED_V2_MARKER.encode() not in desired,
             "V4 generated JS did not qualify")
     verify_js(desired)
     return {
@@ -243,8 +243,8 @@ def apply(patch,ws,yes=False):
             if current["id"]==item["id"] and current["url"]==version:
                 update_resource(ws,item,item["url"])
         finally:
-            if changed and JS.exists() and not JS.is_symlink() and
-                    read_js()==desired:
+            if (changed and JS.exists() and not JS.is_symlink() and
+                    read_js()==desired):
                 atomic_write(JS,source,permissions)
         raise
     return {**report,"result":"installed","backup_name":filename,
@@ -324,8 +324,8 @@ def run():
         "SUPERVISOR_TOKEN") else ("homeassistant",8123,"/api/websocket")
     with locked():
         with helper.HASocket(host,port,token,path) as ws:
-            result=rollback(ws,args.rollback) if args.rollback else
-                   apply(patch,ws,args.apply)
+            result=(rollback(ws,args.rollback) if args.rollback else
+                    apply(patch,ws,args.apply))
     print(json.dumps(result,ensure_ascii=False,sort_keys=True))
 
 if __name__=="__main__":
