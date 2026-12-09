@@ -29,6 +29,7 @@ import arm_room_call_windows as calls
 import arm_room_parser_contract as parser_contract
 import arm_room_value_flow as value_flow
 import arm_room_parser_phases as parser_phases
+import arm_room_type_trace as type_trace
 import probe_stock_room_rpc as stock
 from trace_stock_room_dispatch import ELF32ARM
 
@@ -171,6 +172,21 @@ def inspect_bytes(data:bytes,role:str):
                 "status":"unqualified_scalar_or_array_phase_analysis",
                 "firmware_map_write_authorized":False,
             }
+    native_type_trace={
+        "status":"not_applicable",
+        "firmware_map_write_authorized":False,
+    }
+    if role=="RobotApp" and native_schema.get(
+            "status")=="static_dispatch_and_key_pattern_correlated":
+        try:
+            native_type_trace=type_trace.analyze(elf)
+            native_type_trace["status"]="bounded_type_return_prefix_examined"
+        except (ValueError,TypeError):
+            native_type_trace={
+                "status":"unqualified_type_return_prefix",
+                "source_is_numeric_type_verified":False,
+                "firmware_map_write_authorized":False,
+            }
     return {
         "status":"inspected",
         "role":role,
@@ -181,6 +197,7 @@ def inspect_bytes(data:bytes,role:str):
         "native_parser_schema_evidence":native_schema,
         "native_parser_value_flow_evidence":native_value_flow,
         "native_parser_phase_evidence":native_phases,
+        "native_type_return_prefix_evidence":native_type_trace,
         "thumb_classification_heuristic":True,
         "control_flow_and_relocations_unverified":True,
         "firmware_native_room_rpc_supported":False,
