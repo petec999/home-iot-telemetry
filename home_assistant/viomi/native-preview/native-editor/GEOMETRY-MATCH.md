@@ -307,3 +307,37 @@ approved inline launcher can invoke its main function with the private
 input list and exactly ten staged dependencies, without modifying bridge
 policy. Regression tests cover member hashes, unexpected members and
 unsafe manifest paths. The original CLI remains usable for manual runs.
+
+## 9 December — real historical fragment diagnosis completed
+
+The approved pinned fragment audit completed with returncode 0.
+The ground-floor historical comparisons yielded:
+
+| Export | Eligible rooms | Fragmented rooms | 4-connected components | 8-connected components | Secondary components | Secondary components <=4 cells | Minimum largest-component share |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2026-11-28 | 3 | 1 | 5 | 5 | 2 | 2 | 0.999614 |
+| 2026-12-05 | 3 | 2 | 7 | 6 | 4 | 2 | 0.869803 |
+
+No largest-component ties occurred, and no fragmented room became
+fully connected with 8-neighbor connectivity. November secondary
+pixels were entirely outside all reconstructed native candidate
+interiors. December secondary pixels overlapped the corresponding
+native interior at both thresholds by 0.002523; the remaining
+0.997477 were unassigned by the native interior masks. No secondary
+pixel overlapped another native room or was outside the native grid.
+Unassigned does not mean occupied, invalid or safe to remove: it can
+include native free space outside the reconstructed interiors as
+well as boundaries or unknown/occupied cells. In December at least
+one room has a substantial secondary share (13.0197%), so a blanket
+small-island deletion or largest-component policy is inappropriate.
+
+All previously established preview restrictions remain active.
+No pixels removed, no private geometry exported, no map writes,
+no robot commands, no HA configuration changes. Both upper-floor
+comparisons remained unqualified against these ground-floor exports.
+
+Next: classify unassigned secondary pixels against the original
+native signed occupancy and packed room boundaries, and investigate
+whether a native-first preview can display unresolved cloud fragments
+separately instead of deleting them. Keep the two-source strict preview
+and stock firmware operation qualifications distinct.
