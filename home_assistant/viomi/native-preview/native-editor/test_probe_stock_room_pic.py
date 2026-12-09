@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Synthetic HA-independent stock-SquashFS PIC tracer integration tests."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch,MagicMock
+
+import probe_stock_room_pic as stock_pic
+from test_arm_relative_room_xrefs import address_fixture
+
+
+class OfflinePicAuditTest(unittest.TestCase):
+    def test_synthetic_vendor_elf_yields_only_unqualified_pic_evidence(self):
+        record=stock_pic.inspect_bytes(address_fixture(),"RobotApp")
+        self.assertEqual(record["status"],"inspected")
+        self.assertGreater(record["executable_bytes"],0)
+        data=record["method_evidence"]["arrange_room"]["candidate_addressing"]
+        self.assertGreater(data["a32_ldr_add_pc"],0)
+        self.assertGreater(data["thumb16_adr"],0)
+        self.assertFalse(record["firmware_native_room_rpc_supported"])
+        self.assertEqual(record["robot_commands"],0)
+        self.assertNotIn("private",json.dumps(record))
+
+    def test_both_vendor_roles_read_only_from_previous_squashfs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            folder=root/"offline-analysis-fixture"
+            folder.mkdir()
+            image=folder/"image-00.bin"
+            image.write_bytes(b"hsqs"+b"\0"*500)
+            calls=[]
+            def fake_run(argv,**kwargs):
+                calls.append(tuple(argv))
+                if "-ls" in argv:
+                    return MagicMock(returncode=0,stdout=(
+                       b"squashfs-root/usr/bin/RobotApp\n"
+                       b"squashfs-root/usr/bin/everest-server\n"
+                       b"squashfs-root/usr/bin/anything_else\n"))
+                if "-cat" in argv:
+                    if argv[-1].endswith("/RobotApp"):
+                        return MagicMock(returncode=0,stdout=address_fixture())
+                    if argv[-1].endswith("/everest-server"):
+                        return MagicMock(returncode=0,stdout=address_fixture())
+                    raise AssertionError("Unexpected extracted path")
+                raise AssertionError("Unexpected shell")
+            with patch.object(stock_pic.subprocess,"run",side_effect=fake_run):
+                value=stock_pic.inspect_stock_image(image,root,"/usr/bin/unsquashfs")
+            self.assertEqual(len(value),2)
+            self.assertTrue(all(x["status"]=="inspected" for x in value))
+            self.assertTrue(all(x["robot_commands"]==0 for x in value))
+            self.assertTrue(all(c[0]=="/usr/bin/unsquashfs" and
+                                "-processors" in c and "1" in c
+                                for c in calls))
+            self.assertEqual(len([c for c in calls if "-cat" in c]),2)
+
+    def test_reject_unsupported_architecture_and_unknown_role(self):
+        with self.assertRaises((ValueError,TypeError)):
+            stock_pic.inspect_bytes(b"bad","RobotApp")
+        with self.assertRaises((ValueError,TypeError)):
+            stock_pic.inspect_bytes(address_fixture(),"attack")
+        data=bytearray(address_fixture())
+        data[4]=2 # Not ELF32.
+        with self.assertRaises((ValueError,TypeError)):
+            stock_pic.inspect_bytes(bytes(data),"RobotApp")
+
+    def test_symlink_private_source_refused_before_any_subprocess(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            folder=root/"offline-analysis-fixture"
+            folder.mkdir()
+            image=folder/"image-00.bin"
+            image.write_bytes(b"hsqs"+b"\0"*500)
+            alias=folder/"image-01.bin"
+            alias.symlink_to(image)
+            with patch.object(stock_pic.subprocess,"run") as call:
+                with self.assertRaises((ValueError,TypeError)):
+                    stock_pic.inspect_stock_image(alias,root,"/usr/bin/unsquashfs")
+                call.assert_not_called()
+
+    def test_exit_code_requires_a_real_elf(self):
+        with patch.object(stock_pic,"run",return_value={
+                "format":stock_pic.FORMAT,"native_elf_programs_inspected":0}):
+            with patch("sys.argv",["probe_stock_room_pic.py"]):
+                self.assertEqual(stock_pic.main(),2)
+        with patch.object(stock_pic,"run",return_value={
+                "format":stock_pic.FORMAT,"native_elf_programs_inspected":2}):
+            with patch("sys.argv",["probe_stock_room_pic.py"]):
+                self.assertEqual(stock_pic.main(),0)
+
+    def test_no_robot_or_firmware_write_capabilities(self):
+        code=Path(stock_pic.__file__).read_text()
+        for forbidden in ("paramiko","requests.get","set_map(",
+                          "sendCommand(","shutil.copy","mkfs",
+                          "adb shell","os.replace(","firmware.install",
+                          "shell_command."):
+            self.assertNotIn(forbidden,code)
+        self.assertNotIn('add_argument("--apply"',code)
+
+
+if __name__=="__main__":
+    unittest.main()
