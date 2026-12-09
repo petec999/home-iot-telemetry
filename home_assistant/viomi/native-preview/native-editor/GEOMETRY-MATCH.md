@@ -82,3 +82,35 @@ both thresholds, not room IDs or coordinates. These anchors are
 held out of the occupancy fit, but still not independent physical
 landmarks or proof of a vendor pointArr frame. Only synthetic tests
 have run for this new diagnostic; real-data execution is separate.
+
+## 9 December — real historical room anchor audit completed
+
+The approved local-only run of the pinned anchor audit completed with
+returncode 0 for the two historical cloud exports and both distinct
+native archives. At the original occupancy-only best poses:
+
+| Export | Native reference | Stable named anchors at both thresholds | Distinct stable labels | Equal numeric IDs | Same integer pose |
+|---|---|---:|---:|---:|---|
+| 2026-11-28 | Ground floor | 3/3 | 3 | 0 | yes |
+| 2026-12-05 | Ground floor | 3/3 | 3 | 3 | yes |
+| 2026-11-28 | Upper floor | 1/5 | 1 | 0 | no |
+| 2026-12-05 | Upper floor | 1/5 | 1 | 0 | no |
+
+All three ground-floor anchors reached distinct named 3x3 patches at
+both thresholds; no shared labels, outside-raster anchors, or mixed
+patches occurred for these pairs. The November export has four named
+segments, the December export three. Numeric native/cloud equality
+is therefore not a stable cross-snapshot identity rule: the November
+pair has zero matching numeric IDs despite strong geometry and anchor
+evidence. This does not independently establish a renumbering history
+or prove that each physical room remained unchanged.
+
+These historical results corroborate the occupancy-only geometry fit
+without fitting to the room anchors. The original exact-wall gate
+remains false; no active-floor confirmation, vendor coordinate
+calibration, or permission to edit or navigate has been established.
+No robot commands, SSH connections, map writes, or HA configuration
+changes occurred. Next useful evidence is an independent current,
+same-snapshot native/cloud correspondence and region-level overlap
+rather than another fit to these same three anchor points. Keep
+household IDs, coordinates, names and map hashes private.
