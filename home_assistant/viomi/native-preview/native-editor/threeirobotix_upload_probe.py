@@ -5,9 +5,11 @@
 The pinned public Valetudo 3iRobotix parser uses zlib.inflate(), reads its
 two-byte flags and 'uniqueMapId' at bytes 4..7, and discovers fixed-order
 blocks using the repeated unique ID. Both ROBOT_STATUS (flag 1) and MAP_IMAGE
-(flag 2) are required. The initial ROBOT_STATUS block is 48 bytes and the
-following image block begins with the repeated unique ID. Its private 40
-byte header and pixels are checked by threeirobotix_frame_reference.
+(flag 2) are required. The fallback parser assumes a 48-byte status record
+on TEMPORARY maps, but regular nonzero-ID maps use repeated ID boundaries,
+NOT a known fixed status length. This stricter audit locates the FIRST
+repeated ID in a bounded span and verifies the 40-byte image header/pixels
+via threeirobotix_frame_reference. No complete-map claim is made.
 
 This deliberately recognizes only the first two blocks and verifies the
 image's byte-exact computed end. When other flags are present, remaining
@@ -32,9 +34,13 @@ import threeirobotix_frame_reference as image
 
 MAX_COMPRESSED_BYTES=16*1024*1024
 MAX_DECOMPRESSED_BYTES=32*1024*1024
-STATUS_BLOCK_BYTES=48
-IMAGE_BLOCK_OFFSET=4+STATUS_BLOCK_BYTES
-MIN_MAP_BYTES=IMAGE_BLOCK_OFFSET+40+4
+# Valetudo fallback uses 48 status bytes; REGULAR maps use ID repeats.
+# Keep the fixture constant as documentation, never as parser authority.
+FALLBACK_STATUS_BLOCK_BYTES=48
+IMAGE_BLOCK_OFFSET=4+FALLBACK_STATUS_BLOCK_BYTES
+MIN_STATUS_BLOCK_BYTES=16
+MAX_STATUS_BLOCK_BYTES=4096
+MIN_MAP_BYTES=4+MIN_STATUS_BLOCK_BYTES+40+4
 REQUIRED_FLAGS=0x0003
 
 
@@ -56,6 +62,7 @@ class PrivateUpload:
     uploaded_unique_map_id:int
     image_header_map_id:int
     map_flags:int
+    status_block_span_bytes:int
     image_block_length:int
     decoded_length:int
     # These are OBSERVATIONS within one source, not vendor/native equality.
@@ -103,32 +110,38 @@ def inspect_decompressed(decoded:bytes,*,expected_inflated_sha256:str,
     unique_id=struct.unpack_from("<I",decoded,4)[0]
     need(flags&REQUIRED_FLAGS==REQUIRED_FLAGS and unique_id>0,
          "Required stock 3i status/image flags and unique ID missing")
-    # The public parser identifies block boundaries by repeated map ID.
-    # This stricter image-prefix reader requires the known 48-byte status
-    # span and an EXACT repeated map ID at the next block start.
-    need(decoded[IMAGE_BLOCK_OFFSET:IMAGE_BLOCK_OFFSET+4]==decoded[4:8],
-         "Expected repeat of map unique ID at first image block boundary")
-    width,height=struct.unpack_from("<2I",decoded,IMAGE_BLOCK_OFFSET+12)
+    # Regular map parser locates blocks by repeated unique ID, unlike
+    # the 48-byte status offset used only in its temporary-map fallback.
+    # Do NOT skip over an earlier repeated ID: upstream would see that
+    # as a block start, making a later plausible image ambiguous.
+    uid_bytes=decoded[4:8]
+    search_limit=min(len(decoded),4+MAX_STATUS_BLOCK_BYTES+4)
+    first_image_start=decoded.find(uid_bytes,8,search_limit)
+    status_span=first_image_start-4
+    need(MIN_STATUS_BLOCK_BYTES<=status_span<=MAX_STATUS_BLOCK_BYTES and
+         first_image_start+40<=len(decoded),
+         "Missing/unqualified first 3i image block delimiter")
+    width,height=struct.unpack_from("<2I",decoded,first_image_start+12)
     need(2<=width<=image.MAX_DIMENSION and
          2<=height<=image.MAX_DIMENSION and
          width*height<=image.MAX_BLOCK_BYTES-40,
          "Unsupported image block size in upload")
     image_length=40+width*height
-    end=IMAGE_BLOCK_OFFSET+image_length
+    end=first_image_start+image_length
     need(end<=len(decoded),"Truncated first 3i image block")
     additional=bool(flags & ~REQUIRED_FLAGS)
     need((additional and end+4<=len(decoded) and
-          decoded[end:end+4]==decoded[4:8]) or
+          decoded[end:end+4]==uid_bytes) or
          (not additional and end==len(decoded)),
          "Unmatched uploaded-map flag/block boundary")
-    block=decoded[IMAGE_BLOCK_OFFSET:end]
+    block=decoded[first_image_start:end]
     block_sha=hashlib.sha256(block).hexdigest()
     frame=image.frame_from_image_block(block,expected_block_sha256=block_sha)
     need(frame.width_pixels==width and frame.height_pixels==height,
          "Unexpected image frame width/height")
     return PrivateUpload(
         compressed_source_sha256,expected_inflated_sha256,block_sha,frame,unique_id,
-        frame.observed_vendor_map_id,flags,image_length,len(decoded),
+        frame.observed_vendor_map_id,flags,status_span,image_length,len(decoded),
         frame.observed_vendor_map_id==unique_id,additional)
 
 
@@ -173,14 +186,18 @@ def public_summary(value:PrivateUpload)->dict:
          value.image_frame.source_image_sha256==value.image_block_sha256 and
          type(value.additional_blocks_present) is bool and
          value.additional_blocks_present==bool(value.map_flags&~REQUIRED_FLAGS) and
+         type(value.status_block_span_bytes) is int and
+         MIN_STATUS_BLOCK_BYTES<=value.status_block_span_bytes<=MAX_STATUS_BLOCK_BYTES and
          type(value.image_block_length) is int and
          value.image_block_length==
              40+value.image_frame.width_pixels*value.image_frame.height_pixels and
          type(value.decoded_length) is int and
          value.decoded_length<=MAX_DECOMPRESSED_BYTES and
-         (value.decoded_length>=IMAGE_BLOCK_OFFSET+value.image_block_length+4
+         (value.decoded_length>=4+value.status_block_span_bytes+
+                                    value.image_block_length+4
            if value.additional_blocks_present else
-           value.decoded_length==IMAGE_BLOCK_OFFSET+value.image_block_length),
+           value.decoded_length==4+value.status_block_span_bytes+
+                                    value.image_block_length),
          "Unexpected 3i upload authority or structural inconsistency")
     image._frame(value.image_frame,value.image_block_sha256)
     return {
@@ -188,6 +205,8 @@ def public_summary(value:PrivateUpload)->dict:
         "compressed_stream_and_image_sha_bound":True,
         "required_status_and_image_flags_observed":True,
         "first_3i_image_boundary_consistent":True,
+        "status_span_inferred_from_first_repeated_id":True,
+        "status_span_is_device_firmware_verified":False,
         "image_header_id_matches_upload_unique_id":
             value.image_header_id_equals_upload_unique_id,
         "additional_blocks_present_but_not_interpreted":
