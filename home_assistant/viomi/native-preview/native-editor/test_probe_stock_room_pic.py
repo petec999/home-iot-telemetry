@@ -13,6 +13,7 @@ from test_arm_relative_room_xrefs import address_fixture
 from test_arm_room_call_windows import with_dispatch_branches
 from test_arm_room_parser_contract import synthetic_dispatch
 from test_arm_room_value_flow import fixture_with_value_branches
+from test_arm_room_parser_phases import fixture_phases
 
 
 class OfflinePicAuditTest(unittest.TestCase):
@@ -63,6 +64,20 @@ class OfflinePicAuditTest(unittest.TestCase):
         self.assertFalse(value["type_0_or_1_meaning_verified"])
         self.assertFalse(value["json_value_types_verified"])
         self.assertFalse(value["firmware_map_write_authorized"])
+        self.assertFalse(record["firmware_native_room_rpc_supported"])
+
+    def test_scalar_and_array_phase_evidence_shares_only_a_call_prefix(self):
+        record=stock_pic.inspect_bytes(fixture_phases(),"RobotApp")
+        phase=record["native_parser_phase_evidence"]
+        self.assertEqual(phase["status"],
+                         "static_scalar_and_array_phase_evidence_collected")
+        self.assertEqual(phase["shared_point_room_call_prefix_count"],4)
+        self.assertEqual(phase["shared_point_room_call_targets"],
+                         ["0x1130","0x1140","0x1150","0x1160"])
+        self.assertEqual(set(phase["scalar_and_array_phase_summaries"]),
+                         {"after_four_scalar_keys","pointArr","roomArr"})
+        self.assertFalse(phase["type_0_or_1_meaning_verified"])
+        self.assertFalse(phase["firmware_map_write_authorized"])
         self.assertFalse(record["firmware_native_room_rpc_supported"])
 
     def test_both_vendor_roles_read_only_from_previous_squashfs(self):
