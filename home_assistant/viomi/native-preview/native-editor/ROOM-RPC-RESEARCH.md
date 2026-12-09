@@ -724,6 +724,44 @@ not a proven stock V8 raster grammar, physical floor, native MRPT
 room identity, or a valid `arrange_room` request. No hardware writes,
 robot commands, or real 3i captures were performed in these tests.
 
+## 09.12.2026 — connected components and inert display-space cut simulation
+
+Added `threeirobotix_segment_topology.py` and
+`threeirobotix_cut_geometry.py`, with synthetic regression suites in the
+Viomi offline CI. Both operate only on the same independently
+SHA-verified inflated 3i uploaded-map image and its checked
+`SEGMENT_NAMES` table. They retain source-image geometry in private
+memory and do not produce a vendor RPC.
+
+- A bounded, four-neighbor connected-components pass detects 3i
+  candidate segments that appear in disconnected islands. The
+  classifier follows the reviewed public Valetudo 3i rule, including
+  combining active and inactive pixels that map to one segment ID.
+  It never silently joins pixels across a row boundary.
+- The cut simulator accepts **two integer coordinates in that exact
+  original 3i image frame**, rather than arbitrary HA screenshot pixels.
+  It requires an originally connected named segment and an entire
+  Bresenham cut starting and ending **outside** its candidate mask.
+  After removing the source pixels crossed by the line, the mask must
+  have exactly two sufficiently large components under BOTH 4-neighbor
+  and 8-neighbor connectivity with matching component sizes.
+- Tests cover straight valid cuts, source-specific active flags,
+  diagonal/row adjacency, slivers, noncrossing cuts, interior
+  endpoints, stale map bytes, disconnected source regions, and
+  fabricated permission/geometry metadata. Excessive component
+  counts are rejected to bound resource use.
+- Public summaries omit map IDs, SHA values, room names, exact image
+  dimensions, pixel counts of specific rooms, line coordinates,
+  bounding boxes and per-component geometry.
+
+**A successful result means only that a proposed line would divide a
+candidate 3i display mask under these artificial pixel rules.** It
+does NOT validate a stock Viomi V8 `arrange_room` request, map ID,
+firmware boundary semantics, 3i↔MRPT coordinate alignment, new native
+room creation, physical wall restrictions, or persistent room edits.
+`firmware_map_write_authorized` stays FALSE. The authentic raw 3i
+uploaded map has not been captured in this work session.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
