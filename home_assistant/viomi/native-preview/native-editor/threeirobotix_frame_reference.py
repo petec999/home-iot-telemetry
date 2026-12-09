@@ -146,14 +146,16 @@ def public_summary(line:PrivateReferenceLine)->dict:
          line.firmware_map_write_authorized is False and
          line.reference_source_only is True and
          line.native_customer_map_id_equivalence_verified is False and
+         line.native_customer_map_id_equivalence_verified is False and
          line.native_mrpt_to_3i_alignment_verified is False and
-         line.stock_v8_point_arr_frame_verified is False,
+         line.stock_v8_point_arr_frame_verified is False and
+         line.stock_v8_room_split_verified is False,
          "Unexpected authority in a source-only 3i reference line")
     return {
         "format":"viomi-3irobotix-valetudo-frame-reference-v1",
         "reference_transform_derived_from_public_valetudo":True,
         "original_3i_snapshot_bound":True,
-        "reference_vendor_map_id_is_native_customer_id":False,
+        "reference_vendor_map_id_equivalence_verified":False,
         "mrpt_to_uploaded_3i_alignment_verified":False,
         "stock_v8_point_arr_frame_verified":False,
         "stock_v8_room_split_verified":False,
