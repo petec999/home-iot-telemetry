@@ -30,8 +30,14 @@ The program requires an absolute path, refuses the final path if it
 is a symlink, opens the file with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`,
 checks that it is regular and at most 16 MiB, and verifies the exact
 SHA. It inflates at most 32 MiB and refuses trailing/incomplete zlib
-streams. Failure exits with code 2 and a *constant, sanitized* JSON
+streams. Failure exits with code 2 and a *sanitized* JSON
 refusal, never the path, map ID, digest, geometry or exception text.
+The only additional field is `refusal_phase`, one of four fixed labels:
+`local_file`, `compressed_stream`, `threei_block_index`, or
+`segment_evidence`. These distinguish input/integrity errors from
+unsupported compression, block structure, and segment records without
+exposing private parser messages. A refusal is not evidence that the
+robot lacks room-edit capability.
 
 On success the output is **only a short JSON summary**, including
 bounded structural block counts. A segment table, if present, can
