@@ -113,6 +113,48 @@ approval EXECUTE:664dd96af0300943.
 Ten sam zapisany stock firmware; bez zmian /config, map i robota.
 Wymaga osobnego zatwierdzenia przez właściciela.
 
+## 09.12.2026 — poprawiony audyt rzeczywistego ARM: 2/2 ELF, 0 xref
+
+Zatwierdzony przez właściciela plan
+ee3a0ef3ba5a4bd28f4a9d1a9b05f558
+(EXECUTE:664dd96af0300943) **WYKONANY**.
+Return code 0, obrazy firmware 1, elf_programs_inspected=2.
+
+- Zarówno RobotApp, jak i everest-server: poprawnie rozpoznany ELF32
+  little-endian ARM, 2 segmenty ładowalne każdy.
+- RobotApp: po jednym dokładnym, zakończonym NUL wystąpieniu nazw
+  arrange_room, rename_room, mapID, roomID, pointArr, roomArr.
+  Warianty mapId/roomId: 0. everest-server: brak tych nazw.
+- Dla wszystkich analizowanych nazw liczba bezpośrednich 32-bitowych
+  wskaźników do łańcuchów: 0; a więc także odczytów A32 PC-relative LDR
+  przez te wskaźniki: 0. Bezpośrednich wywołań BL przypisanych w ten
+  sposób: 0.
+- Brak dostępnych symboli funkcji (defined_function_symbols=0).
+  Nie da się nazwać parsera polecenia z tej analizy.
+- native_rpc_dispatch_verified=false,
+  v8_parameter_contract_verified=false,
+  firmware_map_write_authorized=false.
+- firmware_executed=false, files_modified=false,
+  ha_configuration_modified=false, robot_accessed=false,
+  robot_commands=0.
+
+**Wniosek:** nowy parser działa na obu rzeczywistych binariach, ale
+zastosowany w tym przebiegu schemat wyszukiwania odwołań nie znalazł
+powiązań napisów z kodem. NIE wolno z tego wnioskować, że polecenia są
+obsługiwane, nieobsługiwane lub bezpieczne. Sam brak symboli jest
+zgodny z obrazem bez eksportowanych symboli i nie dowodzi niczego
+o istnieniu funkcji.
+
+Hipotezy techniczne do weryfikacji offline (NIE potwierdzone):
+adresowanie relatywne względem PC/GOT, instrukcje Thumb, MOVW/MOVT,
+relokacje ELF lub wywołania pośrednie. Należy dodać walidację programu
+w narzędziu rozpoznającym także te formy i sprawdzać rzeczywisty parser
+parametrów mapID/roomID oraz punktów, bez wysyłania RPC.
+
+Dla późniejszego testu na robocie wciąż obowiązują: kwalifikacja
+dokładnego kontraktu V8, kalibracja współrzędnych, spójność natywnego
+map ID, pełny backup/rollback oraz osobna zgoda właściciela.
+
 ## ARM-level offline trace: next native V8 gate
 
 The owner's explicit read-only firmware signature scan returned PASS
@@ -144,7 +186,9 @@ No private ARM binary, map, token, or credentials were committed.
 **Prepared for a separate, owner-approved, read-only run on the already
 stored stock image in HA:** plan a909b4e5db184fb3bdf994d4a7283028;
 approval EXECUTE:8f760063193f6f42.
-The plan is PREPARED, NOT executed. Its source is SHA-pinned to a reviewed
+The original plan was EXECUTED (unsupported_elf_shape on both binaries).
+A repaired plan was then EXECUTED, producing the 2/2 ELF / 0 xrefs result
+described above. Its source was SHA-pinned to a reviewed
 GitHub commit, invokes only Python static analysis and unsquashfs -ls/-cat,
 never sends miIO/MIoT or shell commands to the vacuum, and never modifies
 HA configuration or saved maps.
