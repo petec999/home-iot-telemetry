@@ -1286,3 +1286,51 @@ terminators and unmapped data. Actual import names, storage
 semantics, complete call flow, and rename persistence remain
 unverified until the pinned stock ELF is inspected. No robot
 access, firmware execution, map modifications, or write authority.
+
+## 9 December — actual sectionless Everest dynamic import audit completed
+
+The individually approved, SHA-verified offline job returned 0.
+The PT_DYNAMIC parser recovered 727 R_ARM_JUMP_SLOT relocations
+and 727 named undefined imports without using section headers.
+This is import identity evidence, not proof of executed calls.
+
+The previously unresolved PLT entry 0x206e9c is
+std::__cxx11::basic_string::_M_create (string storage allocation),
+not a specific room-save routine. Catalogue-path preparation at
+0x24cf40 calls basic_string::append(const char*), the move
+constructor, swap, and operator delete. Scheme path 0x24eba0
+calls basic_string::find. These are string operations, not writes
+of a native serialized object. The scheme-related path at
+0x255b54 includes basic_string::_M_replace, append, move
+construction and cleanup, then calls the import system at
+0x255bb0 (PLT 0x20716c), after local callee 0x6a854c and before
+local callee 0x2b5f28. The actual command argument is unknown;
+do not infer deletion, copy, rename, save or restore from the
+import name alone, and do not execute or reproduce it.
+
+The CCleanRoom and CCustomerMapList class-reference windows
+at 0x2b6380 and 0x2b6d28 call
+mrpt::utils::TRuntimeClassId::derivedFrom(const char*) and
+MRPT atomic reference-count operations. Their paired references
+at 0x2b64ec and 0x2b6e94 include mrpt::format, ostream helpers,
+logic_error construction and __cxa_throw. They are consistent
+with runtime type checks and exception paths rather than
+identified native serialization entrypoints. Defined-symbol
+evidence remains absent. The 0x255e6c call to 0x255880 is followed
+by __cxa_end_catch; prioritize the other callsite at 0x2dbdc4
+without assuming either runtime path is executed. The prefix of
+0x2b5f28 resembles initialization of an object (calls 0x2b5bd8,
+stores fields and returns), not a proven writer.
+
+Next, prioritize relocation-backed file/stream/MRPT serialization
+imports rather than generic helpers: locate actual direct callsites
+in the relevant native object code, qualify candidate function
+boundaries and distinguish read versus write paths. For the
+system call, inspect only bounded static argument provenance and
+known file-operation categories; suppress arbitrary strings and
+never run the command. Correlate any future storage evidence
+with the selected native customer catalogue and preserve the
+existing readback guard. No robot command, firmware execution,
+native map write, or HA configuration change occurred. Write
+and navigation interlocks remain false. Actual rename behavior,
+ID namespace equivalence and persistence are unverified.
