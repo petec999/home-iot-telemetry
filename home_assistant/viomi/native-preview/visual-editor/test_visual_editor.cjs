@@ -90,6 +90,11 @@ test("editor UI has no command interfaces or external endpoints",()=>{
   assert.ok(code.includes('same-origin'));
   assert.ok(code.includes('localStorage'));
   assert.ok(code.includes('this._attempted=false;this.load();'));
+  assert.ok(code.includes("native-load"));
+  assert.ok(code.includes("Native.split("));
+  assert.ok(code.includes("Native.verifyPlan("));
+  assert.ok(code.includes("ViomiSourceSHA256"));
+  assert.ok(!code.includes("vacuum.send_command"));
   assert.ok(!code.includes('readMedia("saved-map-gallery-v1.json"'));
   assert.ok(!code.includes('validateManifest'));
 });
@@ -104,6 +109,7 @@ async function runtime(){
     URL,Blob,console
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname,"visual_editor_engine.js"),"utf8"),context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"native_k_split.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"visual_editor_ui.js"),"utf8"),context);
   const cls=registry["viomi-visual-editor"];
   assert.equal(typeof cls,"function");
