@@ -1,6 +1,6 @@
 # Viomi V8 — wizualny edytor kopii map (MVP)
 
-**Stan: kod i testy w gałęzi PR #2. Nie jest jeszcze zainstalowany w domowym Home Assistant.**
+**Stan: pierwsza wersja karty została zainstalowana w domowym HA i wyświetliła błąd pobierania prywatnego indeksu JSON. Poprawka PNG-only jest przygotowywana w gałęzi PR #2; nie została jeszcze wdrożona w HA.**
 Ten edytor jest nową, **osobną** kartą Lovelace; nie zastępuje działającego
 `viomi-room-map.js`, jego V4 ani Floor Control.
 
@@ -24,19 +24,28 @@ Ten edytor jest nową, **osobną** kartą Lovelace; nie zastępuje działająceg
 
 ## Odporność na podmianę i prywatność
 
-Przed pokazaniem obszarów karta sprawdza istniejący prywatny indeks
-`saved-map-gallery-v1.json` i **rzeczywisty SHA-256 dwóch prywatnych PNG**.
-Karta wymaga `snapshot_only=true`, `navigation_actions_allowed=false`
-i `robot_current_floor_verified=false`. Osobne dokumenty edycji są związane
-z pełnym `floor / map_id / grid_sha256`; zmiana któregokolwiek elementu
-blokuje import poprzednich poprawek. Nie przenosimy geometrii automatycznie
-na nową wersję mapy. Brak identyfikacji skutkuje odmową, nie wyborem „najbliższej” mapy.
+Karta pobiera bezpośrednio dwa uwierzytelnione archiwalne PNG, których wyłącznie
+dopuszczone nazwy są zapisane w kodzie. Wylicza SHA-256 z **rzeczywistych bajtów każdego PNG**
+i wiąże osobne wizualne poprawki z parą `floor / image_sha256`. Nie
+odczytuje indeksu `saved-map-gallery-v1.json` przez `/media/local`:
+Home Assistant w tym miejscu obsługuje tylko pliki media (obrazy/audio/wideo),
+natomiast JSON zwraca HTTP 404. Poprzedni kod błędnie próbował go pobierać,
+powodując czerwony komunikat i powtarzanie ładowania.
+
+Wizualny identyfikator obrazu **nie jest** ID natywnej mapy ani hashem siatki SLAM.
+Nie potwierdza aktywnego piętra i nie daje prawa do nawigacji. Zmiana
+zawartości PNG spowoduje inny identyfikator zapisanych poprawek; nie
+przenosimy ich automatycznie na nowy obraz. Import poprawki z innego piętra
+lub obrazu jest odrzucany. Dokumenty zawierają
+`snapshot_only=true` i `navigation_actions_allowed=false`.
+Nie ma automatycznego ponawiania na każdą aktualizację stanu HA:
+po błędzie użytkownik może użyć przycisku „Ponów odczyt map”.
 
 Pliki źródłowe JS w `/config/www` są publicznie dostępne dla osób
 mających dostęp sieciowy do HA — zatem **nie zawierają** map, rzeczywistych nazw,
 adresów, tokenów ani prywatnych współrzędnych. Mapy są pobierane wyłącznie
 z `/media/local/viomi-native-preview/` przez uwierzytelniony
-`media_source/resolve_media` i tylko dla trzech dozwolonych nazw.
+`media_source/resolve_media` i tylko dla dwóch dozwolonych plików PNG.
 Prywatny JSON i dane zapisane w `localStorage` istnieją na komputerze/przeglądarce
 użytkownika, **nie w istniejącym rejestrze HA**. Eksportu nie publikować
 w repozytorium i nie udostępniać osobom trzecim. Dostęp innych skryptów
@@ -62,7 +71,8 @@ node home_assistant/viomi/native-preview/visual-editor/test_visual_editor.cjs
 Testy sprawdzają przecięcia i limity geometrii, zmianę nazw,
 wypukły podział zachowujący pole, odmowę dla wklęsłych obrysów,
 logiczne łączenie, błędne importy, tożsamość dwóch pięter, odmowę
-przy obcym SHA obrazu i zewnętrznych adresach, a także całkowity
+przy niedostępnym indeksie JSON, nieautoryzowanych nazwach, zewnętrznych adresach
+oraz wyłączenie migających automatycznych prób po błędzie, a także całkowity
 brak komend sterujących urządzeniem.
 
 ## Przygotowanie karty Home Assistant
