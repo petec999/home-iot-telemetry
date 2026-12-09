@@ -19,10 +19,10 @@ def sha(blob):
 
 def synthetic_upload(*,unique=123,header_id=456,
                      extra=False,flawed_image_offset=False,
-                     flags=None,payload=None):
+                     flags=None,payload=None,status_span=48):
     if flags is None:
         flags=3 | (4 if extra else 0)
-    status=struct.pack("<I",unique)+bytes(44)
+    status=struct.pack("<I",unique)+bytes(status_span-4)
     image=struct.pack("<5I5f",unique,header_id,1,20,10,
                       -0.5,-0.5,0.5,0.5,0.05)
     if payload is None:
@@ -47,6 +47,7 @@ class UploadPrefixTests(unittest.TestCase):
         self.assertEqual(value.image_frame.width_pixels,20)
         self.assertEqual(value.image_frame.height_pixels,10)
         self.assertEqual(value.image_frame.pixel_size,5)
+        self.assertEqual(value.status_block_span_bytes,48)
         self.assertEqual(value.inflated_source_sha256,sha(synthetic_upload()))
         self.assertFalse(value.additional_blocks_present)
         self.assertFalse(value.firmware_map_write_authorized)
@@ -57,6 +58,22 @@ class UploadPrefixTests(unittest.TestCase):
         self.assertNotIn("456",repr(result))
         self.assertNotIn("123",repr(result))
         self.assertNotIn(value.image_block_sha256,repr(result))
+
+    def test_regular_map_status_span_is_derived_not_assumed_48_bytes(self):
+        for size in (20,28,60,80,128):
+            with self.subTest(status_span=size):
+                value=self.inspect(synthetic_upload(status_span=size))
+                self.assertEqual(value.status_block_span_bytes,size)
+                summary=probe.public_summary(value)
+                self.assertTrue(summary["status_span_inferred_from_first_repeated_id"])
+                self.assertFalse(summary["status_span_is_device_firmware_verified"])
+                self.assertFalse(summary["full_uploaded_map_qualified"])
+
+    def test_earlier_repeated_id_inside_status_fails_closed(self):
+        raw=bytearray(synthetic_upload())
+        raw[20:24]=struct.pack("<I",123)
+        with self.assertRaises((ValueError,TypeError)):
+            self.inspect(bytes(raw))
 
     def test_matching_upload_and_image_header_ids_do_not_validate_native_id(self):
         val=self.inspect(synthetic_upload(header_id=123))
@@ -123,6 +140,7 @@ class UploadPrefixTests(unittest.TestCase):
             replace(original,map_flags=3|4),
             replace(original,uploaded_unique_map_id=0),
             replace(original,image_header_map_id=123),
+            replace(original,status_block_span_bytes=99),
             replace(original,image_block_length=42),
             replace(original,decoded_length=42),
             replace(original,image_header_id_equals_upload_unique_id=True),
