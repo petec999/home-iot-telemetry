@@ -117,7 +117,7 @@ class SavedThreeIFileAuditTests(unittest.TestCase):
         code=Path(audit.__file__).read_text()
         self.assertNotIn("get_map",code)
         self.assertNotIn("set_uploadmap",code)
-        self.assertNotIn("arrange_room\", {",code)
+        self.assertNotIn("sendCommand(",code)
         result=audit.summarize_saved_zlib(
             zlib.compress(synthetic_upload()),
             digest(zlib.compress(synthetic_upload())))
