@@ -10,6 +10,7 @@ from unittest.mock import patch,MagicMock
 
 import probe_stock_room_pic as stock_pic
 from test_arm_relative_room_xrefs import address_fixture
+from test_arm_room_call_windows import with_dispatch_branches
 
 
 class OfflinePicAuditTest(unittest.TestCase):
@@ -23,6 +24,17 @@ class OfflinePicAuditTest(unittest.TestCase):
         self.assertFalse(record["firmware_native_room_rpc_supported"])
         self.assertEqual(record["robot_commands"],0)
         self.assertNotIn("private",json.dumps(record))
+
+    def test_known_arm_bl_context_stays_candidate_only(self):
+        record=stock_pic.inspect_bytes(with_dispatch_branches(),"RobotApp")
+        near=record["arm_direct_call_context"]["arrange_room"]
+        self.assertEqual(near["code_reference_sites"],1)
+        self.assertEqual(len(near["bounded_following_calls"]),1)
+        self.assertTrue(any(x["target"]=="0x1070" for x in
+                            near["bounded_following_calls"][0]
+                                ["direct_bl_after_string"]))
+        self.assertFalse(near["handler_verified"])
+        self.assertFalse(record["firmware_native_room_rpc_supported"])
 
     def test_both_vendor_roles_read_only_from_previous_squashfs(self):
         with tempfile.TemporaryDirectory() as tmp:
