@@ -1,6 +1,6 @@
 # Viomi V8 — wizualny edytor kopii map (MVP)
 
-**Stan: pierwsza wersja karty została zainstalowana w domowym HA i wyświetliła błąd pobierania prywatnego indeksu JSON. Poprawka PNG-only jest przygotowywana w gałęzi PR #2; nie została jeszcze wdrożona w HA.**
+**Stan 09.12.2026:** w HA działa poprawiony edytor PNG-only (SHA-256 748ad81ef20c3b79b0f8a3850178050086d48b3950ccc4304d36fb1d1044509a), potwierdzony zrzutem GUI. **Nowa funkcja rozdzielania istniejących K/U (K11 → K11 + Kuchnia) jest wyłącznie w gałęzi projektu, nie zainstalowano jej w HA i nie wyeksportowano jeszcze prywatnej maski.**
 Ten edytor jest nową, **osobną** kartą Lovelace; nie zastępuje działającego
 `viomi-room-map.js`, jego V4 ani Floor Control.
 
@@ -57,6 +57,65 @@ uprawnień do sprzątania pokojów lub zmiany wirtualnych ścian. Nie modyfikuje
 `parter.zip`, `pietro.zip`, schematu SLAM ani oryginalnego registry nazw.
 W szczególności nie rozwiązuje jeszcze problemu niepotwierdzonej mapy aktywnej.
 
+## Nowy tryb: podział istniejącego K11 na „K11” i „Kuchnia”
+
+Dla parteru używamy faktycznej **diagnostycznej maski pikseli K11 z zapisanego
+natywnego archiwum ZIP**, a nie narysowanego od zera wielokąta. Zaznaczona
+przez użytkownika kreska pionowa na zrzucie rozdziela środkowo-lewą część
+(K11) od prawej części (Kuchnia, wraz z jej górnym odgałęzieniem).
+Samo zdjęcie nie podaje kalibracji pikseli do źródłowego PNG, więc w GUI
+trzeba potwierdzić dokładne dwa końce linii na już wyświetlonej mapie;
+nie wolno cicho stosować niezweryfikowanej transformacji zrzutu ekranu.
+
+### Prywatny eksport maski (nie wykonano w HA)
+
+Nowy skrypt export_native_masks.py (domyślnie dry-run; --apply wymaga
+osobnego zatwierdzenia) robi wyłącznie odczyt zweryfikowanego
+floor-control/parter.zip, porównuje *bajty* odtworzonego nazwanego obrazu z
+istniejącym /media/viomi-native-preview/saved-parter-named.png, sprawdza
+oryginalny rejestr nazw i wylicza etykiety K/U. Jako **NOWY** plik prywatny,
+nigdy nadpisywany, może opublikować:
+
+/media/viomi-native-preview/saved-parter-native-mask-<16 znaków SHA źródłowego PNG>.png
+
+Plik jest bezstratnym, dokładnie wyrównanym piksel-po-pikselu rastrem (z
+zachowaniem rozmiaru całego obrazu, także legendy); kanały RGB:
+(id,1,0) = K<id>, (0,2,id) = U<id>, (0,0,0) = brak obszaru.
+Znaczniki PNG ViomiSourceSHA256, ViomiGridSHA256, ViomiFloor wiążą
+go z prywatną mapą. Żadna geometria, prywatne nazwy, hashe ani zrzuty
+z domu nie trafiają do publicznego repozytorium.
+
+### Obsługa w edytorze (nowy kod, jeszcze niewdrożony)
+
+1. **Wczytaj oryginalne K/U** — pobiera wyłącznie prywatny PNG przez
+   uwierzytelniony media_source/resolve_media, potwierdza pełne SHA
+   mapy oraz rozmiar i znaczniki PNG.
+2. Na parterze edytor automatycznie zaznacza istniejący **K11**
+   (po sprawdzeniu obecności maski). Inny K/U można wskazać kliknięciem.
+3. **Rysuj linię podziału** — dwa końce, na przeciwnych krawędziach
+   połączenia. Algorytm sprawdza 4-spójność i dopuszcza podział tylko,
+   gdy dokładnie dwie sensownej wielkości części powstają bez utraty
+   lub dodania ani jednego źródłowego piksela.
+4. Podgląd pokazuje lewą część **K11** i prawą **Kuchnia**
+   (nazwa edytowalna), z zachowaniem nieregularnych zewnętrznych granic
+   i górnego odgałęzienia prawej części.
+5. **Zapisz podział lokalnie** zapisuje wyłącznie wersjonowany,
+   przypięty do SHA projekt w lokalnej przeglądarce, z weryfikacją
+   liczby pikseli przy ponownym odczycie. **Eksportuj prywatny podział**
+   pobiera JSON na lokalny komputer. **Cofnij podział** usuwa tylko
+   lokalny projekt. Oryginalny K11, rejestr nazw, mapy SLAM i sterowanie
+   robota pozostają nienaruszone.
+
+To jest **rzeczywisty podział źródłowej maski diagnostycznej K11**,
+ale wciąż nie jest to podział pokoju nawigacyjnego Viomi. Nowa nazwa
+„Kuchnia” jest nazwą prawej części projektu, nie przyznanym przez firmware
+kodem K14. Scentralizowany zapis projektu do prywatnego katalogu HA i
+ewentualna integracja z faktycznym sterowaniem wymagają dalszej
+autoryzacji oraz osobnej kwalifikacji danych nawigacyjnych.
+
+**Ważne:** bez nowego pliku PNG maski tryb pozostaje niedostępny.
+To nie jest błąd ładowania istniejących dwóch archiwalnych map.
+
 ## Weryfikacja offline
 
 Z katalogu głównego repo:
@@ -66,6 +125,9 @@ node --check home_assistant/viomi/native-preview/visual-editor/visual_editor_eng
 node --check home_assistant/viomi/native-preview/visual-editor/visual_editor_ui.js
 node --check home_assistant/viomi/native-preview/visual-editor/viomi_visual_editor.js
 node home_assistant/viomi/native-preview/visual-editor/test_visual_editor.cjs
+node home_assistant/viomi/native-preview/visual-editor/test_native_k_split.cjs
+node home_assistant/viomi/native-preview/visual-editor/test_native_bundle.cjs
+python home_assistant/viomi/native-preview/export_native_masks.py --self-test
 ```
 
 Testy sprawdzają przecięcia i limity geometrii, zmianę nazw,
