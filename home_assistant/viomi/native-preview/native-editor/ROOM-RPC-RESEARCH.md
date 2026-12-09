@@ -1093,3 +1093,18 @@ target; distinguish adjacent code from reached paths and identify
 the process/component responsible for the saved native catalogue.
 No device access, firmware execution, native map or HA configuration
 changes occurred. All device-write and navigation gates remain false.
+
+## 9 December — corrected storage search and bounded consumer follow-up
+
+Added reusable offline `arm_room_rename_consumer.py` with synthetic
+RX/non-executable string fixtures. Unlike the preceding negative
+storage probe, it searches every file-backed PT_LOAD segment, including
+RX. It reports fixed known fragments, RX hit counts, bounded enclosing
+printable-string counts, and capped A32 MOVW/MOVT address-construction
+candidates without exposing the full strings. No reachability or
+storage-path completeness is claimed. The next approved runner will
+apply the same search to both stock binaries. RobotApp-specific
+analysis independently rechecks both dispatch targets, records the
+bounded 0x21d780..0x21d9e8 span and four additional fixed helper/branch
+windows. These are not verified complete functions or an executed
+control-flow trace. Real factory data analysis is still pending.
