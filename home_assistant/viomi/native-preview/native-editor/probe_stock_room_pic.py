@@ -28,6 +28,7 @@ import arm_relative_room_xrefs as relative
 import arm_room_call_windows as calls
 import arm_room_parser_contract as parser_contract
 import arm_room_value_flow as value_flow
+import arm_room_parser_phases as parser_phases
 import probe_stock_room_rpc as stock
 from trace_stock_room_dispatch import ELF32ARM
 
@@ -124,6 +125,41 @@ def inspect_bytes(data:bytes,role:str):
                 "status":"unqualified_native_json_value_flow",
                 "firmware_map_write_authorized":False,
             }
+    native_phases={
+        "status":"not_applicable",
+        "firmware_map_write_authorized":False,
+    }
+    if role=="RobotApp" and native_value_flow.get(
+            "status")=="static_value_and_branch_evidence_collected":
+        try:
+            phase_report=parser_phases.analyze(elf)
+            native_phases={
+                "status":"static_scalar_and_array_phase_evidence_collected",
+                "shared_point_room_call_prefix_count":
+                   phase_report["point_and_room_arrays_common_initial_call_count"],
+                "shared_point_room_call_targets":
+                   phase_report["point_and_room_arrays_common_initial_call_targets"],
+                "scalar_and_array_phase_summaries":{
+                    name:{
+                        "start":phase["start_from_parser"],
+                        "end":phase["end_from_parser"],
+                        "direct_call_count_capped":phase["direct_call_count_capped"],
+                        "first_direct_call_targets":phase["direct_call_targets"][:12],
+                        "immediate_comparisons":
+                           phase["immediate_comparisons"][:12],
+                        "conditional_branch_count":sum(
+                            b["condition"]!=14 for b in phase["branch_candidates"]),
+                    } for name,phase in phase_report["phases"].items()
+                },
+                "type_0_or_1_meaning_verified":False,
+                "array_member_types_verified":False,
+                "firmware_map_write_authorized":False,
+            }
+        except (ValueError,TypeError):
+            native_phases={
+                "status":"unqualified_scalar_or_array_phase_analysis",
+                "firmware_map_write_authorized":False,
+            }
     return {
         "status":"inspected",
         "role":role,
@@ -133,6 +169,7 @@ def inspect_bytes(data:bytes,role:str):
         "arm_direct_call_context":call_context,
         "native_parser_schema_evidence":native_schema,
         "native_parser_value_flow_evidence":native_value_flow,
+        "native_parser_phase_evidence":native_phases,
         "thumb_classification_heuristic":True,
         "control_flow_and_relocations_unverified":True,
         "firmware_native_room_rpc_supported":False,
