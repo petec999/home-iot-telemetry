@@ -12,6 +12,7 @@ import probe_stock_room_pic as stock_pic
 from test_arm_relative_room_xrefs import address_fixture
 from test_arm_room_call_windows import with_dispatch_branches
 from test_arm_room_parser_contract import synthetic_dispatch
+from test_arm_room_value_flow import fixture_with_value_branches
 
 
 class OfflinePicAuditTest(unittest.TestCase):
@@ -49,6 +50,19 @@ class OfflinePicAuditTest(unittest.TestCase):
                       schema["arrange_parser_span"]["known_key_references"])
         self.assertFalse(schema["native_rpc_runtime_dispatch_confirmed"])
         self.assertFalse(schema["firmware_map_write_authorized"])
+        self.assertFalse(record["firmware_native_room_rpc_supported"])
+
+    def test_bounded_native_type_and_array_value_evidence_is_inert(self):
+        record=stock_pic.inspect_bytes(fixture_with_value_branches(),"RobotApp")
+        value=record["native_parser_value_flow_evidence"]
+        self.assertEqual(value["status"],
+                         "static_value_and_branch_evidence_collected")
+        self.assertEqual(value["known_field_count"],6)
+        self.assertEqual(value["json_field_evidence"]["type"]
+                         ["immediate_compares"][0]["immediate"],0)
+        self.assertFalse(value["type_0_or_1_meaning_verified"])
+        self.assertFalse(value["json_value_types_verified"])
+        self.assertFalse(value["firmware_map_write_authorized"])
         self.assertFalse(record["firmware_native_room_rpc_supported"])
 
     def test_both_vendor_roles_read_only_from_previous_squashfs(self):
