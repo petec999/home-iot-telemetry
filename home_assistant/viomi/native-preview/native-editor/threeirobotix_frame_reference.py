@@ -22,13 +22,16 @@ Return values are PRIVATE geometry and must not enter public logs or web UI.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import math
 import re
+import struct
 
 SHA256=re.compile(r"[0-9a-f]{64}\Z")
 SCALE=100.0
 MAX_DIMENSION=16384
 MAX_PIXEL_SIZE=10000
+MAX_BLOCK_BYTES=32*1024*1024
 
 
 class UnqualifiedThreeIRobotixFrame(ValueError):
@@ -84,6 +87,41 @@ def _frame(frame,expected_image_sha256):
          frame.height_pixels*frame.pixel_size<=10**7,
          "Implausible image dimensions or pixel size")
     return frame
+
+
+def frame_from_image_block(block:bytes,*,
+                           expected_block_sha256:str)->ImageFrame:
+    """Read an isolated *3i image block*, NOT an uploaded/deflated map.
+
+    This is based on the public Valetudo PARSE_IMAGE_BLOCK_HEADER layout:
+    bytes 4/8/12/16 are mapId, valid, width, height; floats at 20..36
+    are minX, minY, maxX, maxY, resolution; pixels follow 40-byte header.
+    The `valid` integer's semantics are unproven and do not authorize any
+    room edit. The image block's mapId is not proven the whole map
+    uniqueMapId or native MRPT customer-map ID.
+    """
+    need(type(block) is bytes and
+         40<=len(block)<=MAX_BLOCK_BYTES and
+         type(expected_block_sha256) is str and
+         SHA256.fullmatch(expected_block_sha256) is not None and
+         hashlib.sha256(block).hexdigest()==expected_block_sha256,
+         "Unknown/stale private 3i image block")
+    _unknown,mid,valid,width,height,minx,miny,maxx,maxy,res=(
+        struct.unpack_from("<5I5f",block,0))
+    need(0<mid<=0xffffffff and
+         2<=width<=MAX_DIMENSION and 2<=height<=MAX_DIMENSION and
+         width*height<=MAX_BLOCK_BYTES-40 and
+         len(block)==40+width*height and
+         all(math.isfinite(x) for x in
+             (minx,miny,maxx,maxy,res)) and
+         minx<=maxx and miny<=maxy and
+         res>0,
+         "Unsupported 3i image block dimensions/header")
+    # Match the public JS Math.round(positive resolution * 100).
+    pixel_size=math.floor(res*SCALE+0.5)
+    result=ImageFrame(width,height,pixel_size,expected_block_sha256,mid)
+    _frame(result,expected_block_sha256)
+    return result
 
 
 def _image_point(frame,point):
@@ -145,7 +183,6 @@ def public_summary(line:PrivateReferenceLine)->dict:
     need(type(line) is PrivateReferenceLine and
          line.firmware_map_write_authorized is False and
          line.reference_source_only is True and
-         line.native_customer_map_id_equivalence_verified is False and
          line.native_customer_map_id_equivalence_verified is False and
          line.native_mrpt_to_3i_alignment_verified is False and
          line.stock_v8_point_arr_frame_verified is False and
