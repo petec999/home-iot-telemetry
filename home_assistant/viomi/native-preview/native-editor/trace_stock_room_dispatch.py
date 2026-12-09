@@ -35,6 +35,18 @@ import subprocess
 import probe_stock_room_rpc as stock
 
 FORMAT="viomi-v8-static-room-dispatch-xrefs-v1"
+# Only our own constant parser diagnostics are allowed into the privacy-safe
+# report. Never print unexpected exception strings from vendor binary input.
+SAFE_REASONS={
+    "Only bounded little-endian ELF32 accepted":"unsupported_elf32_identity",
+    "Unexpected ELF machine or layout":"unexpected_elf32_header_layout",
+    "Truncated ELF program or section headers":"truncated_header_tables",
+    "Invalid ELF loaded segment size":"loaded_segment_out_of_bounds",
+    "No ELF loaded segments":"missing_load_segments",
+    "Invalid ELF section bounds":"section_out_of_bounds",
+    "Excessive/invalid native symbol section":"symbol_section_out_of_bounds",
+    "Invalid ELF symbol string table":"symbol_string_table_invalid",
+}
 TOKENS=("arrange_room","rename_room","mapID","roomID","pointArr","roomArr",
         "mapId","roomId")
 METHODS=frozenset(("arrange_room","rename_room"))
@@ -363,6 +375,8 @@ def run():
                     result.append({"role":role,"status":"unsupported_elf_shape",
                                    "elf_header":header,
                                    "exception_type":type(error).__name__,
+                                   "diagnostic_reason":SAFE_REASONS.get(str(error),
+                                        "unclassified_elf_parser_rejection"),
                                    "diagnostic_phase":"ELF32ARM parse / xref"})
         except (ValueError,OSError,subprocess.TimeoutExpired):
             result.append({"status":"offline_image_unqualified"})
