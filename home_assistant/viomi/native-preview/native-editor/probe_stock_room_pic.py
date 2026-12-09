@@ -25,6 +25,7 @@ import shutil
 import subprocess
 
 import arm_relative_room_xrefs as relative
+import arm_room_call_windows as calls
 import probe_stock_room_rpc as stock
 from trace_stock_room_dispatch import ELF32ARM
 
@@ -61,12 +62,45 @@ def inspect_bytes(data:bytes,role:str):
     executable=sum(seg.length for seg in elf.segments if seg.flags&1)
     need(executable<=MAX_EXECUTABLE,"Excessive executable ELF data")
     report=relative.report(elf)
+    call_context={}
+    if role=="RobotApp":
+        all_context=calls.analyze(elf)
+        # Bound actual ELF report: known factory code addresses only.
+        # Full branch/context evidence remains in local memory.
+        for method in ("arrange_room","rename_room","mapID","roomID",
+                       "pointArr","roomArr","map_plan"):
+            entry=all_context["method_context"][method]
+            sites=[]
+            for record in entry["nearby_branch_candidates"][:2]:
+                bls=[b for b in record["a32_branch_context"]
+                     if b["type"] in ("BL","BLX_IMM") and
+                     b["distance_from_string_words"]>=0 and
+                     b["target_inside_same_elf"]]
+                sites.append({
+                    "method_xref_site":record["method_string_xref_site"],
+                    "direct_bl_after_string":[{
+                        "call":b["branch_site"],
+                        "target":b["destination"],
+                        "distance_words":b["distance_from_string_words"],
+                    } for b in bls[:8]],
+                    "conditional_branch_count_after_string":sum(
+                        b["conditional"] for b in
+                        record["a32_branch_context"]
+                        if b["distance_from_string_words"]>=0
+                    ),
+                })
+            call_context[method]={
+                "code_reference_sites":entry["a32_movw_movt_xref_sites"],
+                "bounded_following_calls":sites,
+                "handler_verified":False,
+            }
     return {
         "status":"inspected",
         "role":role,
         "executable_segment_count":sum(bool(seg.flags&1) for seg in elf.segments),
         "executable_bytes":executable,
         "method_evidence":report["token_evidence"],
+        "arm_direct_call_context":call_context,
         "thumb_classification_heuristic":True,
         "control_flow_and_relocations_unverified":True,
         "firmware_native_room_rpc_supported":False,
