@@ -50,6 +50,7 @@ def need(ok,message):
 @dataclass(frozen=True,slots=True)
 class PrivateUpload:
     compressed_source_sha256:str
+    inflated_source_sha256:str
     image_block_sha256:str
     image_frame:image.ImageFrame
     uploaded_unique_map_id:int
@@ -126,7 +127,7 @@ def inspect_decompressed(decoded:bytes,*,expected_inflated_sha256:str,
     need(frame.width_pixels==width and frame.height_pixels==height,
          "Unexpected image frame width/height")
     return PrivateUpload(
-        compressed_source_sha256,block_sha,frame,unique_id,
+        compressed_source_sha256,expected_inflated_sha256,block_sha,frame,unique_id,
         frame.observed_vendor_map_id,flags,image_length,len(decoded),
         frame.observed_vendor_map_id==unique_id,additional)
 
@@ -151,12 +152,34 @@ def public_summary(value:PrivateUpload)->dict:
          value.actual_native_map_identity_verified is False and
          value.actual_3i_mrpt_landmarks_verified is False and
          value.additional_blocks_undecoded is True and
+         type(value.compressed_source_sha256) is str and
+         type(value.inflated_source_sha256) is str and
+         type(value.image_block_sha256) is str and
+         all(image.SHA256.fullmatch(x) is not None for x in
+             (value.compressed_source_sha256,value.inflated_source_sha256,
+              value.image_block_sha256)) and
+         type(value.map_flags) is int and
+         0<=value.map_flags<=0xffff and
+         value.map_flags&REQUIRED_FLAGS==REQUIRED_FLAGS and
+         type(value.uploaded_unique_map_id) is int and
+         0<value.uploaded_unique_map_id<=0xffffffff and
+         type(value.image_header_map_id) is int and
+         0<value.image_header_map_id<=0xffffffff and
          type(value.image_header_id_equals_upload_unique_id) is bool and
          value.image_header_id_equals_upload_unique_id==
             (value.image_header_map_id==value.uploaded_unique_map_id) and
          value.image_frame.observed_vendor_map_id==value.image_header_map_id and
          value.image_frame.source_image_sha256==value.image_block_sha256 and
-         value.additional_blocks_present==bool(value.map_flags&~REQUIRED_FLAGS),
+         type(value.additional_blocks_present) is bool and
+         value.additional_blocks_present==bool(value.map_flags&~REQUIRED_FLAGS) and
+         type(value.image_block_length) is int and
+         value.image_block_length==
+             40+value.image_frame.width_pixels*value.image_frame.height_pixels and
+         type(value.decoded_length) is int and
+         value.decoded_length<=MAX_DECOMPRESSED_BYTES and
+         (value.decoded_length>=IMAGE_BLOCK_OFFSET+value.image_block_length+4
+           if value.additional_blocks_present else
+           value.decoded_length==IMAGE_BLOCK_OFFSET+value.image_block_length),
          "Unexpected 3i upload authority or structural inconsistency")
     image._frame(value.image_frame,value.image_block_sha256)
     return {
