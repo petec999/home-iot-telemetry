@@ -309,6 +309,72 @@ private room-mask split (K11/Kuchnia) remains a diagnostic plan only.
   before a **separately approved** supervised live command. No automatic
   retries of non-idempotent room modifications.
 
+## 09.12.2026 — wartości JSON, gałęzie i granica źródła danych
+
+Zapisany wcześniej autoryzowany, **wyłącznie odczytowy** przebieg
+stock RobotApp przez HA (plan b114720c1beb4011aa8858163dc3e885)
+zakończył się returncode 0, dwa ELF przeanalizowane, zero poleceń do
+robota i zero zmian plików. W wyniku arm_room_value_flow.py:
+
+- Pola mapID, type, roomID i lang mają blisko położone odwołania do
+  wspólnego accessor 0x245690. Ich dalsze przetwarzanie zachodzi
+  we wspólnym bloku; nie można uczciwie przypisać wszystkich
+  późniejszych warunków tylko do lang.
+- Dla pointArr oraz roomArr w kodzie parsera są odrębne ścieżki
+  zawierające ten sam początkowy ciąg wywołań:
+  0x2455c8, 0x1f4364, 0x1ecbfc, 0x1eccac.
+  Potem kolejne operacje/gałęzie nie muszą być jednakowe.
+- W ścieżce pointArr widać porównania/skoki pętli tablic, np.
+  gałąź LE; w roomArr widoczne są oddzielne warunki LE/GE.
+  Bez pełnego śledzenia rejestrów i przetwarzania wyniku nie jest
+  to dowód semantyki JSON, liczby elementów ani tworzenia pokoju.
+- Wynik nie dowodzi, czy stock V8 rozumie type=0 jako połączenie,
+  type=1 jako podział, ani czy mapID jest zgodny z natywną
+  customer_map_list_path.plan.
+
+Nowy arm_room_parser_phases.py rozdziela właściwy wspólny blok
+walidacji pól skalarnych od pętli pointArr i roomArr; nie przypisuje
+kodu wspólnego błędnie do pojedynczego pola lang. Został podłączony
+do prywatnego, read-only analizatora firmware, a sztuczne ARM ELF
+i testy przepływu przeszły GH Actions. **Ten nowy wariant fazowy NIE
+został jeszcze uruchomiony na realnym ELF**: kolejny odczyt został
+zablokowany przez politykę mostka. Nie podejmowano prób obejścia
+blokady. Zatem wszystkie dodatkowe wnioski o fazach pozostają
+syntetyczne, a stare, autentyczne sekwencje czterech wywołań
+pozostają jedyną kwalifikowaną obserwacją runtime-independent.
+
+## 09.12.2026 — map-agnostic line registration, no vendor-frame guess
+
+Dla przyszłych, nowo wczytanych map opracowano dwa nowe, **inertne**
+moduły z testami offline:
+
+- native_frame_registration.py dopasowuje renderowaną mapę do
+  referencyjnej siatki MRPT na podstawie >=4 zgodnych punktów
+  (jednorodna skala, obrót/odbicie, punkt kontrolny spoza pary
+  kalibracyjnej), zawsze związanych z pełnym SHA bazowej mapy.
+  Odrzuca zniekształcenia, niejednoznaczne i niekolinearne próby,
+  nieaktualną mapę i punkty spoza siatki. Pary punktów są na
+  razie wejściem dostarczonym przez zaufany kod; ich faktyczne
+  pochodzenie z rzeczywistego obrazu wymaga dodatkowego sprawdzenia.
+- native_room_intent.py łączy tę rejestrację z już sprawdzonym
+  CCleanRoom↔CAreaGeneration. Oba końce narysowanej linii muszą
+  jednoznacznie pasować do dwóch różnych natywnych punktów granicznych
+  **tego samego wybranego pokoju**, przy zgodnej tożsamości mapy.
+  Dopiero wtedy powstaje prywatny, niewysyłający kandydat
+  arrange_room. Brak podziału natywnych obszarów / firmware write.
+
+Testy na sztucznym, ale rzeczywistym formacie MRPT przechodzą także
+przy zmianie map SHA, niewłaściwym pokoju, granicy i błędzie ramki
+końcowej. Pliki źródłowe w PR są tylko publicznym kodem testowym,
+żadnych prywatnych współrzędnych domu lub binariów urządzenia.
+
+**Wciąż niezweryfikowane**: pochodzenie sparowanych punktów obrazu,
+układ współrzędnych vendor pointArr, semantyka wartości type,
+powiązanie mapID z aktywnym customer map, reakcja robota na polecenie
+i trwałość nowego pokoju. Dla każdej nowej mapy potrzebne będzie
+ponowne rozpoznanie map identity i źródeł punktów.
+Brak uzasadnienia do wysyłania RPC lub modyfikowania zapisanych map.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
