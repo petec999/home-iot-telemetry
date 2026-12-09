@@ -1,0 +1,101 @@
+# Viomi native room edits: room-management RPC evidence (09.12.2026)
+
+**Goal:** real changes in the robot's EXISTING saved map, for any newly
+loaded map whose identity and firmware are supported. This is NOT a
+Home Assistant zone-cleaning workaround or a PNG overlay.
+
+## Significant new evidence: use the firmware's own room-edit API if supported
+
+Sources read as research; none has been called on the owner's V8:
+
+1. The historic recorded **Viomi V7** local/cloud MiIO request for a
+   native split is method arrange_room, with an object containing lang,
+   mapID, pointArr, roomID, type=1. The pointArr holds two endpoints
+   encoded as x_y strings, and another captured arrange_room type=0
+   joins room IDs. rename_room is a separate array-form method.
+   Evidence: https://github.com/Hypfer/Valetudo/issues/570
+   (comment by rumpeltux, 2020-08-17).
+2. Current public Valetudo ViomiMapSegmentEditCapability.js implements
+   splitSegment and joinSegments using sendCommand("arrange_room", ...).
+   It uses camel-case mapId and roomId, pointArr [[1,pA,pB]], type=1
+   for split and type=0 for join. A separate ViomiMapSegmentRenameCapability
+   sends rename_room with array [mapID,1,segmentID,name].
+   The code intentionally requests a new map poll after each write.
+   Source, examined blob SHA1 a6f9693d89c760a6d46329c5caaf0766d6223047:
+   https://github.com/Hypfer/Valetudo/blob/master/backend/lib/robots/viomi/capabilities/ViomiMapSegmentEditCapability.js
+   ViomiValetudoRobot source blob SHA1
+   326e95887cde8afe6f9eddae7432f33ba09491a2.
+3. Valetudo's ThreeIRobotixMapParser uses a specific image-to-vendor
+   coordinate conversion, not the PNG raw pixel coordinates.
+   Code blob SHA1 78da33d692b0873e4d6a68eaa1f00f73f8b8959e:
+   https://github.com/Hypfer/Valetudo/blob/master/backend/lib/robots/3irobotix/ThreeIRobotixMapParser.js
+4. Public Xiaomi MiOT descriptions of later Viomi models list native
+   split-room / merge-room and metre-scale endpoints. This supports
+   the general concept but is NOT proof that those SIIDs/AIIDs apply to V8.
+   Example: https://home.miot-spec.com/spec/viomi.vacuum.v48
+5. The public Viomi V8 MIoT spec declares only basic vacuum and battery
+   services, no map-edit MIoT action:
+   https://home.miot-spec.com/spec/viomi.vacuum.v8
+   The Python-miio Viomi API documents its area editor as MISSING,
+   while allowing get_maps/get_rooms and generic raw_command:
+   https://python-miio.readthedocs.io/en/latest/api/miio.integrations.viomi.vacuum.viomivacuum.html
+6. Historical first-hand 2020 V8 owner report describes actually using
+   the Mi Home UI room-split feature (with wall-to-wall and room-size
+   constraints), not a captured V8 JSON wire request:
+   https://miuipolska.pl/forum/topic/46920-styj02ym-nowy-robot-mija-2019/page/17
+
+## Critical distinctions; do not infer missing contracts
+
+- The captured Viomi V7 and current Valetudo RPC objects differ in key
+  capitalization (mapID/roomID vs mapId/roomId). V8's **actual accepted
+  case and parameters are NOT independently verified** here.
+- Native customer-map ID, source scheme ID, cloud map image ID and
+  Valetudo's ephemeral vendorMapId may differ. Never substitute one
+  without an independently matched same-map reference.
+- User-saved PNG-cut endpoints at (about 231,148)-(231,183) are image
+  pixels and CANNOT be placed directly into vendor pointArr. Do not
+  calibrate from a preview legend/crop without proving scale, offsets
+  and y direction using multiple verified native anchors.
+- The GUI's "K11" is a candidate diagnostic mask label, NOT proven
+  to be the native room ID to pass in the command. From authentic
+  archives we have independently established eight room↔area matches,
+  but not yet associated the saved PNG cut with one native room's
+  command frame.
+- The firmware may reject a split whose line does not cross the
+  entire physical room boundary or results in a region too small.
+  Never interpret a return value alone as successful map persistence.
+- Binary files CSchemeData and CCustomerMapList are already proven
+  *byte-exact no-op* on both saved floors; that remains valuable for
+  strict readback/backup and offline changed-map diff, regardless of
+  whether native RPC edits are supported on this firmware.
+
+## Concrete safer implementation path
+
+1. **Non-mutating capability evidence:** inspect existing V8 firmware
+   and/or exact Mi Home plugin offline for room-edit method name,
+   dispatch, exact map ID and line coordinate contract. Do not send
+   guessed mutating commands just to discover whether they exist.
+2. **Read-only map crosscheck:** correlate native room ID, active map ID,
+   the Mi Home/Valetudo vendor map frame and saved native occupancy
+   frame. Anchor points, room polygons and source map SHA must agree.
+3. **Offline serializer:** build a strictly bounded, versioned
+   *proposed* split intent (map identity, native room ID, 2 metric
+   endpoints, requested name, expected original snapshot), with a
+   preview of V7 and current Valetudo wire shapes. Mark it
+   RPC_PROFILE_UNCONFIRMED and device_write_authorized=false.
+   NEVER install an arbitrary raw-command UI.
+4. **Read-back verifier:** compare independently captured before/after
+   native room IDs, areas, doors, customer plans and source map grids;
+   confirm one new native room, correct geometry, unchanged other maps,
+   unchanged restrictions, and consistent persisted archive after
+   a controlled map reload.
+5. **Explicit supervised hardware test only after profile qualification:**
+   separate user approval, docked robot, complete native archive backup,
+   verified rollback and physical supervision. No automatic retries of
+   non-idempotent room modifications. No other map, floor selection or
+   robot motion commands.
+
+**Current status:** native RPC on V8 = UNQUALIFIED; native binary write to
+device = UNQUALIFIED; all tools introduced for this milestone are
+inert/read-only. Source URLs are public; no household map details
+or hardware credentials have been committed.
