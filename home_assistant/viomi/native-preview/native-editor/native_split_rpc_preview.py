@@ -16,8 +16,11 @@ Caller identifies ANY map by native ID + immutable SHA and ANY existing
 native room by CCleanRoom.field_4, then selects TWO existing boundary poses.
 The exact room↔area anchor and native-grid reference frame are verified.
 
-The proposed payload contains PRIVATE map ID, room ID and metric line
-coordinates; NEVER log/commit it or expose in public /config/www.
+The proposed sample shape contains PRIVATE native map ID, room ID and MRPT
+metric line coordinates; NEVER log/commit it or expose in public /config/www.
+Its coordinates are NOT qualified for the vendor pointArr frame. The actual
+3iRobotix/Valetudo transform is deliberately handled in an independent
+source-bound offline module and MUST NOT be inferred from native MRPT poses.
 No robot, network, HA, shell, file, MQTT or write API exists in this module.
 A resulting payload MUST NEVER be interpreted as permission to send it.
 """
@@ -79,6 +82,10 @@ class PrivatePreview:
     sample_wire_method:str
     sample_wire_payload:dict
     sample_wire_profile:str
+    # These are inert REFERENCE-only values, not verified vendor pointArr.
+    wire_coordinate_source_is_mrpt_metric_unverified:bool=True
+    sample_map_id_is_native_customer_id_only:bool=True
+    stock_v8_point_arr_frame_verified:bool=False
     has_proven_v8_rpc_support:bool=False
     has_proven_vendor_map_id_equivalence:bool=False
     has_proven_cut_to_true_room_geometry:bool=False
@@ -158,9 +165,11 @@ def preview(files:Mapping[str,bytes],native_map_id:int,room_id:int,
             "roomId":room_id,
             "type":1,
         }
-    # Intentionally NO send()/execute()/write(); V8 request KEY NAMES
-    # are corroborated statically, but value types, vendor map ID equality,
-    # command semantics, coordinate transforms and persistence are unproven.
+    # WARNING: These are structurally analogous, NON-SENDABLE sample objects.
+    # Their coordinates come from MRPT POSE and their map ID comes from the
+    # native customer map. Those sources are NOT verified to equal the 3i
+    # uploaded-map frame / vendorMapId used by Valetudo or the stock V8 RPC.
+    # No send()/execute()/write() capability exists in this module.
     return PrivatePreview(
         map_id=native_map_id,
         source_room_id=room_id,
@@ -176,8 +185,12 @@ def preview(files:Mapping[str,bytes],native_map_id:int,room_id:int,
 
 def public_report(value:PrivatePreview)->dict:
     need(type(value) is PrivatePreview and
-         not value.firmware_write_authorized and value.no_device_commands,
-         "Unexpected preview authority")
+         value.firmware_write_authorized is False and
+         value.no_device_commands is True and
+         value.wire_coordinate_source_is_mrpt_metric_unverified is True and
+         value.sample_map_id_is_native_customer_id_only is True and
+         value.stock_v8_point_arr_frame_verified is False,
+         "Unexpected preview authority or frame equivalence")
     return {
         "format":"viomi-native-rpc-candidate-preview-v1",
         "source_native_map_identity_matched":True,
@@ -189,6 +202,9 @@ def public_report(value:PrivatePreview)->dict:
             value.sample_wire_profile==WIRE_V8_STATIC),
         "rpc_confirmed_on_v8":False,
         "vendor_map_id_correspondence_confirmed":False,
+        "sample_metric_coordinates_are_not_proven_vendor_point_arr":True,
+        "sample_native_customer_map_id_is_not_proven_vendor_map_id":True,
+        "stock_v8_point_arr_frame_verified":False,
         "preview_png_to_native_coordinate_registration_confirmed":False,
         "true_room_split_geometry_confirmed":False,
         "firmware_map_write_authorized":False,
