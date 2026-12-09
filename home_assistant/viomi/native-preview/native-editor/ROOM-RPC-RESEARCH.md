@@ -762,6 +762,56 @@ room creation, physical wall restrictions, or persistent room edits.
 `firmware_map_write_authorized` stays FALSE. The authentic raw 3i
 uploaded map has not been captured in this work session.
 
+## 09.12.2026 — end-to-end OFFLINE MRPT/3i research gate
+
+The new `native_3i_readiness.py` (with
+`test_native_3i_readiness.py`) wires together the independent,
+immutable-source, **read-only** checks for:
+
+1. Native stock `CCleanRoom`/`CAreaGeneration` correspondence on one
+   byte-verified native MRPT scheme, with a matching saved customer-map
+   identity.
+2. A separately SHA-pinned raw 3i uploaded-map binary, its structural
+   block inventory and candidate named-segment table.
+3. Only the *numeric* room-ID overlap between the native and 3i
+   sources, without assuming matching numbers denote the same room.
+4. The verified source-image candidate raster topology.
+5. An optional private, source-image-only cut simulation requiring
+   two coherent regions under both 4- and 8-neighbor connectivity.
+
+The public readiness summary retains no household map IDs, room IDs,
+names, source hashes, line coordinates, raw pixels or geometry. All
+identity/authorization gates remain explicitly **FALSE**, even when
+synthetic tests pass: authentic 3i capture provenance, equality of a
+3i uploaded `uniqueMapId` and native customer map ID, same physical
+active floor, native↔3i landmark registration, original stock V8
+`type`/`pointArr` semantics, and device persistence/rollback.
+
+The source and unit tests have no robot controls, filesystem writes,
+network calls or HA mutation. A valid *offline simulation* cannot be
+promoted to `arrange_room` or to a native map writer, even by setting
+metadata flags manually. GitHub CI checks stale IDs, changed payloads,
+invalid/incomplete cut inputs, and forged write authority.
+
+### Live reference-unit state separately observed, 09.12.2026
+
+A non-mutating HA entity read found the local Viomi vacuum docked with
+battery at 100%, but `sensor.viomi_v8_local_current_map_id` was
+`unknown`, the Floor Control state had `review=1`,
+`busy=0`, `pending=0`, and no confirmed floor. Its message reported
+an incomplete map. **This is current-state diagnostic evidence, not
+evidence of a raw 3i uploaded-map capture**. No robot commands or
+floor selection were issued as part of this check.
+
+### Next evidence, not permission to bypass safeguards
+
+The first truly new hardware-data gate requires an authentic,
+read-only, same-source 3i uploaded-map capture from a permitted owner
+workflow. Only after independent source provenance, map identity and
+landmark registration are established would it make sense to qualify
+the exact stock V8 RPC request and persistence behavior.
+Existing Floor Control and navigation locks must remain active.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
