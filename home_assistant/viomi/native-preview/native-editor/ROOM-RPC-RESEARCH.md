@@ -566,6 +566,45 @@ This improves readiness for a future *authorized read-only*
 3i-map capture; it does not claim that such a real capture has
 occurred, nor does it permit firmware writes or `arrange_room`.
 
+## 09.12.2026 — bounded inspection of an entire compressed 3i upload prefix
+
+New `threeirobotix_upload_probe.py` / `test_threeirobotix_upload_probe.py`
+support inspecting a **previously captured** raw 3iRobotix zlib upload in
+memory, without any HA/robot interface or disk I/O. The parser is built
+against the pinned public Valetudo `ThreeIRobotixMapParser.js`
+(`PREPROCESS`, `PARSE_FLAGS`, `BUILD_BLOCK_INDEX`, and the image
+block header). It accepts only the 3i status/image *prefix*:
+
+- It requires the caller's SHA-256 of the entire compressed source,
+  at most 16 MiB compressed and at most 32 MiB inflated, a complete
+  zlib stream, no appended compressed bytes, and no decompression overflow.
+- It requires 16-bit flags containing status bit 1 and image bit 2,
+  a positive upload `uniqueMapId` at offset 4 and its repeated
+  little-endian bytes at the first image-block boundary after the known
+  48-byte status record.
+- It verifies the image block's 40-byte header, byte-exact pixel count,
+  its own independent SHA-256, width/height/resolution limits, and
+  image header `mapId`. ID equality between the two 3i fields is
+  *observational only*. No native customer-map equivalence follows.
+- It supports recognizing additional flags only if the next block
+  starts at the computed image boundary with a repeated upload ID.
+  Extra blocks remain uninterpreted; the tool intentionally **cannot
+  claim it decoded the full uploaded map**.
+
+Tests reject malformed flags, changed source bytes, incorrect block
+starts, truncated payloads, zlib trailing garbage, oversize expansion,
+fabricated evidence flags and stale checksums. The public summary
+omits raw bytes, map IDs, geometry and SHA values. It cannot emit
+an `arrange_room` command, edit an image or change the device.
+
+**Evidence boundary:** no authentic raw 3i uploaded-map zlib stream
+has yet been obtained for this research iteration. A cloud-rendered
+Home Assistant `image.*` entity is not interchangeable with that raw
+3i binary stream, and a stock RobotApp ELF is a different artifact.
+Synthetic parser tests do not establish device runtime support.
+Current native floor identity uncertainty and all room-edit/navigation
+guards remain in force.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
