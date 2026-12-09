@@ -344,6 +344,9 @@ class ViomiVisualEditor extends HTMLElement {
       }catch(err){
         this.nativeStatus("Zapis odrzucony: "+err.message,true);
       }
+      // Private HA PNG is an optional remote read: no new write endpoint
+      // and no silent overwrite of a divergent browser-local project.
+      await this.loadNativeShared(floor,source,this._native[floor]);
     }catch(err){
       this.nativeStatus("Nie można odczytać istniejących K/U: "+err.message+
         ". Maska musi zostać osobno wyeksportowana z archiwum do prywatnych Mediów HA.",true);
@@ -351,6 +354,63 @@ class ViomiVisualEditor extends HTMLElement {
       if(fetched)URL.revokeObjectURL(fetched.url);
       this.$("native-load").disabled=false;
       this.render();
+    }
+  }
+  async loadNativeShared(floor,source,mask){
+    if(!mask||floor!==this._floor)return;
+    const filename="saved-"+floor+"-native-plan-"+source.slice(0,16)+".png";
+    let fetched;
+    this._nativeShared[floor]=null;
+    try{
+      fetched=await this.readMedia(filename);
+      const carrier=new Uint8Array(await fetched.blob.arrayBuffer());
+      const verified=PlanMedia.verify(carrier,{
+        floor,imageSha:source,maskSha:mask.maskSha,
+        Native,Engine,labels:mask.labels,w:mask.w,h:mask.h
+      });
+      if(floor!==this._floor||source!==this._data.floors[floor].image_sha256)
+        return;
+      this._nativeShared[floor]=verified;
+      const local=this._nativePlans[floor];
+      if(!local||JSON.stringify(local)===JSON.stringify(verified.doc)){
+        this._nativePlans[floor]=verified.doc;
+        this._nativePreview[floor]=verified.split;
+        this._nativeCode=verified.doc.source_code;
+        this.$("native-name").value=verified.doc.right_name;
+        this.nativeStatus("Odtworzono trwały prywatny plan "+verified.doc.source_code+
+          " / "+verified.doc.right_name+" z HA. Zgodny z maską i mapą.");
+      }else{
+        this.nativeStatus("Uwaga: zapis w HA różni się od lokalnego. "+
+          "Lokalny podział pozostał bez zmian. Użyj „Wczytaj zapis HA” tylko jeśli "+
+          "chcesz zastąpić lokalny projekt.",true);
+      }
+    }catch(err){
+      const reason=String(err?.message||err);
+      // A new installation legitimately has no shared plan yet.
+      if(!/404|not found|not_found|not exist|nie znalezion|does not exist/i.test(reason))
+        this.nativeStatus("Odrzucono prywatny zapis z HA: "+reason,true);
+    }finally{
+      if(fetched)URL.revokeObjectURL(fetched.url);
+      this.render();
+    }
+  }
+  adoptNativeShared(){
+    const floor=this._floor,source=this._data.floors?.[floor]?.image_sha256;
+    const shared=this._nativeShared[floor],mask=this._native[floor];
+    if(!source||!shared||!mask){this.nativeStatus("Nie ma planu HA do odtworzenia",true);return;}
+    try{
+      const split=Native.verifyPlan(shared.doc,{floor,imageSha:source,
+        maskSha:mask.maskSha,labels:mask.labels,w:mask.w,h:mask.h});
+      localStorage.setItem(this.nativeKey(floor),JSON.stringify(shared.doc));
+      this._nativePlans[floor]=shared.doc;
+      this._nativePreview[floor]=split;
+      this._nativeCode=shared.doc.source_code;
+      this.$("native-name").value=shared.doc.right_name;
+      this.nativeStatus("Wczytano sprawdzony plan "+shared.doc.source_code+
+        " / "+shared.doc.right_name+" z prywatnego zapisu HA.");
+      this.render();
+    }catch(err){
+      this.nativeStatus("Plan HA nie może zastąpić lokalnego: "+err.message,true);
     }
   }
   nativePixel(p,mask){
