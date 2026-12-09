@@ -14,6 +14,7 @@ from test_arm_room_call_windows import with_dispatch_branches
 from test_arm_room_parser_contract import synthetic_dispatch
 from test_arm_room_value_flow import fixture_with_value_branches
 from test_arm_room_parser_phases import fixture_phases
+from test_arm_room_type_trace import _fixture as type_trace_fixture
 
 
 class OfflinePicAuditTest(unittest.TestCase):
@@ -92,6 +93,20 @@ class OfflinePicAuditTest(unittest.TestCase):
         self.assertFalse(phase["type_0_or_1_meaning_verified"])
         self.assertFalse(phase["firmware_map_write_authorized"])
         self.assertFalse(record["firmware_native_room_rpc_supported"])
+
+    def test_type_return_prefix_in_firmware_probe_never_authorizes_rpc(self):
+        record=stock_pic.inspect_bytes(type_trace_fixture(),"RobotApp")
+        result=record["native_type_return_prefix_evidence"]
+        self.assertEqual(result["status"],"bounded_type_return_prefix_examined")
+        candidates=result["type_return_to_compare_candidates"]
+        self.assertEqual(len(candidates),1)
+        self.assertEqual(candidates[0]["immediate"],1)
+        self.assertEqual(candidates[0]["branch_condition"],"NE")
+        self.assertFalse(result["source_is_numeric_type_verified"])
+        self.assertFalse(result["type_0_or_1_meaning_verified"])
+        self.assertFalse(result["firmware_map_write_authorized"])
+        self.assertFalse(record["firmware_native_room_rpc_supported"])
+        self.assertEqual(record["robot_commands"],0)
 
     def test_both_vendor_roles_read_only_from_previous_squashfs(self):
         with tempfile.TemporaryDirectory() as tmp:
