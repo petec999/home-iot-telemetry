@@ -201,6 +201,106 @@ Even if the parser is identified, firmware request key casing, map ID,
 coordinate transform, room size/boundary checks and transactional
 readback must be independently qualified before live split permission.
 
+## 09.12.2026 — authentic stock V8 PIC + call graph + parser keys
+
+Three successive **READ-ONLY** runs on the one already stored official
+3.5.3_0017 image succeeded, with explicit room-edit authorization always FALSE.
+Neither HA configuration nor robot maps/files were changed; firmware was NOT
+executed and no command was sent to the vacuum.
+
+### 1. ARM PIC method-to-code xrefs, confirmed on actual ELF
+
+The earlier absolute-pointer scanner returned zero because this RobotApp
+constructs string addresses with A32 MOVW/MOVT. The new
+arm_relative_room_xrefs.py recognized one MOVW/MOVT xref per known token:
+
+| Token | Factory RobotApp code site |
+| --- | --- |
+| arrange_room | 0x3853b0 |
+| rename_room | 0x3853f0 |
+| mapID | 0x38a928 |
+| roomID | 0x38a958 |
+| type | 0x38a940 (seen in parser range; see phase 3) |
+| lang | 0x38a970 (seen in parser range; see phase 3) |
+| pointArr | 0x38adc8 |
+| roomArr | 0x38b20c |
+
+The remaining A32 ADR/LDR+PC and heuristic Thumb candidate forms returned
+zero on these exact tokens. All results came from actual stock code and
+previously verified C-strings, **not** from private map archives.
+
+### 2. Dispatcher BL calls, calibrated by known map_plan control
+
+arm_room_call_windows.py independently decoded nearby A32 BL targets
+for each confirmed MOVW/MOVT string load. The map_plan dispatch case
+matches earlier stock 0017 static reverse engineering:
+
+| Command | String site | String comparator BL | Candidate parser BL | Target |
+| --- | --- | --- | --- | --- |
+| map_plan (control) | 0x3852b0 | 0x3852bc | 0x3852e0 | 0x389cf4 |
+| arrange_room | 0x3853b0 | 0x3853bc | 0x3853e0 | 0x38a8e0 |
+| rename_room | 0x3853f0 | 0x3853fc | 0x385420 | 0x38b810 |
+
+All three compare against the **same** ELF-internal routine, and all three
+show the same relative call offsets. This provides **strong static
+dispatcher-to-parser evidence**, though we have not traced a real command
+through runtime state or checked firmware save/reload behavior.
+
+### 3. Exact JSON keys within the candidate arrange_room parser
+
+arm_room_parser_contract.py cross-checks the three parser entrypoints
+and the known map_plan case. It searches the bounded interval from
+0x38a8e0 (candidate arrange_room parser entry) to 0x38b810
+(candidate next parser entry). This is an upper bound, not a fully
+reconstructed C++ function extent.
+
+Inside this interval, each of these **exact** key names has one
+MOVW/MOVT-to-C-string code reference:
+
+| Key | Offset from candidate parser entry |
+| --- | --- |
+| mapID | +0x48 |
+| type | +0x60 |
+| roomID | +0x78 |
+| lang | +0x90 |
+| pointArr | +0x4e8 |
+| roomArr | +0x92c |
+
+This confirms the **parser's field-name casing** in stock V8, aligned
+with the historic Viomi V7 capture. It does NOT, by itself, prove
+Json value types, field optionality, the legal enumeration of type,
+which mapID is expected (native catalogue vs cloud frame),
+allowed point ranges, internal message type, or resulting persistence.
+
+### Consequent, safe code change
+
+native_split_rpc_preview.py now defaults to a dedicated
+V8-0017 *static-key* profile using mapID, roomID, type, lang and
+pointArr. Older V7/Valetudo variants remain optional research profiles.
+The preview has NO send/execute capability and explicitly continues
+to report:
+native_edit_supported=false,
+vendor_map_id_correspondence_confirmed=false,
+true_room_split_geometry_confirmed=false,
+firmware_map_write_authorized=false.
+
+Test suites validate synthetic ELF method-to-call links, bounded JSON-key
+correlation, stale map rejection and both casing variants in CI. The
+private room-mask split (K11/Kuchnia) remains a diagnostic plan only.
+
+### Next qualification gates before any device write
+
+- Independently trace type-based split vs join branches and complete
+  JSON value types, bounds, native message dispatch and error results.
+- Establish identity equivalence between the selected native customer
+  map and the mapID expected by RobotApp. Do not equate the cloud map
+  object ID or static preview SHA with a navigation map ID.
+- Calibrate the actual Viomi pointArr reference frame against the
+  archived native grid and real room boundary, not the rendered PNG.
+- Verify backout, native persistence, all other maps and virtual walls,
+  before a **separately approved** supervised live command. No automatic
+  retries of non-idempotent room modifications.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
