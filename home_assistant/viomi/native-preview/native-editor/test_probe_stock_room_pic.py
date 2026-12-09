@@ -76,6 +76,19 @@ class OfflinePicAuditTest(unittest.TestCase):
                          ["0x1130","0x1140","0x1150","0x1160"])
         self.assertEqual(set(phase["scalar_and_array_phase_summaries"]),
                          {"after_four_scalar_keys","pointArr","roomArr"})
+        self.assertTrue(phase["array_call_trace_comparison_complete"])
+        self.assertTrue(phase["cross_phase_branch_candidate_scan_complete"])
+        self.assertIn({
+            "source_phase":"after_four_scalar_keys",
+            "destination_phase":"pointArr",
+            "branch_offset_from_parser":"0x64",
+            "target_offset_from_parser":"0xa0",
+            "branch_condition":"NE",
+            "adjacent_unconditional_compare":{"operator":"CMP","immediate":0},
+            "type_value_proven_as_branch_operand":False,
+            "branch_reachability_verified":False,
+        },phase["candidate_cross_phase_branches"])
+        self.assertFalse(phase["type_value_to_route_dataflow_verified"])
         self.assertFalse(phase["type_0_or_1_meaning_verified"])
         self.assertFalse(phase["firmware_map_write_authorized"])
         self.assertFalse(record["firmware_native_room_rpc_supported"])
