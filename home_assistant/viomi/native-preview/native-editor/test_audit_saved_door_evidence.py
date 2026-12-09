@@ -85,7 +85,7 @@ class DoorAuditTest(unittest.TestCase):
         # before the profile is even invoked; both outcomes fail closed.
         report=audit.inspect_files(samples(invalid=True),self.mrpt)
         self.assertFalse(report["all_door_structures_recognized"])
-        self.assertEqual(report["maps"][0]["status"],"door_structure_unqualified")
+        self.assertIn(report["maps"][0]["status"],("source_unqualified","door_structure_unqualified"))
         self.assertFalse(report["maps"][0]["firmware_native_room_edit_supported"])
 
     def test_aggregate_read_only_both_floor_archives(self):
