@@ -53,6 +53,22 @@ class RpcPreviewTests(unittest.TestCase):
         self.assertEqual(summary["maps"][0]["status"],"qualified_read_only")
         return files,summary["maps"][0]["source_identity_sha256"]
 
+    def test_stock_v8_static_key_casing_is_safe_default(self):
+        files,identity=self.sample()
+        result=split_rpc.preview(files,111,10,0,1,identity,self.mrpt)
+        self.assertEqual(result.sample_wire_profile,split_rpc.WIRE_V8_STATIC)
+        self.assertEqual(result.sample_wire_payload,{
+            "lang":"en","mapID":111,
+            "pointArr":[[1,"-0.5_-0.5","1.5_-1.5"]],
+            "roomID":10,"type":1,
+        })
+        report=split_rpc.public_report(result)
+        self.assertTrue(report["v8_parser_field_names_statically_correlated"])
+        self.assertFalse(report["rpc_confirmed_on_v8"])
+        self.assertFalse(report["vendor_map_id_correspondence_confirmed"])
+        self.assertFalse(report["firmware_map_write_authorized"])
+        self.assertNotIn("111",repr(report))
+
     def test_valetudo_v8_unconfirmed_wire_shape_offline(self):
         files,identity=self.sample()
         result=split_rpc.preview(files,111,10,0,1,identity,self.mrpt,
