@@ -98,7 +98,7 @@ class MenuPlanTests(unittest.TestCase):
     def test_all_new_cards_are_display_or_navigation_only(self):
         plan=p.plan(self.data)
         import json
-        ui=json.dumps(plan["dashboard"],sort_keys=True)
+        ui=json.dumps(plan["dashboard"],sort_keys=True,ensure_ascii=False)
         for keyword in (
             "perform-action","call-service","vacuum.start",
             "vacuum.send_command","shell_command","input_text.set_value",
