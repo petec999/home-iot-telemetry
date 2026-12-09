@@ -114,3 +114,24 @@ changes occurred. Next useful evidence is an independent current,
 same-snapshot native/cloud correspondence and region-level overlap
 rather than another fit to these same three anchor points. Keep
 household IDs, coordinates, names and map hashes private.
+
+## 9 December — candidate room-area overlap, not just anchors
+
+The new offline region-overlap audit reconstructs candidate native
+interiors with existing packed CAreaGeneration boundaries and corroborated
+room seeds (same signed occupancy convention as the existing native room
+mask tool). No gaps are closed and no cloud room labels are used to create
+native masks. Shared seed components, boundary/pose disagreement, unstable
+strong-to-weak interior membership and insufficient input are refused.
+
+Compare entire region pixel sets at the two original occupancy-only fits
+(16/32), without a new room-label fit. The overlap matrix retains complete
+native and cloud denominators, including unmatched pixels outside the
+other map. Public counts show substantial splits/merges (10% experimental
+share), bidirectional coverage, mean/min best Jaccard, and reciprocal unique
+best matches meeting 70% coverage in both directions. Counts of those
+matches stable across both thresholds are also reported. Neither these
+thresholds nor the previously observed anchor agreement constitute verified
+room identities. All existing physical-map, navigation and write gates
+stay false. This is a new synthetic-tested diagnostic; the historical
+local-data execution is a separately approved step.
