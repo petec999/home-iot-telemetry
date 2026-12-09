@@ -38,7 +38,8 @@ class SegmentRasterTests(unittest.TestCase):
         self.assertEqual(value.name_table_segment_ids,(10,11))
         self.assertTrue(record.present_in_name_table)
         report=raster.public_summary(value)
-        self.assertEqual(report["pixel_count"],200)
+        self.assertTrue(report["all_source_pixels_accounted_for"])
+        self.assertNotIn("pixel_count",report)
         self.assertEqual(report["raster_segment_count"],1)
         self.assertEqual(report["segment_name_table_count"],2)
         self.assertEqual(report["raster_segments_with_name_record_count"],1)
@@ -59,7 +60,8 @@ class SegmentRasterTests(unittest.TestCase):
         self.assertEqual(value.segment_records[0].pixel_count,50)
         self.assertEqual(value.segment_records[0].active_pixel_count,1)
         report=raster.public_summary(value)
-        self.assertEqual(report["active_flagged_segment_pixel_count"],1)
+        self.assertTrue(report["source_valetudo_active_flag_observed"])
+        self.assertNotIn("active_flagged_segment_pixel_count",report)
         # Another raw pixel 22 makes a candidate not in the name table.
         changed[92+7]=22
         next_value=read(bytes(changed))
