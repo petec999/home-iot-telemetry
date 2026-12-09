@@ -149,7 +149,7 @@ def public_summary(value:PrivateRasterEvidence)->dict:
                        value.source_image_block_sha256)) and
          type(value.segment_records) is tuple and
          type(value.name_table_segment_ids) is tuple and
-         0<len(value.name_table_segment_ids)<=255 and
+         len(value.name_table_segment_ids)<=255 and
          tuple(sorted(set(value.name_table_segment_ids)))==
              value.name_table_segment_ids and
          all(type(x) is int and 0<=x<=255
