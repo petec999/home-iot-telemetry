@@ -1163,3 +1163,44 @@ request. The component containing the relevant literals is now
 located; actual write call flow, map/room identity, accepted request
 semantics and persistence are still unverified. All write/navigation
 interlocks remain false.
+
+## 9 December — everest-server storage references and selector correlation
+
+The individually approved, SHA-verified offline job completed with
+returncode 0. No firmware execution, native map or HA configuration
+changes, or robot commands occurred.
+
+All three previously discovered path-string reference sites were
+reverified and their bounded instruction windows inspected:
+- Catalogue at 0x24cf40: nearby direct calls to 0x24b564,
+  0x207190, 0x20593c and 0x205bb8. A similar call sequence follows
+  in the same window. These may assemble strings or paths; none is
+  independently qualified as a file write.
+- Scheme at 0x24eba0: direct calls include 0x206e60, 0x256884
+  and 0x2b9edc, with loop/branch candidates.
+- Scheme at 0x255b54: calls include 0x207190 and 0x20593c,
+  also observed near the catalogue reference, followed by
+  0x6a854c, 0x20716c and 0x2b5f28. The latter path merits
+  further bounded inspection. Shared callees alone do not prove
+  serialization or save semantics.
+
+The ELF decoder exposed zero defined symbols/functions in
+everest-server; no reliable symbolic function names can be assigned
+from that evidence. The bounded selector scan found two A32 loads
+of 0x1ce and one adjacent equality-branch candidate, at 0x2af0f4
+leading to 0x2af718. The target's first 96 bytes include a call
+to 0x206e9c at 0x2af730, object/record-related memory accesses
+and a backward conditional branch at 0x2af774 to 0x2af750.
+No 0x1107 load was observed by the implemented MOV/MOVW pattern.
+The 0x1ce result corroborates the earlier RobotApp constant
+mapping and identifies a concrete next receiver candidate, but
+does not establish the intervening IPC transport or a reached
+rename handler.
+
+Next concentrate on the 0x2af718 case: establish its bounded
+control-flow and downstream calls, then correlate its decoded
+record fields against the already understood native room/catalogue
+structures. Separately qualify the actual catalogue persistence
+routine. Avoid treating the shared string helpers or selector
+constant alone as a proven save path. No device write or navigation
+permission follows from this audit.
