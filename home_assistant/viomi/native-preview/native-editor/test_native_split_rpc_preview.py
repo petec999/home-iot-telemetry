@@ -66,6 +66,9 @@ class RpcPreviewTests(unittest.TestCase):
         self.assertTrue(report["v8_parser_field_names_statically_correlated"])
         self.assertFalse(report["rpc_confirmed_on_v8"])
         self.assertFalse(report["vendor_map_id_correspondence_confirmed"])
+        self.assertTrue(report["sample_metric_coordinates_are_not_proven_vendor_point_arr"])
+        self.assertTrue(report["sample_native_customer_map_id_is_not_proven_vendor_map_id"])
+        self.assertFalse(report["stock_v8_point_arr_frame_verified"])
         self.assertFalse(report["firmware_map_write_authorized"])
         self.assertNotIn("111",repr(report))
 
@@ -111,6 +114,17 @@ class RpcPreviewTests(unittest.TestCase):
             with self.subTest(mapid=map_id,room=room_id):
                 with self.assertRaises((ValueError,TypeError)):
                     split_rpc.preview(files,map_id,room_id,0,1,expected,self.mrpt)
+
+    def test_forged_vendor_frame_proof_is_rejected_by_public_report(self):
+        files,identity=self.sample()
+        sample=split_rpc.preview(files,111,10,0,1,identity,self.mrpt)
+        for bad in (replace(sample,stock_v8_point_arr_frame_verified=True),
+                    replace(sample,sample_map_id_is_native_customer_id_only=False),
+                    replace(sample,wire_coordinate_source_is_mrpt_metric_unverified=False),
+                    replace(sample,firmware_write_authorized=True)):
+            with self.subTest(bad=bad):
+                with self.assertRaises((ValueError,TypeError)):
+                    split_rpc.public_report(bad)
 
     def test_invalid_cut_ends_and_wire_profiles_refused(self):
         files,identity=self.sample()
