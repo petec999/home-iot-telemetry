@@ -50,6 +50,9 @@ def _phase(elf:ELF32ARM,start,end,base):
     bl=[]
     compares=[]
     branches=[]
+    total_calls=0
+    total_compares=0
+    total_branches=0
     for site in range(start,end,4):
         word=relative.u32(elf,site)
         if word is None:
@@ -57,12 +60,14 @@ def _phase(elf:ELF32ARM,start,end,base):
         decoded=calls.decode_a32_branch(word,site)
         if decoded:
             if decoded["kind"] in ("BL","BLX_IMM") and decoded["direct"]:
+                total_calls+=1
                 if len(bl)<MAX_REPORT_CALLS:
                     bl.append({
                         "offset_from_phase":hex(site-start),
                         "target":hex(decoded["destination"]),
                     })
             elif decoded["kind"]=="B":
+                total_branches+=1
                 if len(branches)<MAX_REPORT_BRANCHES:
                     branches.append({
                         "offset_from_phase":hex(site-start),
@@ -73,7 +78,10 @@ def _phase(elf:ELF32ARM,start,end,base):
                     })
             continue
         compare=value.immediate_compare(word)
-        if compare and len(compares)<MAX_REPORT_COMPARES:
+        if compare:
+            total_compares+=1
+            if len(compares)>=MAX_REPORT_COMPARES:
+                continue
             compares.append({
                 "offset_from_phase":hex(site-start),
                 "operation":compare["operator"],
@@ -85,6 +93,10 @@ def _phase(elf:ELF32ARM,start,end,base):
         "end_from_parser":hex(end-base),
         "bytes":end-start,
         "direct_call_count_capped":len(bl),
+        "direct_call_count_total":total_calls,
+        "direct_calls_truncated":total_calls>MAX_REPORT_CALLS,
+        "compares_truncated":total_compares>MAX_REPORT_COMPARES,
+        "branches_truncated":total_branches>MAX_REPORT_BRANCHES,
         "direct_call_targets":[entry["target"] for entry in bl],
         "direct_call_offsets":[entry["offset_from_phase"] for entry in bl],
         "immediate_comparisons":compares,
@@ -139,6 +151,11 @@ def analyze(elf:ELF32ARM):
     }
     prefix=_shared_prefix(phases["pointArr"]["direct_call_targets"],
                           phases["roomArr"]["direct_call_targets"])
+    # A capped trace can falsely appear to have the SAME complete call
+    # sequence, while an unseen helper in either array path differs.
+    comparison_complete=not any(
+        phase["direct_calls_truncated"] for phase in
+        (phases["pointArr"],phases["roomArr"]))
     # The same sequence of BL targets in both branches indicates
     # shared array-parsing helpers, not identical geometry semantics.
     return {
@@ -148,6 +165,8 @@ def analyze(elf:ELF32ARM):
         "point_and_room_arrays_common_initial_call_count":len(prefix),
         "point_and_room_arrays_common_initial_call_targets":prefix[:8],
         "shared_array_parsing_helpers_observed":len(prefix)>=2,
+        "array_call_trace_comparison_complete":comparison_complete,
+        "array_call_trace_prefix_only":not comparison_complete,
         "scalar_value_types_verified":False,
         "type_0_or_1_meaning_verified":False,
         "array_member_types_verified":False,
