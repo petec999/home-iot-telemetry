@@ -953,3 +953,66 @@ propagation and persistence remain unqualified. The separate
 native rename readback guard and all device write interlocks remain
 unchanged. No private room data, map files or HA configuration
 were changed or exported.
+
+## 9 December — original rename parser argument flow, targeted ARM audit
+
+The individually approved, SHA-verified offline job completed with
+returncode 0. All thirteen required direct call sites were independently
+rechecked, and ten fixed factory-code windows were read. The returned
+instruction words were disassembled as A32 with LLVM 17; no vendor code
+was executed. No firmware or private native map data was changed.
+
+The indexed helper at 0x245628 has a complete return path ending at
+0x24568c. It loads the child pointer at input object offset +8, follows
+the next pointer at node offset +0 while decrementing the signed index
+argument r1, stops when index <= 0 or the node is null, and returns the
+node in r0. This is strong direct evidence of zero-based positional
+access (cJSON-like representation), not simply a nearby MOV constant.
+
+The rename candidate beginning at 0x38b810 contains its normal return
+at 0x38bae0; a different function prologue begins at 0x38bae4. Thus the
+earlier 1156-byte interval up to set_newmap also contains adjacent code.
+Do not attribute its last seven direct calls to rename_room.
+
+Static argument flow within the first function:
+
+- At 0x38b834 and 0x38b84c, the two named-accessor calls use fixed
+  string addresses 0x431738 and 0x431b18. Their literal text was not
+  read by this instruction-only audit. The second returned object is
+  the common input to every indexed-accessor call in this function.
+- Index 0 is read at 0x38b860 and retained at fp-0x20. Its node field
+  +0x14 is subsequently passed to 0x337354 (call 0x38b8c8), whose
+  observed body stores the value at message object offset +4.
+- Index 1 is read at 0x38b874 and retained at fp-0x24. Its field +0x14
+  is compared with a counter initially zero at 0x38b8f0; BLE exits
+  the loop. The pair cursor starts at 2 (0x38b880).
+- Each iteration reads indices cursor and cursor+1 through 0x245628
+  at 0x38b900 and 0x38b91c. The first node's field +0x14 is passed
+  to 0x3378fc at 0x38b94c, which stores it into offset +4 of a record.
+  The second node's field +0x10 is passed to 0x38d180 at 0x38b960,
+  whose body obtains/allocates a 24-byte object and passes that value
+  to 0x1e0330 through its field +0xc. These are consistent with
+  cJSON-style integer and string-pointer fields and record setters,
+  not proof of accepted encodings or type validation.
+- The loop increments cursor by two and pair counter by one, then
+  branches back to the comparison. A separately stored literal 1
+  at 0x337420 writes message offset +8; it is not the input count.
+- After the loop, the parser constructs an internal envelope with
+  constant 0x1107 at 0x38ba1c, and passes the local envelope to
+  0x1f3de8 and 0x1f3da0 at 0x38ba60 and 0x38ba90. The consumer and
+  persistence path are not yet established.
+
+This substantially corroborates a flat positional candidate
+[mapID, count, roomID, name, ...], with one numeric/text pair per
+count, rather than a fixed four-element-only grammar. The first
+numeric value's semantic identity as the native customer map ID,
+the record ID namespace, exact named outer keys, encoding limits,
+missing/wrong-typed element handling, message consumer, saved-map
+write and reload behavior remain unverified. In particular, observed
+indexed reads do not demonstrate safe malformed-input handling.
+No live trial, command retries, or hardware write permission follows.
+The existing readback guard stays in place. Next: read only the
+two exact whitelisted outer-key literals, correlate the message
+0x1107 consumer with independently established handler code and
+check storage behavior before considering a separately approved
+supervised test.
