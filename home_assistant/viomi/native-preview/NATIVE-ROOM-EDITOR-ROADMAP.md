@@ -257,13 +257,24 @@ zbudowanego ELF ARM przechodzą w GH Actions. Analiza jest tylko do
 odczytu wcześniej zachowanego stock firmware, bez wykonania jego kodu,
 bez dostępu do robota, bez edycji map lub plików HA.
 
-**Odrębnie przygotowany, nadal NIEWYKONANY plan** HA bridge:
-a909b4e5db184fb3bdf994d4a7283028;
-approval EXECUTE:8f760063193f6f42.
-Po świadomym zatwierdzeniu właściciela pozwoli uzyskać faktyczne
-odwołania i kandydackie symbole parsera dla arrange_room/rename_room
-w fabrycznym RobotApp. Obecność LDR/BL również NIE stanowi
-dowodu poprawnego firmware write; nie wolno wysyłać RPC.
+Plan a909b4e5db184fb3bdf994d4a7283028 wykonano po zgodzie:
+oba binaria najpierw zostały odrzucone jako unsupported_elf_shape,
+przy błędnym returncode 0. Naprawiono analizator.
+
+**Poprawiony plan ee3a0ef3ba5a4bd28f4a9d1a9b05f558
+(EXECUTE:664dd96af0300943) WYKONANY po osobnej zgodzie**.
+Returncode 0, faktycznie przeanalizowane 2/2 ELF32 ARM, 1 obraz.
+RobotApp zawiera exact NUL arrange_room, rename_room oraz
+mapID, roomID, pointArr, roomArr. everest-server nie zawiera
+tych nazw. Odwołań przez proste wskaźniki i A32 PC-relative LDR:
+0, symboli funkcji: 0. **Nie potwierdzono żadnego parsera RPC**.
+
+Możliwe alternatywne ścieżki do dalszego statycznego badania
+(adresy relatywne, GOT, Thumb, MOVW/MOVT i pośrednie wywołania)
+są HIPOTEZAMI, nie ustalonym faktem. Tę analizę trzeba wykonać
+oddzielnie, nie na działającym odkurzaczu.
+Wszystkie przebiegi były tylko do odczytu, bez komend do robota.
+Nie wolno wysyłać RPC ani zapisywać map na podstawie samych nazw.
 
 Badania i źródła: [ROOM-RPC-RESEARCH.md](native-editor/ROOM-RPC-RESEARCH.md).
 
