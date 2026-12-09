@@ -9,7 +9,7 @@
   else root.ViomiVisualEngine=api;
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
-  const FORMAT="viomi-visual-editor-v1";
+  const FORMAT="viomi-visual-editor-v2";
   const FLOOR=["parter","pietro"];
   const HEX=/^[a-f0-9]{64}$/;
   const CODE=/^(?:K(?:0|[1-9][0-9]{0,2})|U(?:[1-9]|1[0-9]|2[0-4]))$/;
@@ -68,23 +68,23 @@
     }
     return !!sign;
   }
-  function identity(floor,mapId,grid){
-    guard(FLOOR.includes(floor)&&Number.isSafeInteger(mapId)&&mapId>0&&mapId<=0xffffffff&&
-      typeof grid==="string"&&HEX.test(grid),"Niezgodna tożsamość prywatnej mapy");
-    return {floor,map_id:mapId,grid_sha256:grid};
+  function identity(floor,imageSHA){
+    guard(FLOOR.includes(floor)&&typeof imageSHA==="string"&&HEX.test(imageSHA),
+      "Nieznana tożsamość prywatnego obrazu PNG");
+    return {floor,image_sha256:imageSHA};
   }
-  function fresh(floor,mapId,grid){
+  function fresh(floor,imageSHA){
     return {format:FORMAT,snapshot_only:true,navigation_actions_allowed:false,
-      ...identity(floor,mapId,grid),area_fraction:0.84,next_id:1,regions:[],pins:[]};
+      ...identity(floor,imageSHA),area_fraction:0.84,next_id:1,regions:[],pins:[]};
   }
   function valid(doc,expected){
     guard(exact(doc,["format","snapshot_only","navigation_actions_allowed","floor",
-      "map_id","grid_sha256","area_fraction","next_id","regions","pins"])&&
+      "image_sha256","area_fraction","next_id","regions","pins"])&&
       doc.format===FORMAT&&doc.snapshot_only===true&&doc.navigation_actions_allowed===false,
       "To nie jest prywatny dokument wizualny");
-    const id=identity(doc.floor,doc.map_id,doc.grid_sha256);
-    if(expected)guard(id.floor===expected.floor&&id.map_id===expected.map_id&&
-      id.grid_sha256===expected.grid_sha256,"Zmieniła się mapa lub kondygnacja — import odrzucony");
+    const id=identity(doc.floor,doc.image_sha256);
+    if(expected)guard(id.floor===expected.floor&&
+      id.image_sha256===expected.image_sha256,"Zmienił się obraz lub kondygnacja — import odrzucony");
     guard(finite(doc.area_fraction)&&doc.area_fraction>=0.55&&doc.area_fraction<=1&&
       Number.isSafeInteger(doc.next_id)&&doc.next_id>=1&&doc.next_id<=100000&&
       Array.isArray(doc.regions)&&doc.regions.length<=MAX_REGIONS&&
@@ -111,7 +111,7 @@
   function changed(doc,doEdit){
     const next=clone(valid(doc));
     doEdit(next);
-    return valid(next,identity(doc.floor,doc.map_id,doc.grid_sha256));
+    return valid(next,identity(doc.floor,doc.image_sha256));
   }
   function add(doc,poly,label){
     return changed(doc,d=>{
