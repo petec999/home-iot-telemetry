@@ -16,8 +16,11 @@ from trace_stock_room_dispatch import ELF32ARM
 
 
 def movwide(high,reg,target):
+    # Independent A32 MOVW/MOVT fixture encoder: MOVT loads the *high*
+    # 16-bit halfword of a full 32-bit pointer, not the low halfword.
+    half=(target>>16)&0xffff if high else target&0xffff
     return (0xe3400000 if high else 0xe3000000)|(
-       (((target>>12)&15)<<16)|(reg<<12)|(target&0xfff))
+       (((half>>12)&15)<<16)|(reg<<12)|(half&0xfff))
 
 
 def bl(pc,target):
