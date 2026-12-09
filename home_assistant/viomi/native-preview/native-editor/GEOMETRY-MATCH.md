@@ -249,3 +249,21 @@ historical preview. The current HA visual editor still uses the separate
 K11 candidate mask workflow; no UI deployment or firmware changes are
 made here. The next approved local audit will count rejection reasons
 and compare the old ten-line search with a wider, bounded search.
+
+## 9 December — private display handoff to the visual editor
+
+`private_display_bundle()` serializes the two validated preview masks
+as separate tightly cropped views with their own dimensions and SHA-256.
+The private JSON retains source fingerprints but omits IDs, line
+coordinates, world offsets and any executable edit intent. It is not
+a map file or navigation calibration. The serializer returns bytes only.
+
+The visual editor gains an independent local-file comparison section.
+It checks the fixed schema, bounds, allowed pixel codes and per-mask
+checksums, and paints the two cropped source-order masks separately.
+It neither overlays them on the existing K/U image nor stores or
+uploads them. Source hashes are checked for format but not independent
+provenance by the browser. Closing/clearing discards the views. The
+existing K/U editor, saved-map gallery and navigation restrictions
+are unchanged. Deployment and creating actual private local bundles
+remain separate from this source/CI milestone.

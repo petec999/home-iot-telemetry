@@ -56,6 +56,28 @@ class DualPreviewTests(unittest.TestCase):
         self.assertNotIn(sha[0],repr(report))
         self.assertNotIn("native_room_id",repr(report))
 
+    def test_private_bundle_crops_without_ids_or_offsets(self):
+        import base64
+        import json
+        blobs,decoder,sha=source()
+        result=preview.preview(*blobs,decoder,expected_source_sha256=sha,
+                               native_room_id=18,start=(9,0),end=(9,9))
+        raw=preview.private_display_bundle(result)
+        doc=json.loads(raw)
+        self.assertEqual(doc["source_fingerprints"],list(sha))
+        self.assertTrue(doc["preview_only"])
+        self.assertFalse(doc["navigation_authorized"])
+        self.assertFalse(doc["firmware_map_write_authorized"])
+        self.assertNotIn("room_id",doc)
+        self.assertNotIn("line",doc)
+        for key in ("native","cloud"):
+            view=doc[key]
+            self.assertEqual((view["width"],view["height"]),(16,8))
+            cells=base64.b64decode(view["cells_base64"],validate=True)
+            self.assertEqual(len(cells),128)
+            self.assertEqual(geometry.sha(cells),view["sha256"])
+            self.assertEqual(cells.count(3),8)
+
     def test_wrong_source_and_wrong_room_refused(self):
         blobs,decoder,sha=source()
         for args,rid in ((blobs,19),((blobs[0],b"changed",*blobs[2:]),18)):

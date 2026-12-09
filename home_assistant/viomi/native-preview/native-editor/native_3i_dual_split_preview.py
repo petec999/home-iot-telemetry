@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from collections import deque
 import math
+import base64
+import json
 import native_3i_geometry_match as geometry
 import native_3i_room_anchor_audit as anchor
 import native_3i_region_overlap as region
@@ -316,3 +318,38 @@ def public_summary(value):
             "stock_v8_point_arr_verified":False,
             "firmware_map_write_authorized":False,"navigation_authorized":False,
             "robot_commands":0,"filesystem_writes":0}
+
+def private_display_bundle(value):
+    """Serialize two cropped, independent archive-only display masks.
+
+    Keep the bundle private: it contains room shape and source hashes.
+    It has no room IDs, world offsets, write intent or navigation data.
+    The browser verifies the mask bytes, not independent source provenance.
+    This function returns bytes and never creates a file.
+    """
+    public_summary(value)
+    need(type(value.source_fingerprints) is tuple and
+         len(value.source_fingerprints)==4 and
+         all(type(x) is str and upload.image.SHA256.fullmatch(x)
+             for x in value.source_fingerprints))
+    def crop(mask,w,h):
+        left,top,right,bottom=w,h,-1,-1
+        for i,v in enumerate(mask):
+            if v:
+                x,y=i%w,i//w
+                left,top=min(left,x),min(top,y)
+                right,bottom=max(right,x),max(bottom,y)
+        need(left<=right and top<=bottom,"mask_integrity")
+        data=b"".join(mask[y*w+left:y*w+right+1]
+                      for y in range(top,bottom+1))
+        return {"width":right-left+1,"height":bottom-top+1,
+                "sha256":geometry.sha(data),
+                "cells_base64":base64.b64encode(data).decode("ascii")}
+    return json.dumps({
+        "format":"viomi-private-dual-mask-display-v1",
+        "preview_only":True,"navigation_authorized":False,
+        "firmware_map_write_authorized":False,
+        "source_fingerprints":list(value.source_fingerprints),
+        "native":crop(value.native_preview,value.native_width,value.native_height),
+        "cloud":crop(value.cloud_preview,value.cloud_width,value.cloud_height),
+    },sort_keys=True,separators=(",",":"),allow_nan=False).encode("ascii")

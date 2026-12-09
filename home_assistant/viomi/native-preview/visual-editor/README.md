@@ -222,3 +222,12 @@ zgodzie na zapis). Dopiero wtedy możliwa jest pełna edycja pierwotnych
 K/U przez GUI bez ręcznej obsługi terminala.
 
 Żadnej automatycznej migracji tych adnotacji do nawigacji robota.
+
+### Historical MRPT / 3i comparison (development branch)
+
+The new independent comparison section imports a private
+`viomi-private-dual-mask-display-v1` JSON from the offline preview
+serializer. It is a display-only comparison, not a way to send a
+split command or align the current HA image. Keep the JSON private.
+Use the separate clear button to discard the view. This source
+revision is not automatically deployed by the old SHA-pinned K11 installer.

@@ -7,7 +7,8 @@
 const Engine=globalThis.ViomiVisualEngine;
 const Native=globalThis.ViomiNativeSplit;
 const PlanMedia=globalThis.ViomiPrivatePlanMedia;
-if(!Engine||!Native||!PlanMedia)throw new Error("Viomi visual/native geometry engine not loaded");
+const Dual=globalThis.ViomiDualMaskDisplay;
+if(!Engine||!Native||!PlanMedia||!Dual)throw new Error("Viomi visual/native geometry engine not loaded");
 const MEDIA="/media/local/viomi-native-preview/";
 const SOURCE="media-source://media_source/local/viomi-native-preview/";
 const FLOORS=["parter","pietro"];
@@ -26,6 +27,10 @@ const css=`
   button[hidden]{display:none}
   .nativebar{padding:10px 12px;border:1px solid var(--divider-color,#aaa7);border-radius:8px;margin:10px 0}
   .nativebar input{max-width:260px}
+  .dualgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .dualgrid[hidden]{display:none}
+  .dualgrid canvas{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;image-rendering:pixelated;background:#aaa2}
+  .dualgrid figure{margin:0;min-width:0}
   canvas.native-preview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:.92}
   svg.overlay{z-index:2}
   .layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:14px}
@@ -74,6 +79,19 @@ const markup=`<style>${css}</style>
       <button id="native-load-shared" disabled>Wczytaj zapis HA</button></div>
     <div class="help">To podział oryginalnej maski diagnostycznej, a NIE pokój nawigacyjny robota.
        Zapis lokalny i opcjonalnie odczyt prywatnego projektu z HA; oryginalne archiwum i rejestr K/U pozostają nietknięte.</div>
+  </section>
+  <section class="nativebar" aria-label="Archiwalny podgląd MRPT i 3i">
+    <strong>Porównanie podziału MRPT / 3iRobotix</strong>
+    <div class="help">Wczytaj prywatny plik podglądu z audytu. Obie maski są osobnymi wycinkami w orientacji źródłowej; nie nakładają się na mapę HA. Niebieski i pomarańczowy to części, różowy to linia cięcia.</div>
+    <div class="row"><button id="dual-import">Wczytaj podgląd podziału</button>
+      <button id="dual-clear">Wyczyść podgląd</button></div>
+    <input id="dual-file" type="file" accept=".json,application/json" hidden />
+    <div class="help" id="dual-status" role="status">Brak wczytanego pliku.</div>
+    <div class="dualgrid" id="dual-grid" hidden>
+      <figure><figcaption>MRPT — maska natywna</figcaption><canvas id="dual-native" aria-label="Prywatny podgląd MRPT"></canvas></figure>
+      <figure><figcaption>3i — maska eksportu</figcaption><canvas id="dual-cloud" aria-label="Prywatny podgląd 3i"></canvas></figure>
+    </div>
+    <div class="help">Tylko odczyt lokalnego pliku; suma SHA sprawdza jego maski, nie potwierdza aktualnej kondygnacji ani pochodzenia danych. Brak zapisu i sterowania robotem.</div>
   </section>
   <div class="tools">
     <button data-tool="select">Wybierz</button>
@@ -151,6 +169,7 @@ class ViomiVisualEditor extends HTMLElement {
     ++this._generation;
     for(const url of Object.values(this._imageUrls))URL.revokeObjectURL(url);
     this._imageUrls={};this._ready=false;this._attempted=false;
+    this.clearDual();
   }
   status(text,error=false){
     const e=this.$("status");e.textContent=text;e.className="status "+(error?"error":"");
@@ -649,8 +668,39 @@ class ViomiVisualEditor extends HTMLElement {
       this.status("Zaimportowano wizualne poprawki. Zapisz je lokalnie po sprawdzeniu.");
     }catch(err){this.status("Import odrzucony: "+err.message,true);}
   }
+  clearDual(){
+    this._dualRead=(this._dualRead||0)+1;
+    this.$("dual-grid").hidden=true;
+    for(const id of ["dual-native","dual-cloud"]){
+      const canvas=this.$(id);canvas.width=1;canvas.height=1;
+    }
+    this.$("dual-file").value="";
+    this.$("dual-status").textContent="Brak wczytanego pliku.";
+  }
+  async importDual(file){
+    this.clearDual();
+    const generation=this._dualRead;
+    if(!file||file.size<1||file.size>Dual.MAX_FILE){
+      this.$("dual-status").textContent="Nieprawidłowy rozmiar pliku.";return;
+    }
+    try{
+      const data=Dual.parse(await file.text(),Engine.sha256);
+      if(generation!==this._dualRead||!this.isConnected)return;
+      Dual.draw(this.$("dual-native"),data.native);
+      Dual.draw(this.$("dual-cloud"),data.cloud);
+      this.$("dual-grid").hidden=false;
+      this.$("dual-status").textContent="Wczytano prywatny podgląd archiwalny. Obie maski zgodne z sumami kontrolnymi.";
+    }catch(_){
+      if(generation!==this._dualRead)return;
+      this.clearDual();
+      this.$("dual-status").textContent="Odrzucono plik podglądu.";
+    }
+  }
   _installHandlers(){
     const root=this.shadowRoot;
+    this.$("dual-import").onclick=()=>this.$("dual-file").click();
+    this.$("dual-file").onchange=event=>this.importDual(event.target.files[0]);
+    this.$("dual-clear").onclick=()=>this.clearDual();
     this.$("retry").onclick=()=>{this._attempted=false;this.load();};
     this.$("native-load").onclick=()=>this.loadNative();
     this.$("native-pick").onclick=()=>{
