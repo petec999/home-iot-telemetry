@@ -137,6 +137,27 @@ def analyze(elf:ELF32ARM):
     need(arrange<rename and 0<rename-arrange<=MAX_PARSER_REGION,
          "Unexpected stock room parser layout")
     key_xrefs=_range_keys(elf,arrange,rename,KEYS)
+    # A pointer to a JSON key string is not yet a key read. Look for an
+    # actual A32 BL immediately after the MOVW/MOVT key construction;
+    # if all six expected fields call the SAME resolved routine, that is
+    # stronger static evidence of shared JSON field-access machinery.
+    required=("mapID","type","roomID","lang","pointArr","roomArr")
+    key_access={}
+    for name in required:
+        refs=key_xrefs.get(name,[])
+        if len(refs)!=1:
+            continue
+        site=refs[0]
+        branch=_branch_at(elf,site+12)
+        if branch and branch["kind"]=="BL" and branch["condition"]==14 and \
+                elf.is_executable_va(branch["destination"]):
+            key_access[name]={
+                "code_offset":hex(site-arrange),
+                "accessor_bl_offset":hex(site+12-arrange),
+                "target":branch["destination"],
+            }
+    common={v["target"] for v in key_access.values()}
+    full_access=(len(key_access)==len(required) and len(common)==1)
 
     def desc(value):
         return {
@@ -161,6 +182,16 @@ def analyze(elf:ELF32ARM):
                 for name,sites in key_xrefs.items()
             },
             "unknown_vendor_keys_suppressed":True,
+            "all_six_key_accessors_share_one_direct_bl_target":full_access,
+            "shared_key_accessor_target":(hex(next(iter(common)))
+                                          if full_access else None),
+            "key_accessor_calls":{
+                name:{
+                    "key_site_offset":record["code_offset"],
+                    "accessor_call_offset":record["accessor_bl_offset"],
+                } for name,record in key_access.items()
+            },
+            "json_field_value_types_verified":False,
         },
         "parser_function_exact_bounds_confirmed":False,
         "native_rpc_runtime_dispatch_confirmed":False,
