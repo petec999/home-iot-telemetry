@@ -70,6 +70,53 @@ bez przepisywania kodu pod inną kondygnację, identyfikator pokoju lub obraz.
 - Installer obszarów użytkownika w domowej integracji HA nie jest
   natywnym edytorem firmware.
 
+## Postęp implementacji — 09.12.2026 (offline; bez zapisu do robota)
+
+Nie jest to kolejna wersja wizualnego edytora. Powstały osobne moduły
+dla NATYWNYCH struktur V8 3.5.3_0017, w katalogu native-editor:
+
+- customer_map_codec.py — niezależny parser + serializer CCustomerMapList
+  v0 z CCustomerPlan, CCleanRoom, CRoomCleanPlan, CCleanVirwall i pozami
+  CRobotPose2D. Zachowuje dosłownie surowe bajty nazw i bitowe reprezentacje
+  float32/float64, także ujemne zero i mieszane wersje CPose2D.
+  Weryfikacja: parse -> encode -> porównanie pełnych bajtów -> reparse.
+- native_area_codec.py — parser + serializer kontenera CAreaGeneration v1;
+  zachowuje anchor, 3 listy poz, potencjalne drzwi, dwie tablice liczb i
+  wszystkie 5-bajtowe rekordy komórek. Znaczenie flag i ID pozostaje
+  NIEZWERYFIKOWANE.
+- native_scheme_container.py — parser + serializer kontenera CSchemeData v1,
+  ponownie budujący kolekcję natywnych obszarów z powyższych rekordów.
+  Grid MRPT, pozy i ściany/drzwi są nadal zachowywane jako walidowane
+  surowe segmenty, NIE w pełni niezależnie serializowane.
+- native_map_catalogue.py — rozpoznaje dowolną liczbę zgodnych map ze
+  skojarzonych rekordów i plików scheme_data.info<map-id>, porównuje
+  katalog z przypiętym drugim parserem MRPT, identyfikuje mapy po ID
+  i SHA źródłowych struktur, wykrywa zniknięcie schematu, osierocony
+  plik, rozbieżność liczby obszarów i niespójny aktywny grid.
+  Żadne „parter”, „piętro”, K11 ani „Kuchnia” nie są zakodowane w tej logice.
+- audit_saved_native_codec.py — prywatny, ściśle read-only audyt
+  rzeczywistych archiwów zapisanych w HA, z kontrolą SHA wzorcowego
+  dekodera i raportem WYŁĄCZNIE booleans/liczników, bez map ID, nazw,
+  współrzędnych i prywatnych hashy.
+
+Testy GitHub CI uruchamiają syntetyczne wiele-map/wiele-pokoi,
+w tym niezależnie utworzone struktury MRPT z rekordami CAreaGeneration,
+a następnie prawdziwy przypięty parser publiczny (SHA-256 w workflow).
+Testują dokładność bajtów, ujemne zero, nieznane bajty nazw,
+niespójność schematów i odmowę błędnych wejść.
+
+**Interpretacja:** jest dowód roundtrip *na syntetycznych zgodnych danych*.
+Nie ma jeszcze dowodu odtworzenia identycznych bajtów na rzeczywistych
+archiwach Viomi użytkownika, nie rozumiemy semantyki tworzenia nowego ID
+i nie mamy kwalifikowanego writer/reimport na robocie. Nadal:
+native_room_write_supported = false.
+
+Przygotowany odczyt na prawdziwych zapisanych archiwach parter/piętro:
+plan HA 04247780281f42ac8c8c88657b3617fa, zgoda
+EXECUTE:5f32b1679386191f. Samo PRZYGOTOWANIE planu nie uruchamia kodu;
+wykonanie wymaga oddzielnej zgody właściciela. Żadna modyfikacja
+/robot/write została na tym etapie nie wykonana.
+
 ## Bramy jakościowe
 
 - [x] Odczyt i kwalifikacja podstawowych natywnych snapshotów.
