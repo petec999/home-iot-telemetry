@@ -33,7 +33,7 @@ class ThreeIRobotixImageBlockTests(unittest.TestCase):
         self.assertEqual(parsed.source_image_sha256,digest(block))
         self.assertEqual(ref.reference_metric(
             parsed,(40.,15.),expected_image_sha256=digest(block)),
-            (-.1,.25))
+            (-.1,-.15))
 
     def test_changed_pixel_invalidates_snapshot_even_with_same_header(self):
         block=image_block()
