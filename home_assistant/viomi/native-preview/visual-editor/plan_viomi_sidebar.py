@@ -121,7 +121,7 @@ def plan(inventory):
     not secrets, labels, coordinates, room geometry or entire HA dashboards.
     """
     require(type(inventory) is dict and set(inventory)==
-            {"resource_urls","dashboards","source_views","robot_floor_unverified"},
+            {"resource_urls","dashboards","source_views","dashboard_views","robot_floor_unverified"},
             "Missing sanitized Lovelace inventory")
     require(inventory["robot_floor_unverified"] is True,
             "Navigation proof changed; manual review required")
@@ -146,13 +146,21 @@ def plan(inventory):
     require(type(sources) is dict and set(sources)==
             {"archive","cleaning"},"Unverified source views")
     known={x["path"] for x in dashboards}
+    observed=inventory["dashboard_views"]
+    require(type(observed) is dict and set(observed).issubset(known)
+            and all(type(values) is list and len(values)<=100 and
+                    all(type(v) is str and SLUG.fullmatch(v) for v in values)
+                    and len(values)==len(set(values))
+                    for values in observed.values()),
+            "Invalid observed dashboard view paths")
     paths=[]
     for key in ("archive","cleaning"):
         entry=sources[key]
         require(entry is None or type(entry) is dict and
                 set(entry)=={"dashboard","view"} and
                 entry["dashboard"] in known and
-                type(entry["view"]) is str and SLUG.fullmatch(entry["view"]),
+                type(entry["view"]) is str and SLUG.fullmatch(entry["view"]) and
+                entry["view"] in observed.get(entry["dashboard"],[]),
                 "Invalid source view reference")
         if entry:
             paths.append(source_link(entry["dashboard"],entry["view"]))
@@ -163,8 +171,7 @@ def plan(inventory):
     # If there is already any clearly Viomi-specific sidebar menu, reuse it
     # after checking actual structure rather than creating duplicate entries.
     require(not any(x["sidebar"] and (
-           x["title"].lower().strip() in {"viomi","viomi v8","viomi — mapy",
-                                          "viomi — archiwum"}
+           x["title"].lower().strip().startswith("viomi")
            or x["path"].startswith("viomi-")) for x in dashboards),
            "Viomi sidebar entry may exist; review it instead of duplicating")
     obj=candidate(paths[0],paths[1])
