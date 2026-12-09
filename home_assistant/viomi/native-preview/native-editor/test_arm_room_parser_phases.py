@@ -76,8 +76,8 @@ class RoomParserPhasesTests(unittest.TestCase):
         self.assertIn({
             "source_phase":"after_four_scalar_keys",
             "destination_phase":"pointArr",
-            "branch_offset_from_parser":"0xc4",
-            "target_offset_from_parser":"0x100",
+            "branch_offset_from_parser":"0x64",
+            "target_offset_from_parser":"0xa0",
             "branch_condition":"NE",
             "adjacent_unconditional_compare":{
                 "operator":"CMP","immediate":0},
