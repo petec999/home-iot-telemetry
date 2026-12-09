@@ -581,9 +581,12 @@ block header). It accepts only the 3i status/image *prefix*:
   It retains a separate private SHA-256 of the inflated bytes for
   reproducible source-to-block auditing.
 - It requires 16-bit flags containing status bit 1 and image bit 2,
-  a positive upload `uniqueMapId` at offset 4 and its repeated
-  little-endian bytes at the first image-block boundary after the known
-  48-byte status record.
+  a positive upload `uniqueMapId` at offset 4 and its **first**
+  repeated little-endian occurrence at a bounded candidate
+  image-block boundary. The 48-byte status size belongs to Valetudo's
+  temporary-map fallback, **not an established fixed size for normal
+  nonzero-ID maps**. The candidate status span is inferred, constrained
+  to 16–4096 bytes, never assumed or treated as complete-map proof.
 - It verifies the image block's 40-byte header, byte-exact pixel count,
   its own independent SHA-256, width/height/resolution limits, and
   image header `mapId`. ID equality between the two 3i fields is
