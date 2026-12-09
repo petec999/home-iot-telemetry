@@ -51,3 +51,34 @@ only one side is not sufficient. The two positive radii are experimental
 diagnostic choices, not a new navigation tolerance. The synthetic tests
 cover perfect alignment in all orientations, thick walls, negative
 offsets and count monotonicity. The real-data repeat has not yet run.
+
+## 9 December — fixed-pose wall-proximity audit completed
+
+The authorized repeat of all four historical comparisons returned 0.
+The exact scores and pose-stability booleans were unchanged. At the
+stricter MRPT threshold (32), symmetric wall-proximity F1 was:
+
+| Export | Reference | 0 cells | 1 cell | 2 cells |
+|---|---|---:|---:|---:|
+| 2026-11-28 | Ground floor | 0.372615 | 0.775301 | 0.911791 |
+| 2026-11-28 | Upper floor | 0.082880 | 0.210765 | 0.325117 |
+| 2026-12-05 | Ground floor | 0.391064 | 0.805541 | 0.931519 |
+| 2026-12-05 | Upper floor | 0.098333 | 0.238029 | 0.354305 |
+
+For the 5 December ground-floor pair, at radius 2, cloud-to-native
+wall coverage was 0.997040 and native-to-cloud coverage 0.874078.
+The asymmetric coverage supports different wall thickness/representation
+or quantization, but does not prove which cause accounts for all
+differences. The original qualification flag remains false in all
+four comparisons. No robot commands or map writes occurred.
+
+Next offline diagnostic: native_3i_room_anchor_audit.py projects native
+CCleanRoom/CAreaGeneration anchors (corroborated within the same
+catalogue and scheme) into the cloud raster using the existing
+occupancy-only poses. It does not refit on room labels. A named 3x3
+patch must be consistent, including active/normal label normalization.
+Reports show counts of stable, missing, mixed and shared labels across
+both thresholds, not room IDs or coordinates. These anchors are
+held out of the occupancy fit, but still not independent physical
+landmarks or proof of a vendor pointArr frame. Only synthetic tests
+have run for this new diagnostic; real-data execution is separate.

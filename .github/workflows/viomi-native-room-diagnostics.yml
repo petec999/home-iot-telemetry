@@ -221,6 +221,7 @@ jobs:
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_readiness.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_cross_frame.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_geometry_match.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_room_anchor_audit.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_intent.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_binding.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_probe_stock_room_rpc.py' -v
