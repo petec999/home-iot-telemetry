@@ -44,6 +44,7 @@ class TestPrivateWriter(unittest.TestCase):
         result={}
         target=Path("/media/viomi-native-preview")/publisher.FILE
         original_read=Path.read_bytes
+        original_is_file=Path.is_file
         exporter_bytes=(HERE.parent/"export_native_masks.py").read_bytes()
         self.assertEqual(hashlib.sha256(exporter_bytes).hexdigest(),
                          publisher.EXPORT_SHA)
@@ -53,6 +54,11 @@ class TestPrivateWriter(unittest.TestCase):
             if path==target:
                 return FAKE_PNG if result.get("written") else b""
             return original_read(path)
+
+        def fake_is_file(path):
+            if path==target:
+                return bool(result.get("written"))
+            return original_is_file(path)
 
         def fake_sha(blob):
             if blob==FAKE_PNG:
@@ -85,7 +91,8 @@ class TestPrivateWriter(unittest.TestCase):
              patch.object(Path,"read_bytes",autospec=True,
                           side_effect=fake_read), \
              patch.object(Path,"exists",return_value=False), \
-             patch.object(Path,"is_file",return_value=True), \
+             patch.object(Path,"is_file",autospec=True,
+                          side_effect=fake_is_file), \
              patch.object(Path,"is_symlink",return_value=False):
             # Real Path.stat() must continue to work for the pinned source.
             with contextlib.redirect_stdout(io.StringIO()) as buffer:
