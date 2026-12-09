@@ -240,6 +240,33 @@ przechowywanym oficjalnym firmware V8, nie interakcja z robotem.
 
 Szczegóły i linki do źródeł: [ROOM-RPC-RESEARCH.md](native-editor/ROOM-RPC-RESEARCH.md).
 
+## 09.12.2026 — potwierdzenie obecności room RPC w V8 i tracing ARM
+
+Oddzielnie zatwierdzony statyczny audyt prawdziwego obrazu stock
+3.5.3_0017 zwrócił PASS. RobotApp zawiera dokładne, zakończone NUL
+nazwy arrange_room, rename_room i pola pointArr, roomArr, mapID, roomID.
+W everest-server nie zaobserwowano tych samych nazw w analizowanych
+binariach. Jest to **dowód stringów**, nie jeszcze zweryfikowany
+łańcuch wywołań ani kontrakt poprawnego żądania.
+
+Wdrożono offline trace_stock_room_dispatch.py. Parser rozpoznaje
+wyłącznie ograniczony ELF32 little-endian ARM, mapuje adresy PT_LOAD,
+symbole funkcji oraz odwołania do metod przez 32-bitowe wskaźniki,
+PC-relative A32 LDR i sąsiednie bezpośrednie BL. Testy niezależnie
+zbudowanego ELF ARM przechodzą w GH Actions. Analiza jest tylko do
+odczytu wcześniej zachowanego stock firmware, bez wykonania jego kodu,
+bez dostępu do robota, bez edycji map lub plików HA.
+
+**Odrębnie przygotowany, nadal NIEWYKONANY plan** HA bridge:
+a909b4e5db184fb3bdf994d4a7283028;
+approval EXECUTE:8f760063193f6f42.
+Po świadomym zatwierdzeniu właściciela pozwoli uzyskać faktyczne
+odwołania i kandydackie symbole parsera dla arrange_room/rename_room
+w fabrycznym RobotApp. Obecność LDR/BL również NIE stanowi
+dowodu poprawnego firmware write; nie wolno wysyłać RPC.
+
+Badania i źródła: [ROOM-RPC-RESEARCH.md](native-editor/ROOM-RPC-RESEARCH.md).
+
 ## Bramy jakościowe
 
 - [x] Odczyt i kwalifikacja podstawowych natywnych snapshotów.
