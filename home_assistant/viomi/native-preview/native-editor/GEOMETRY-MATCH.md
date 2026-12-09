@@ -298,3 +298,12 @@ absolute filename, SHA-256). It revalidates native ZIP member hashes and
 provenance and uses only local reads. No private input paths or source
 fingerprints are committed. The initial proposed launcher exceeded the
 bridge's ten-module limit and was refused before execution.
+
+The bridge also refused CLI arguments in Python mode. The fragment
+auditor now has its own bounded in-memory archive reader, preserving the
+same member allowlist, limits, and manifest validation. This removes
+one dependency on the general floor diagnostic module. An ordinary
+approved inline launcher can invoke its main function with the private
+input list and exactly ten staged dependencies, without modifying bridge
+policy. Regression tests cover member hashes, unexpected members and
+unsafe manifest paths. The original CLI remains usable for manual runs.

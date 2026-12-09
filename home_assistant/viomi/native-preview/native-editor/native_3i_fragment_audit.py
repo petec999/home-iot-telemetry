@@ -12,11 +12,26 @@ import sys
 if __name__=="__main__":
     sys.dont_write_bytecode=True
 from collections import Counter, deque
+import re
 import native_3i_dual_split_preview as preview
 import native_3i_geometry_match as geometry
 
 MAX_COMPONENTS=8192
 TINY_CELLS=4 # Descriptive histogram bin, not a deletion threshold.
+
+# Same archive bounds and member allowlist as the reviewed
+# diagnose_unfinished reader. Keep this dedicated, in-memory reader
+# independent of the larger floor-diagnostic module.
+MAX_ARCHIVE=10*1024*1024
+MAX_MEMBER=4*1024*1024
+MAX_TOTAL=18*1024*1024
+MAX_FILES=32
+NATIVE_FILE=re.compile(
+    r"(?:mnt/UDISK/log/(?:carto_slam\.data|unfinished_carto_slam\.data|"
+    r"resume_data\.info|unfinished_data\.info|customer_map_list_path\.plan|"
+    r"scheme_data\.info[1-9][0-9]{0,9})|mnt/UDISK/config/memory_map_specail\.ini)\Z")
+SCHEME_FILE=re.compile(r"mnt/UDISK/log/scheme_data\.info[1-9][0-9]{0,9}\Z")
+MANIFEST_NAME=re.compile(r"(?:[a-zA-Z0-9_.-]+/){0,6}[a-zA-Z0-9_.-]*manifest\.json\Z")
 
 
 def _components(points,eight=False):
@@ -168,25 +183,47 @@ def _read_pinned(path,digest,limit):
         os.close(fd)
 
 
-def _native_reference(raw,mrpt):
-    import io
-    import json
+def _unique_pairs(items):
+    result={}
+    for key,value in items:
+        preview.need(key not in result)
+        result[key]=value
+    return result
+
+
+def _member_payload(z,info):
     import stat
     import zipfile
-    import diagnose_unfinished as archive
-    log="mnt/UDISK/log/"
+    preview.need(0<=info.file_size<=MAX_MEMBER and
+                 info.compress_type in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED) and
+                 not info.is_dir() and not info.flag_bits&1 and
+                 stat.S_IFMT(info.external_attr>>16) in (0,stat.S_IFREG))
+    with z.open(info) as handle:
+        raw=handle.read(MAX_MEMBER+1)
+    preview.need(len(raw)==info.file_size)
+    return raw
+
+
+def _native_zip(raw):
+    """Bounded, manifest-verified in-memory ZIP; never extract to disk."""
+    import io
+    import json
+    import zipfile
+    preview.need(type(raw) is bytes and 0<len(raw)<=MAX_ARCHIVE)
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         infos=z.infolist()
         names=[i.filename for i in infos]
-        preview.need(len(names)==len(set(names)) and len(names)<=archive.MAX_FILES+1)
+        preview.need(len(names)==len(set(names)) and len(names)<=MAX_FILES+1)
         manifests=[n for n in names if n.endswith("manifest.json")]
-        preview.need(len(manifests)==1)
+        preview.need(len(manifests)==1 and
+                     MANIFEST_NAME.fullmatch(manifests[0]) and
+                     all(part not in (".","..") for part in manifests[0].split("/")))
         name=manifests[0]
-        preview.need(not z.getinfo(name).is_dir())
-        manifest=json.loads(archive.member_payload(z,z.getinfo(name)),
-                            object_pairs_hook=archive.no_duplicate_pairs,
+        manifest=json.loads(_member_payload(z,z.getinfo(name)),
+                            object_pairs_hook=_unique_pairs,
                             parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
-        preview.need(manifest.get("format")=="viomi-native-readonly-evidence-v1" and
+        preview.need(type(manifest) is dict and
+                     manifest.get("format")=="viomi-native-readonly-evidence-v1" and
                      manifest.get("matching_read_passes")==2 and
                      manifest.get("remote_write_requested") is False)
         files={}
@@ -195,19 +232,23 @@ def _native_reference(raw,mrpt):
             if info.filename==name:
                 continue
             preview.need(info.filename.startswith("raw/") and
-                         archive.FILE.fullmatch(info.filename[4:]) and
-                         not info.is_dir() and not info.flag_bits&1 and
-                         stat.S_IFMT(info.external_attr>>16) in (0,stat.S_IFREG))
+                         NATIVE_FILE.fullmatch(info.filename[4:]))
             total+=info.file_size
-            preview.need(total<=archive.MAX_TOTAL)
-            files[info.filename[4:]]=archive.member_payload(z,info)
+            preview.need(total<=MAX_TOTAL)
+            files[info.filename[4:]]=_member_payload(z,info)
         expected=manifest.get("files")
         preview.need(type(expected) is dict and set(expected)==set(files))
         for key,payload in files.items():
             entry=expected[key]
             preview.need(type(entry) is dict and entry.get("bytes")==len(payload)
                          and entry.get("sha256")==geometry.sha(payload))
-    schemes=archive.catalogue(files)
+    return files,expected
+
+
+def _native_reference(raw,mrpt):
+    log="mnt/UDISK/log/"
+    files,expected=_native_zip(raw)
+    schemes=sorted(name for name in files if SCHEME_FILE.fullmatch(name))
     preview.need(len(schemes)==1 and log+"resume_data.info" in files)
     catalog=files[log+"customer_map_list_path.plan"]
     listing=mrpt.map_list(catalog)
@@ -223,7 +264,6 @@ def main(args):
     import json
     import re
     import native_mrpt as mrpt
-    import diagnose_unfinished as archive
     result={"format":"viomi-historical-fragment-audit-v1","robot_commands":0,
             "ssh_connections":0,"map_files_modified":False,"ha_config_writes":0,
             "physical_floor_confirmed":False,"navigation_authorized":False,
@@ -241,7 +281,7 @@ def main(args):
         seen=set()
         for floor,path,digest in natives:
             ident,files,hashes=_native_reference(
-                _read_pinned(path,digest,archive.MAX_ARCHIVE),mrpt)
+                _read_pinned(path,digest,MAX_ARCHIVE),mrpt)
             preview.need(ident not in seen)
             seen.add(ident)
             native[floor]=(files,hashes)

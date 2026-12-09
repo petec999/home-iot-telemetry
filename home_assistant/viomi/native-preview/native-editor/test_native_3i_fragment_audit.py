@@ -67,6 +67,43 @@ class FragmentTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 audit._read_pinned(str(link),digest,128)
 
+    def test_self_contained_native_zip_verifies_manifest_and_members(self):
+        import io
+        import json
+        import zipfile
+        log="mnt/UDISK/log/"
+        files={log+"carto_slam.data":b"grid",
+               log+"resume_data.info":b"resume",
+               log+"customer_map_list_path.plan":b"catalog",
+               log+"scheme_data.info73":b"scheme"}
+        manifest={"format":"viomi-native-readonly-evidence-v1",
+                  "matching_read_passes":2,"remote_write_requested":False,
+                  "files":{name:{"bytes":len(raw),"sha256":geometry.sha(raw)}
+                           for name,raw in files.items()}}
+        def package(meta,extra=None,name="meta/manifest.json"):
+            buf=io.BytesIO()
+            with zipfile.ZipFile(buf,"w") as z:
+                z.writestr(name,json.dumps(meta))
+                for k,v in files.items(): z.writestr("raw/"+k,v)
+                if extra is not None: z.writestr(extra,b"unexpected")
+            return buf.getvalue()
+        self.assertEqual(audit._native_zip(package(manifest))[0],files)
+        class Decoder:
+            def map_list(self,_):
+                current={"map_id":73}
+                return {"current":current,"maps":[current],
+                        "map_ids":[73],"warnings":[]}
+        ident,blobs,hashes=audit._native_reference(package(manifest),Decoder())
+        self.assertEqual(ident,73)
+        self.assertEqual(blobs,(b"grid",b"catalog",b"scheme"))
+        self.assertEqual(hashes,tuple(geometry.sha(x) for x in blobs))
+        wrong={**manifest,"files":{**manifest["files"],
+                 log+"carto_slam.data":{"bytes":4,"sha256":"0"*64}}}
+        for data in (package(wrong),package({**manifest,"remote_write_requested":True}),
+                     package(manifest,extra="raw/secret"),package(manifest,name="../manifest.json")):
+            with self.assertRaises(ValueError):
+                audit._native_zip(data)
+
     def test_no_io_and_connected_room(self):
         r=audit.inspect_prepared(pair({(2,2),(3,2)},{(2,2):1,(3,2):1}))
         self.assertEqual(r["four_connected_room_count"],1)
