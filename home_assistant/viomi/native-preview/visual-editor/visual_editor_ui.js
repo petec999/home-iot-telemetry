@@ -238,6 +238,240 @@ class ViomiVisualEditor extends HTMLElement {
     this.status("Mapy PNG wczytane. Poprawki są wyłącznie wizualne.");
     this.render();
   }
+  nativeStatus(message,error=false){
+    const target=this.$("native-status");
+    target.textContent=message;
+    target.className="help"+(error?" error":"");
+  }
+  nativeKey(floor){
+    return "viomi-native-candidate-split-v1:"+floor+":"+
+      this._data.floors[floor].image_sha256;
+  }
+  // Validate PNG metadata embedded by export_native_masks.py. /media/local
+  // intentionally refuses JSON files, so the immutable identity travels in PNG.
+  static nativePngMetadata(bytes){
+    if(!(bytes instanceof Uint8Array)||bytes.length<60||bytes.length>8*1024*1024)
+      throw Error("Niepoprawny prywatny plik PNG");
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const found={},valid=["ViomiSourceSHA256","ViomiGridSHA256","ViomiFloor"];
+    const ascii=(start,end)=>{
+      let value="";
+      for(let i=start;i<end;i++)value+=String.fromCharCode(bytes[i]);
+      return value;
+    };
+    let pos=8,limit=0;
+    while(pos+12<=bytes.length&&limit++<100){
+      const size=view.getUint32(pos),end=pos+12+size;
+      if(size>8*1024*1024||end>bytes.length)throw Error("Uszkodzona struktura PNG");
+      const tag=ascii(pos+4,pos+8);
+      if(tag==="tEXt"){
+        let zero=pos+8;
+        while(zero<pos+8+size&&bytes[zero]!==0)zero++;
+        const key=ascii(pos+8,zero);
+        if(valid.includes(key)){
+          if(found[key]||zero===pos+8+size||size>140)
+            throw Error("Powtórzony lub niepoprawny znacznik maski");
+          found[key]=ascii(zero+1,pos+8+size);
+        }
+      }
+      pos=end;
+      if(tag==="IEND")break;
+    }
+    if(!/^[a-f0-9]{64}$/.test(found.ViomiSourceSHA256||"")||
+       !/^[a-f0-9]{64}$/.test(found.ViomiGridSHA256||"")||
+       !["parter","pietro"].includes(found.ViomiFloor))
+      throw Error("Brak powiązania maski z prywatną mapą");
+    return found;
+  }
+  async loadNative(){
+    if(!this._ready)return;
+    const floor=this._floor,source=this._data.floors[floor].image_sha256;
+    this.$("native-load").disabled=true;
+    this.nativeStatus("Sprawdzam maskę istniejących K/U dla "+floor+"…");
+    let fetched;
+    try{
+      const filename="saved-"+floor+"-native-mask-"+source.slice(0,16)+".png";
+      fetched=await this.readMedia(filename);
+      const bytes=new Uint8Array(await fetched.blob.arrayBuffer());
+      const metadata=ViomiVisualEditor.nativePngMetadata(bytes);
+      if(metadata.ViomiSourceSHA256!==source||metadata.ViomiFloor!==floor)
+        throw Error("Maska jest z innej wersji obrazu lub kondygnacji");
+      const image=new Image();
+      image.src=fetched.url;
+      await image.decode();
+      const original=this.$("image");
+      await original.decode();
+      const w=image.naturalWidth,h=image.naturalHeight;
+      if(w!==original.naturalWidth||h!==original.naturalHeight||w*h>2000000)
+        throw Error("Maska nie pokrywa się z obrazem archiwalnym");
+      const canvas=document.createElement("canvas");
+      canvas.width=w;canvas.height=h;
+      const ctx=canvas.getContext("2d",{willReadFrequently:true});
+      if(!ctx)throw Error("Przeglądarka nie obsługuje odczytu maski");
+      ctx.drawImage(image,0,0);
+      const labels=Native.decodeLabels(ctx.getImageData(0,0,w,h).data,w,h);
+      if(floor!==this._floor||source!==this._data.floors[floor].image_sha256)
+        return;
+      this._native[floor]={w,h,labels,maskSha:fetched.sha256};
+      this._nativeCode=null;this._nativeCut=[];
+      if(floor==="parter"){
+        try{
+          Native.maskFor(labels,w,h,"K11");
+          this._nativeCode="K11";
+          this.nativeStatus("Wczytano oryginalną diagnostyczną maskę parteru. "+
+            "Zaznaczono K11. Wybierz „Rysuj linię podziału” i kliknij jej dwa końce.");
+        }catch(_){
+          this.nativeStatus("Wczytano maski K/U. Wybierz istniejący obszar na mapie.");
+        }
+      }else this.nativeStatus("Wczytano maskę piętra. Wybierz K/U na obrazie.");
+      try{
+        const saved=localStorage.getItem(this.nativeKey(floor));
+        if(saved){
+          if(saved.length>4096)throw Error("Zbyt duży plik");
+          const doc=JSON.parse(saved);
+          const parts=Native.verifyPlan(doc,{floor,imageSha:source,
+            maskSha:fetched.sha256,labels,w,h});
+          this._nativePlans[floor]=doc;
+          this._nativePreview[floor]=parts;
+          this._nativeCode=doc.source_code;
+          this.$("native-name").value=doc.right_name;
+          this.nativeStatus("Odtworzono prywatny podział "+doc.source_code+
+            " / "+doc.right_name+" z zapisu przeglądarki.");
+        }
+      }catch(err){
+        this.nativeStatus("Zapis odrzucony: "+err.message,true);
+      }
+    }catch(err){
+      this.nativeStatus("Nie można odczytać istniejących K/U: "+err.message+
+        ". Maska musi zostać osobno wyeksportowana z archiwum do prywatnych Mediów HA.",true);
+    }finally{
+      if(fetched)URL.revokeObjectURL(fetched.url);
+      this.$("native-load").disabled=false;
+      this.render();
+    }
+  }
+  nativePixel(p,mask){
+    const fraction=this._doc.area_fraction;
+    return [p[0]*mask.w/1000,p[1]*mask.h*fraction/1000];
+  }
+  clickNative(p){
+    const floor=this._floor,mask=this._native[floor];
+    if(!mask){this.nativeStatus("Najpierw wczytaj oryginalną maskę K/U",true);return;}
+    const pixel=this.nativePixel(p,mask);
+    if(this._tool==="native-select"){
+      try{
+        const code=Native.codeAt(mask.labels,mask.w,mask.h,...pixel);
+        if(!code)throw Error("Kliknięto poza obszarem K/U");
+        Native.maskFor(mask.labels,mask.w,mask.h,code);
+        this._nativeCode=code;this._nativeCut=[];
+        this._nativePreview[floor]=null;this._nativePlans[floor]=null;
+        this.nativeStatus("Wybrano oryginalny obszar "+code+
+          ". Kliknij „Rysuj linię podziału”, potem dwa końce granicy.");
+      }catch(err){this.nativeStatus(err.message,true);}
+    }else if(this._tool==="native-cut"){
+      if(!this._nativeCode){this.nativeStatus("Najpierw wybierz K/U",true);return;}
+      this._nativeCut.push(pixel);
+      if(this._nativeCut.length===2){
+        try{
+          const args=this._nativeCut;
+          const result=Native.split(Native.maskFor(mask.labels,mask.w,mask.h,
+            this._nativeCode),mask.w,mask.h,args[0],args[1]);
+          const plan=Native.plan({
+            floor,imageSha:this._data.floors[floor].image_sha256,
+            maskSha:mask.maskSha,code:this._nativeCode,
+            rightName:this.$("native-name").value,
+            a:args[0],b:args[1],result,w:mask.w,h:mask.h
+          });
+          this._nativePlans[floor]=plan;
+          this._nativePreview[floor]=result;
+          this.nativeStatus(this._nativeCode+" zachowano po lewej ("+result.left+
+            " px); po prawej "+plan.right_name+" ("+result.right+
+            " px). Sprawdź podgląd i zapisz lokalnie.");
+          this._tool="native-select";
+        }catch(err){
+          this.nativeStatus("Nie przyjęto linii: "+err.message+
+            ". Narysuj ją od górnej do dolnej granicy połączenia.",true);
+          this._nativeCut=[];
+        }
+      }
+    }
+    this.render();
+  }
+  saveNative(){
+    const floor=this._floor,mask=this._native[floor],old=this._nativePlans[floor];
+    if(!mask||!old){this.nativeStatus("Nie ma zatwierdzonego podziału",true);return;}
+    try{
+      const updated={...old,right_name:this.$("native-name").value.trim()};
+      Native.verifyPlan(updated,{floor,
+        imageSha:this._data.floors[floor].image_sha256,
+        maskSha:mask.maskSha,labels:mask.labels,w:mask.w,h:mask.h});
+      localStorage.setItem(this.nativeKey(floor),JSON.stringify(updated));
+      this._nativePlans[floor]=updated;
+      this.nativeStatus("Zapisano "+updated.source_code+" / "+updated.right_name+
+        " w tej przeglądarce. Nie zmieniono archiwum, HA ani robota.");
+      this.render();
+    }catch(err){this.nativeStatus("Odmowa zapisu: "+err.message,true);}
+  }
+  exportNative(){
+    const floor=this._floor,doc=this._nativePlans[floor];
+    if(!doc){this.nativeStatus("Brak projektu do eksportu",true);return;}
+    const file=new Blob([JSON.stringify(doc,null,2)+"\n"],{type:"application/json"});
+    const url=URL.createObjectURL(file),a=document.createElement("a");
+    a.href=url;a.download="viomi-prywatny-podzial-"+floor+".json";a.click();
+    URL.revokeObjectURL(url);
+    this.nativeStatus("Wyeksportowano prywatny projekt. Nie publikuj go w GitHub.");
+  }
+  cancelNative(){
+    const floor=this._floor;
+    this._nativePlans[floor]=null;this._nativePreview[floor]=null;
+    this._nativeCut=[];this._tool="select";
+    localStorage.removeItem(this.nativeKey(floor));
+    this.nativeStatus("Cofnięto tylko wizualny projekt podziału. Maska źródłowa jest nietknięta.");
+    this.render();
+  }
+  renderNative(){
+    const preview=this.$("native-preview"),mask=this._native[this._floor];
+    const available=Boolean(mask),doc=this._nativePlans[this._floor];
+    this.$("native-pick").disabled=!available;
+    this.$("native-line").disabled=!available||!this._nativeCode;
+    this.$("native-save").disabled=!Boolean(doc);
+    this.$("native-export").disabled=!Boolean(doc);
+    const ctx=preview.getContext("2d");
+    if(!ctx)return;
+    if(!mask){ctx.clearRect(0,0,preview.width,preview.height);return;}
+    if(preview.width!==mask.w||preview.height!==mask.h){
+      preview.width=mask.w;preview.height=mask.h;
+    }
+    const image=ctx.createImageData(mask.w,mask.h),rgba=image.data;
+    const split=this._nativePreview[this._floor];
+    let owner=split?.owner||null;
+    if(!owner&&this._nativeCode){
+      try{owner=Native.maskFor(mask.labels,mask.w,mask.h,this._nativeCode);}
+      catch(_){owner=null;}
+    }
+    if(owner){
+      for(let i=0;i<owner.length;i++)if(owner[i]){
+        const v=owner[i],j=i*4;
+        rgba[j]=v===2?244:17;
+        rgba[j+1]=v===2?149:156;
+        rgba[j+2]=v===2?43:227;
+        rgba[j+3]=v===2?142:70;
+      }
+    }
+    ctx.putImageData(image,0,0);
+    if(doc&&split){
+      let sumX=0,sumY=0,count=0;
+      for(let i=0;i<split.owner.length;i++)if(split.owner[i]===2){
+        sumX+=i%mask.w;sumY+=Math.floor(i/mask.w);count++;
+      }
+      if(count){
+        const x=sumX/count,y=sumY/count;
+        ctx.font="bold 22px sans-serif";ctx.textAlign="center";
+        ctx.lineWidth=5;ctx.strokeStyle="white";ctx.fillStyle="#151515";
+        ctx.strokeText(doc.right_name,x,y);ctx.fillText(doc.right_name,x,y);
+      }
+    }
+  }
   operation(edit){
     try{
       const next=edit(this._doc);
