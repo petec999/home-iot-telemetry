@@ -11,6 +11,7 @@ from unittest.mock import patch,MagicMock
 import probe_stock_room_pic as stock_pic
 from test_arm_relative_room_xrefs import address_fixture
 from test_arm_room_call_windows import with_dispatch_branches
+from test_arm_room_parser_contract import synthetic_dispatch
 
 
 class OfflinePicAuditTest(unittest.TestCase):
@@ -34,6 +35,20 @@ class OfflinePicAuditTest(unittest.TestCase):
                             near["bounded_following_calls"][0]
                                 ["direct_bl_after_string"]))
         self.assertFalse(near["handler_verified"])
+        self.assertFalse(record["firmware_native_room_rpc_supported"])
+
+    def test_vendor_method_parser_keys_only_statically_correlated(self):
+        record=stock_pic.inspect_bytes(synthetic_dispatch(),"RobotApp")
+        schema=record["native_parser_schema_evidence"]
+        self.assertEqual(schema["status"],
+                         "static_dispatch_and_key_pattern_correlated")
+        self.assertTrue(schema["same_comparator_in_three_command_cases"])
+        self.assertEqual(schema["dispatch_cases"]["arrange_room"]
+                         ["candidate_parser_entry"],"0x1160")
+        self.assertIn("pointArr",
+                      schema["arrange_parser_span"]["known_key_references"])
+        self.assertFalse(schema["native_rpc_runtime_dispatch_confirmed"])
+        self.assertFalse(schema["firmware_map_write_authorized"])
         self.assertFalse(record["firmware_native_room_rpc_supported"])
 
     def test_both_vendor_roles_read_only_from_previous_squashfs(self):
