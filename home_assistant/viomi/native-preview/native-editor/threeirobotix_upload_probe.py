@@ -165,6 +165,7 @@ def public_summary(value:PrivateUpload)->dict:
          0<value.uploaded_unique_map_id<=0xffffffff and
          type(value.image_header_map_id) is int and
          0<value.image_header_map_id<=0xffffffff and
+         type(value.image_frame) is image.ImageFrame and
          type(value.image_header_id_equals_upload_unique_id) is bool and
          value.image_header_id_equals_upload_unique_id==
             (value.image_header_map_id==value.uploaded_unique_map_id) and
