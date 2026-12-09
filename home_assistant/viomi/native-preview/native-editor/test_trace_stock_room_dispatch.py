@@ -133,6 +133,49 @@ class ELFRoomDispatchTest(unittest.TestCase):
                 with self.assertRaises((ValueError,TypeError,struct.error)):
                     audit.ELF32ARM(bad)
 
+    def test_public_elf_header_diagnostics_without_private_bytes(self):
+        blob=synthetic_elf()
+        d=audit.diagnostic_header(blob)
+        self.assertEqual(d["reason"],"eligible_arm32")
+        self.assertEqual(d["class"],"ELF32")
+        self.assertEqual(d["byte_order"],"little")
+        self.assertEqual(d["machine"],40)
+        self.assertEqual(d["elf_type"],2)
+        self.assertEqual(d["phnum"],2)
+        self.assertEqual(d["shnum"],6)
+        self.assertNotIn("arrange_room",str(d))
+        wrong=bytearray(blob)
+        struct.pack_into("<H",wrong,18,62)
+        d=audit.diagnostic_header(bytes(wrong))
+        self.assertEqual(d["machine"],62)
+        self.assertEqual(d["reason"],"requires_a_different_elf_decoder")
+        self.assertEqual(audit.diagnostic_header(b"bad")["reason"],
+                         "not_elf_or_too_short")
+
+    def test_stripped_elf_without_section_table_can_still_trace_a32(self):
+        data=bytearray(synthetic_elf())
+        # Firmware occasionally removes the section table after strip.
+        # PT_LOAD segments and literal references remain authoritative.
+        struct.pack_into("<I",data,32,0)
+        struct.pack_into("<H",data,46,0)
+        struct.pack_into("<H",data,48,0)
+        parsed=audit.static_report(bytes(data),"RobotApp")
+        self.assertFalse(parsed["symbols_available"])
+        self.assertEqual(parsed["method_evidence"]["arrange_room"]
+                         ["a32_pc_literal_load_sites"],1)
+        self.assertFalse(parsed["native_rpc_dispatch_verified"])
+
+    def test_zero_examined_binaries_is_not_a_successful_audit(self):
+        from unittest.mock import patch
+        with patch.object(audit,"run",return_value={
+                "format":audit.FORMAT,"elf_programs_inspected":0}):
+            with patch("sys.argv",["trace_stock_room_dispatch.py"]):
+                self.assertEqual(audit.main(),2)
+        with patch.object(audit,"run",return_value={
+                "format":audit.FORMAT,"elf_programs_inspected":2}):
+            with patch("sys.argv",["trace_stock_room_dispatch.py"]):
+                self.assertEqual(audit.main(),0)
+
     def test_no_external_process_execution_or_robot_calls(self):
         source=Path(audit.__file__).read_text()
         for bad in ("sendCommand(","raw_command(","miot.call_action",
