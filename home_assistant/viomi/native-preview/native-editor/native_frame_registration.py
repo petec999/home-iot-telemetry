@@ -151,6 +151,16 @@ def qualify(frame:NativeFrame,witnesses:tuple[Witness,...],
         need(0<=grid[0]<frame.width and 0<=grid[1]<frame.height,
              "Independent native landmark outside grid")
         pts.append(Witness(screen,grid,expected_map_identity))
+    # Repeated points are not independent calibration evidence. Reject
+    # duplicates on BOTH sides rather than counting them as held-out checks.
+    # Quantization only detects sub-microcell duplicates; the strict residual
+    # and non-collinearity checks below remain responsible for alignment.
+    need(len({(round(p.rendered[0],6),round(p.rendered[1],6))
+              for p in pts})==len(pts),
+         "Repeated rendered landmark is not independent evidence")
+    need(len({(round(p.native_cell[0],6),round(p.native_cell[1],6))
+              for p in pts})==len(pts),
+         "Repeated native landmark is not independent evidence")
 
     # Farthest known pair gives the most stable scale/rotation estimate.
     _,i,j=max(
