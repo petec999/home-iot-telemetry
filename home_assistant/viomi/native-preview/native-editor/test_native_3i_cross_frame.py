@@ -9,6 +9,10 @@ import unittest
 import native_3i_cross_frame as cross
 import native_frame_registration as native
 import threeirobotix_frame_reference as threei
+import threeirobotix_cut_geometry as cut
+import threeirobotix_upload_inventory as inventory
+from test_threeirobotix_cut_geometry import source
+from test_threeirobotix_upload_probe import sha
 
 IMAGE_SHA="b"*64
 NATIVE_SHA="a"*64
@@ -34,6 +38,66 @@ def fit(*,mirrored=False):
 
 
 class CrossFrameTests(unittest.TestCase):
+    def test_raw_cell_center_inverts_row_and_uses_half_pixel(self):
+        for cell,expected in (((0,0),(2.5,497.5)),
+                              ((199,99),(997.5,2.5)),
+                              ((12,3),(62.5,482.5))):
+            self.assertEqual(cross.raw_cell_center(
+                IMAGE,cell,expected_image_sha256=IMAGE_SHA),expected)
+        for bad in ((-1,0),(200,0),(0,100),(True,0),(0,1.0)):
+            with self.subTest(bad=bad), self.assertRaises((ValueError,TypeError)):
+                cross.raw_cell_center(IMAGE,bad,expected_image_sha256=IMAGE_SHA)
+        with self.assertRaises((ValueError,TypeError)):
+            cross.raw_cell_center(IMAGE,(0,0),expected_image_sha256=NATIVE_SHA)
+
+    def raw_projection_fixture(self):
+        raw=source()
+        idx=inventory.inventory(raw,expected_inflated_sha256=sha(raw),
+                                compressed_source_sha256="b"*64)
+        image=idx.prefix.image_frame
+        # A non-square 20x10 raster, 5 units per cell. Use independent
+        # synthetic corner witnesses with a known reflected Y direction.
+        witnesses=tuple(cross.RawCellLandmark(
+            p,(20+p[0]+0.5,30+p[1]+0.5),
+            image.source_image_sha256,NATIVE_SHA)
+            for p in ((0,0),(19,0),(0,9),(19,9),(7,3)))
+        fitted=cross.qualify_raw_geometry(
+            image,NATIVE,witnesses,
+            expected_image_sha256=image.source_image_sha256,
+            expected_native_sha256=NATIVE_SHA)
+        simulation=cut.simulate(raw,idx,10,(9,0),(9,9))
+        return raw,idx,fitted,simulation
+
+    def test_source_verified_cut_projects_same_raw_cells_into_native_grid(self):
+        raw,idx,fitted,simulation=self.raw_projection_fixture()
+        self.assertTrue(fitted.native_registration.mirrored)
+        report=cross.project_source_cut(raw,idx,simulation,fitted)
+        for got,want in zip(report["native_grid_endpoints"],
+                            ((29.5,30.5),(29.5,39.5))):
+            for x,y in zip(got,want):
+                self.assertAlmostEqual(x,y)
+        self.assertFalse(report["physical_same_map_verified"])
+        self.assertFalse(report["stock_v8_point_arr_verified"])
+        self.assertFalse(report["native_room_split_verified"])
+        self.assertFalse(report["firmware_map_write_authorized"])
+
+    def test_projection_refuses_stale_bytes_forged_cut_and_changed_fit(self):
+        raw,idx,fitted,simulation=self.raw_projection_fixture()
+        # This changed offset is finite and would pass shape-only validation.
+        altered=replace(fitted,native_registration=replace(
+            fitted.native_registration,
+            offset_x=fitted.native_registration.offset_x+0.1))
+        for args in ((raw+b"x",idx,simulation,fitted),
+                     (raw,idx,simulation,altered),
+                     (raw,idx,replace(simulation,
+                         image_line_cells=cut._line((10,0),(10,9))),fitted),
+                     (raw,idx,simulation,fit())):
+            with self.subTest(case=args is not None):
+                with self.assertRaises((ValueError,TypeError)):
+                    cross.project_source_cut(*args)
+        with self.assertRaises((ValueError,TypeError)):
+            cross.public_summary(altered)
+
     def test_native_cell_inverse_to_3i_frame_reference(self):
         value=fit()
         self.assertFalse(value.independent_landmark_provenance_verified)

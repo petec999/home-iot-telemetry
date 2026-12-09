@@ -867,3 +867,33 @@ Existing Floor Control and navigation locks must remain active.
 device = UNQUALIFIED; all tools introduced for this milestone are
 inert/read-only. Source URLs are public; no household map details
 or hardware credentials have been committed.
+
+## 09.12.2026 — explicit raw raster to native-grid projection
+
+The independent source-space cut simulator uses raw row-major integer
+cells (column, row), whereas the cross-frame calibration accepts
+continuous Valetudo map units. These are **not interchangeable**.
+The pinned [public parser, lines 242–247](https://github.com/Hypfer/Valetudo/blob/08162e53081682d56c9e1b053a2df6e579851f9e/backend/lib/robots/3irobotix/ThreeIRobotixMapParser.js#L242-L247)
+inverts the row index as height - row - 1. The new
+`raw_cell_center()` explicitly converts to
+((column + 0.5) * pixelSize, (height - row - 0.5) * pixelSize).
+The half-cell convention is our private diagnostic convention, not a
+verified stock RPC or browser canvas transform.
+
+`qualify_raw_geometry()` requires four or more double-SHA-bound raw
+cell/native-cell witnesses. `project_source_cut()` checks the image
+frame and image SHA against the original upload index, reruns the
+cut simulation on the original inflated bytes, requires the complete
+same simulation, and projects the two raw cell centers into the
+registered native grid. Restored calibration coefficients are also
+refit from the retained original witness pairs to reject drift.
+Private coordinates and hashes are never sent to the public summary.
+
+Synthetic non-square raster, mirrored Y, asymmetric witness,
+stale-byte, different-image, and altered-fit cases are covered by
+`test_native_3i_cross_frame.py` in the existing offline CI.
+This provides one consistent coordinate path for offline review.
+No authentic reference-unit 3i upload or independently measured native
+landmark pairs have been obtained. No native room boundary or actual
+stock V8 pointArr contract is established by this result, and all
+hardware, persistence and navigation authority remains false.
