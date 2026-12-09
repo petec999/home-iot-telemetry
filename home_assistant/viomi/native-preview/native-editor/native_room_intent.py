@@ -85,15 +85,7 @@ def preview(files:Mapping[str,bytes],
             rendered_a:tuple[float,float],
             rendered_b:tuple[float,float],
             expected_map_identity:str)->PrivateIntent:
-    need(type(registration) is frames.Registration and
-         registration.native_grid_registration_verified and
-         not registration.vendor_point_arr_registration_verified and
-         not registration.firmware_map_write_authorized and
-         registration.witness_count>=frames.MIN_LANDMARKS and
-         registration.held_out_count>=2 and
-         registration.max_error_cells<=frames.MAX_RESIDUAL_CELLS and
-         registration.identity==expected_map_identity,
-         "Unqualified rendered-to-native map registration")
+    frames.validate_registration(registration,expected_map_identity)
     source=catalogue.select(files)
     status=catalogue.decoded_catalogue(source,mrpt)
     matches=[m for m in status["maps"] if m["map_id"]==native_map_id]
