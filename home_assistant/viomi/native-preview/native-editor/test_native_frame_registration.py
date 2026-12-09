@@ -74,6 +74,16 @@ class FrameRegistrationTest(unittest.TestCase):
             native.qualify(FRAME,points+(replace(points[0],
                                     source_identity_sha256="b"*64),),KEY)
 
+    def test_duplicate_landmarks_do_not_count_as_independent_witnesses(self):
+        points=fixture(lambda x,y:(x*.5+8,y*.5+4))
+        # Four entries with only three distinct landmarks previously passed.
+        for repeated in (points[:3]+(points[2],),
+                         points[:3]+(replace(points[2],rendered=points[1].rendered),),
+                         points[:3]+(replace(points[2],native_cell=points[1].native_cell),)):
+            with self.subTest(repeated=repeated):
+                with self.assertRaises((ValueError,TypeError)):
+                    native.qualify(FRAME,repeated,KEY)
+
     def test_outlier_missing_holdout_and_collinear_refused(self):
         points=fixture(lambda x,y:(x*.5+8,y*.5+4))
         with self.assertRaises((ValueError,TypeError)):
