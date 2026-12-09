@@ -79,6 +79,50 @@ approval EXECUTE:c5d9cfc4fd82b742;
 running it requires separate explicit owner authorization.
 No robot, HA configuration, or saved map files are touched.
 
+## ARM-level offline trace: next native V8 gate
+
+The owner's explicit read-only firmware signature scan returned PASS
+(return code 0) on one authentic stock 3.5.3_0017 image,
+with ELF RobotApp and everest-server examined. Exact C-string tokens
+found in RobotApp include arrange_room, rename_room, map_plan, pointArr,
+roomArr, mapID and roomID. The camel-case mapId/roomId variants were not
+observed. Neither room-edit method name was found in everest-server.
+
+This establishes **firmware literal evidence only**, NOT a verified
+dispatch path or method invocation contract.
+
+New offline Python module trace_stock_room_dispatch.py (with independent
+synthetic ELF32 ARM regression tests) correlates four distinct forms
+of evidence: NUL-terminated method literal in a mapped ELF segment,
+file-mapped 32-bit pointer to its load address, A32 PC-relative LDR of
+that pointer, and optionally defined function symbols/direct BL targets
+near the instruction. This is more informative than a plain string scan,
+but it still cannot prove correct payload parsing, semantically successful
+native room edits, coordinate reference frame, or persistence. It refuses
+non-ELF32 ARM, malformed sections, and oversized inputs. It does NOT decode
+Thumb, PIC relocations, indirect calls or vendor state machines, and
+cannot execute or upload firmware.
+
+The new scanner passed isolated synthetic ELF CI at
+https://github.com/petec999/home-iot-telemetry/actions/runs/48266955707 .
+No private ARM binary, map, token, or credentials were committed.
+
+**Prepared for a separate, owner-approved, read-only run on the already
+stored stock image in HA:** plan a909b4e5db184fb3bdf994d4a7283028;
+approval EXECUTE:8f760063193f6f42.
+The plan is PREPARED, NOT executed. Its source is SHA-pinned to a reviewed
+GitHub commit, invokes only Python static analysis and unsquashfs -ls/-cat,
+never sends miIO/MIoT or shell commands to the vacuum, and never modifies
+HA configuration or saved maps.
+
+Success condition for the next gate: locate whether the arrange_room
+string has a reachable-looking reference in RobotApp's existing MiIO
+command dispatch and identify a candidate parser function. A positive
+match is necessary evidence, not proof of safe write execution.
+Even if the parser is identified, firmware request key casing, map ID,
+coordinate transform, room size/boundary checks and transactional
+readback must be independently qualified before live split permission.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
