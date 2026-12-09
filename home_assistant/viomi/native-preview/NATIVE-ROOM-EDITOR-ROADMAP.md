@@ -297,6 +297,48 @@ ee3a0ef3ba5a4bd28f4a9d1a9b05f558
 Do uruchomienia wymaga osobnego zatwierdzenia właściciela.
 Nadal zero komend do robota i zero zmian jego map.
 
+## 09.12.2026 — mapa poleceń Viomi V8: rzeczywisty dispatcher i pola parsera
+
+Po zrealizowaniu wcześniejszych read-only analiz w oficjalnym stock
+3.5.3_0017, na prawdziwym ELF RobotApp potwierdzono:
+
+- Jednoznaczne A32 MOVW/MOVT referencje do nazwy arrange_room
+  (0x3853b0), rename_room (0x3853f0), a także mapID, roomID,
+  type, lang, pointArr i roomArr.
+- Identyczny wzorzec dyspozycji jak niezależnie zbadany map_plan:
+  porównanie nazwy przez tę samą wewnętrzną funkcję i osobny BL do
+  parsera. Kandydat arrange_room: BL 0x3853e0 -> 0x38a8e0;
+  kandydat rename_room: BL 0x385420 -> 0x38b810.
+- W obszarze wykonywalnym kandydackiego parsera arrange_room
+  0x38a8e0..0x38b810: po jednym użyciu nazw mapID (+0x48),
+  type (+0x60), roomID (+0x78), lang (+0x90),
+  pointArr (+0x4e8), roomArr (+0x92c).
+- Ten sam ELF nie zawierał w rozpatrywanym schemacie
+  wariantów mapId/roomId. Nie należy jednak uogólniać tego na
+  inne wersje firmware.
+- Wszystkie etapy zakończyły się bez zmian map i konfiguracji;
+  robot_accessed=false, robot_commands=0.
+
+**Ważna kwalifikacja:** jest to silnie potwierdzona statyczna ścieżka
+nazwy polecenia do kodu parsera oraz jego kluczy JSON. NIE oznacza
+jeszcze akceptacji przez działające V8, znajomości typów pól,
+identyfikacji natywnej mapy, układu współrzędnych, operacji na
+prawdziwych pokojach i utrwalania zmian.
+
+W kodzie native_split_rpc_preview.py domyślną składnię prywatnej
+symulacji przełączono na stock V8-0017 static keys z mapID/roomID.
+Podgląd nie ma funkcji wysyłania RPC i nie upoważnia do robotowych
+poleceń. Ciągle wymaga identycznego źródłowego SHA każdej mapy
+i jej natywnie powiązanego CCleanRoom/CAreaGeneration. Testy PASS.
+
+Dalsze prace: odtworzyć typy JSON i gałęzie type=0/1,
+zweryfikować wymaganą tożsamość mapID i przeliczenie punktów
+pointArr z natywnej siatki mapy. Dopiero po tych krokach
+można osobno planować nadzorowany test sprzętowy z backupem
+i oddzielną zgodą na mutujące polecenie.
+
+Pełne ślady techniczne: [ROOM-RPC-RESEARCH.md](native-editor/ROOM-RPC-RESEARCH.md).
+
 ## Bramy jakościowe
 
 - [x] Odczyt i kwalifikacja podstawowych natywnych snapshotów.
