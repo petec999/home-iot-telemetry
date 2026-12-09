@@ -1267,3 +1267,22 @@ map/room ID namespaces, storage path and reload persistence remain
 unverified. No firmware execution, native map or HA configuration
 changes, robot access or commands occurred. All write/navigation
 interlocks remain false.
+
+## 9 December — sectionless ELF dynamic import resolution
+
+The previous Everest trace identified a classic PLT-like stub at
+0x206e9c but could not use section-based symbols. The new offline
+`arm_everest_dynamic_imports.py` reads PT_DYNAMIC and file-backed
+DT_JMPREL, DT_SYMTAB, DT_STRTAB entries directly, with bounded
+REL/RELA and R_ARM_JUMP_SLOT validation. A classic A32 PLT
+instruction sequence must resolve to an actual imported relocation
+slot before assigning the imported name. Unknown stubs stay unknown.
+
+The analyzer annotates the three qualified storage-reference
+neighborhoods and twelve bounded windows around low-fan-in
+storage callsites and class-reference candidates. Synthetic
+sectionless ELF fixtures cover REL/RELA, duplicate slots, absent
+terminators and unmapped data. Actual import names, storage
+semantics, complete call flow, and rename persistence remain
+unverified until the pinned stock ELF is inspected. No robot
+access, firmware execution, map modifications, or write authority.
