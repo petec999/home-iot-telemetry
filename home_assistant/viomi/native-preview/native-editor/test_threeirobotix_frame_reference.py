@@ -48,7 +48,7 @@ class ThreeIRobotixReferenceTests(unittest.TestCase):
         self.assertFalse(candidate.stock_v8_point_arr_frame_verified)
         self.assertFalse(candidate.firmware_map_write_authorized)
         report=ref.public_summary(candidate)
-        self.assertFalse(report["reference_vendor_map_id_is_native_customer_id"])
+        self.assertFalse(report["reference_vendor_map_id_equivalence_verified"])
         self.assertFalse(report["stock_v8_room_split_verified"])
         self.assertFalse(report["firmware_map_write_authorized"])
         self.assertNotIn(str(FRAME.observed_vendor_map_id),repr(report))
@@ -95,6 +95,8 @@ class ThreeIRobotixReferenceTests(unittest.TestCase):
         for forged in (replace(good,firmware_map_write_authorized=True),
                        replace(good,native_mrpt_to_3i_alignment_verified=True),
                        replace(good,stock_v8_point_arr_frame_verified=True),
+                       replace(good,native_customer_map_id_equivalence_verified=True),
+                       replace(good,stock_v8_room_split_verified=True),
                        replace(good,reference_source_only=False)):
             with self.subTest(forged=forged):
                 with self.assertRaises((ValueError,TypeError)):
