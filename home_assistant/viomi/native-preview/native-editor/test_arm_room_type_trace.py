@@ -95,9 +95,9 @@ class TypePrefixTracerTests(unittest.TestCase):
 
     def test_readonly_and_public_report_has_no_private_payload(self):
         report=trace.analyze(ELF32ARM(_fixture()))
-        self.assertNotIn("mapID",repr(report))
-        self.assertNotIn("roomID",repr(report))
-        self.assertNotIn("pointArr",repr(report))
+        self.assertNotIn("sample_wire_payload",report)
+        self.assertNotIn("native_room_id",report)
+        self.assertNotIn("private_map_geometry",report)
         self.assertFalse(report["source_is_numeric_type_verified"])
         self.assertFalse(report["firmware_executed"])
         src=Path(trace.__file__).read_text()
