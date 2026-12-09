@@ -65,9 +65,52 @@ class RoomParserPhasesTests(unittest.TestCase):
         self.assertEqual(point["immediate_comparisons"][0]["constant"],2)
         self.assertEqual(room["immediate_comparisons"][0]["constant"],1)
         self.assertFalse(report["type_0_or_1_meaning_verified"])
+        self.assertFalse(report["type_value_to_route_dataflow_verified"])
         self.assertFalse(report["array_member_types_verified"])
         self.assertFalse(report["firmware_map_write_authorized"])
         self.assertEqual(report["robot_commands"],0)
+
+    def test_scalar_to_array_direct_branch_is_not_proof_of_type_semantics(self):
+        report=phases.analyze(ELF32ARM(fixture_phases()))
+        routes=report["direct_cross_phase_branch_candidates"]
+        self.assertIn({
+            "source_phase":"after_four_scalar_keys",
+            "destination_phase":"pointArr",
+            "branch_offset_from_parser":"0xc4",
+            "target_offset_from_parser":"0x100",
+            "branch_condition":"NE",
+            "adjacent_unconditional_compare":{
+                "operator":"CMP","immediate":0},
+            "type_value_proven_as_branch_operand":False,
+            "branch_reachability_verified":False,
+        },routes)
+        self.assertTrue(report["cross_phase_branch_candidate_scan_complete"])
+        self.assertFalse(report["type_value_to_route_dataflow_verified"])
+
+    def test_pointarr_branch_to_roomarr_is_only_a_cross_phase_candidate(self):
+        blob=bytearray(fixture_phases())
+        struct.pack_into("<I",blob,0x100+(0x1204-0x1000),
+                         branch(0x1204,0x1250,12))
+        report=phases.analyze(ELF32ARM(bytes(blob)))
+        routes=report["direct_cross_phase_branch_candidates"]
+        self.assertTrue(any(r["source_phase"]=="pointArr" and
+                            r["destination_phase"]=="roomArr" and
+                            r["branch_condition"]=="GT" and
+                            r["adjacent_unconditional_compare"]=={
+                                "operator":"CMP","immediate":2}
+                            for r in routes))
+        self.assertFalse(report["room_edit_firmware_supported"])
+
+    def test_truncated_branch_evidence_cannot_be_called_complete(self):
+        original=phases.MAX_REPORT_BRANCHES
+        try:
+            phases.MAX_REPORT_BRANCHES=0
+            report=phases.analyze(ELF32ARM(fixture_phases()))
+            self.assertFalse(report["cross_phase_branch_candidate_scan_complete"])
+            self.assertEqual(report["direct_cross_phase_branch_candidates"],[])
+            self.assertFalse(report["type_0_or_1_meaning_verified"])
+        finally:
+            phases.MAX_REPORT_BRANCHES=original
 
     def test_differing_array_path_is_never_the_same_semantics(self):
         elf=ELF32ARM(fixture_phases(change_last=True))
