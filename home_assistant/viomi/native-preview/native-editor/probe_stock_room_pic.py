@@ -26,6 +26,7 @@ import subprocess
 
 import arm_relative_room_xrefs as relative
 import arm_room_call_windows as calls
+import arm_room_parser_contract as parser_contract
 import probe_stock_room_rpc as stock
 from trace_stock_room_dispatch import ELF32ARM
 
@@ -94,6 +95,20 @@ def inspect_bytes(data:bytes,role:str):
                 "bounded_following_calls":sites,
                 "handler_verified":False,
             }
+    native_schema={
+        "status":"not_applicable",
+        "firmware_map_write_authorized":False,
+    }
+    if role=="RobotApp":
+        try:
+            native_schema=parser_contract.analyze(elf)
+            native_schema["status"]="static_dispatch_and_key_pattern_correlated"
+        except (ValueError,TypeError):
+            native_schema={
+                "status":"unqualified_static_dispatch_or_key_pattern",
+                "firmware_map_write_authorized":False,
+                "native_rpc_runtime_dispatch_confirmed":False,
+            }
     return {
         "status":"inspected",
         "role":role,
@@ -101,6 +116,7 @@ def inspect_bytes(data:bytes,role:str):
         "executable_bytes":executable,
         "method_evidence":report["token_evidence"],
         "arm_direct_call_context":call_context,
+        "native_parser_schema_evidence":native_schema,
         "thumb_classification_heuristic":True,
         "control_flow_and_relocations_unverified":True,
         "firmware_native_room_rpc_supported":False,
