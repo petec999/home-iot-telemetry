@@ -123,7 +123,7 @@ def a32_pc_register_add(word,loaded):
 def _thumb16_adr(halfword,pc):
     if (halfword&0xf800)!=0xa000:
         return None
-    return (pc+4)&~3 | 0 if False else (((pc+4)&~3)+((halfword&0xff)<<2))&MASK32
+    return (((pc+4)&~3)+((halfword&0xff)<<2))&MASK32
 
 
 def _thumb16_ldr(halfword,pc):
@@ -259,16 +259,23 @@ def matching_sites(elf:ELF32ARM,targets):
 
 
 def report(elf:ELF32ARM):
+    # Scan executable segments just ONCE for all exact strings. A single
+    # firmware image may contain millions of ARM words: repeated per-token
+    # disassembly would be wasteful and amplify DoS risk on malformed ELF.
+    literal_index={token:set(elf.exact_literals(token)) for token in TOKENS}
+    all_literals=set().union(*literal_index.values())
+    hits=matching_sites(elf,all_literals)
     result={}
-    for token in TOKENS:
-        literals=set(elf.exact_literals(token))
-        hits=matching_sites(elf,literals)
+    for token,literals in literal_index.items():
+        local={kind:{(site,target) for site,target in occurrences
+                     if target in literals}
+               for kind,occurrences in hits.items()}
         result[token]={
             "exact_nul_literals":len(literals),
-            "candidate_addressing":{k:len(v) for k,v in hits.items()},
+            "candidate_addressing":{k:len(v) for k,v in local.items()},
             "candidate_site_addresses":{
                 k:[hex(x[0]) for x in sorted(v)[:8]]
-                for k,v in hits.items() if v},
+                for k,v in local.items() if v},
             "native_rpc_dispatch_verified":False,
             "room_edit_firmware_supported":False,
         }
