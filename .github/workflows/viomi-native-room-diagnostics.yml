@@ -31,6 +31,8 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/native-editor/customer_map_codec.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/native_map_catalogue.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/native_room_binding.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/audit_saved_room_binding.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_audit_saved_room_binding.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_room_binding.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/native_area_codec.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/native_scheme_container.py
@@ -153,6 +155,7 @@ jobs:
           python /tmp/viomi-native-mrpt-pinned.py --self-test
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_map_catalogue.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_binding.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_audit_saved_room_binding.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_area_codec.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_scheme_container.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_audit_saved_native_codec.py' -v
