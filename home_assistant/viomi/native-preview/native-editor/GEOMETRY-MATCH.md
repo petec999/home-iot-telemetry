@@ -135,3 +135,39 @@ thresholds nor the previously observed anchor agreement constitute verified
 room identities. All existing physical-map, navigation and write gates
 stay false. This is a new synthetic-tested diagnostic; the historical
 local-data execution is a separately approved step.
+
+## 9 December — historical complete room-region audit completed
+
+The individually approved, pinned, read-only audit completed with
+returncode 0 for all four pairs. At native occupancy threshold 32:
+
+| Export | Native reference | Stable reciprocal region pairs (both thresholds) | Mean best IoU | Minimum best IoU | Native interior coverage by named cloud regions | Cloud coverage by native interiors |
+|---|---|---:|---:|---:|---:|---:|
+| 2026-11-28 | Ground floor | 3/3 | 0.905535 | 0.889458 | 0.987208 | 0.861318 |
+| 2026-12-05 | Ground floor | 3/3 | 0.874946 | 0.795762 | 0.993379 | 0.868360 |
+| 2026-11-28 | Upper floor | 0/5 | 0.263087 | 0.054530 | 0.588462 | 0.539260 |
+| 2026-12-05 | Upper floor | 0/5 | 0.283002 | 0.039938 | 0.628472 | 0.577027 |
+
+The ground-floor minimum strong/weak interior ratio was 0.999308
+(upper floor 0.998883). All three ground-floor reciprocal matches
+passed both directional 70% coverage thresholds, with no substantial
+split or merge at the diagnostic 10% criterion. Both ground-floor
+poses were identical across occupancy thresholds. The upper-floor
+comparisons yielded no stable reciprocal matches, and poses differed
+across thresholds. The 5 December upper-floor comparison had a single
+reciprocal match at threshold 32 only; it was not stable.
+
+Together with the independent anchor projection and fixed-pose wall
+proximity findings, this supports historical geometry-based room
+correspondence. Native interiors are inferred, not vendor-certified
+masks; the earlier exact-wall geometry gate is still false. The
+historical comparisons do not verify a live map, independent current
+coordinate calibration, stock pointArr semantics, or native writes.
+No robot commands, SSH connections, map-file changes or HA config
+writes occurred. Retain the current navigation and write interlocks.
+
+Next: consolidate the historical evidence into a private, source-bound
+offline preview contract that refuses ambiguous room relationships, and
+validate the stock V8 room-edit coordinate/argument contract separately.
+Do not promote archived room IDs into live navigation targets or
+relax the original gate simply because these historical scores are high.
