@@ -27,6 +27,7 @@ import subprocess
 import arm_relative_room_xrefs as relative
 import arm_room_call_windows as calls
 import arm_room_parser_contract as parser_contract
+import arm_room_value_flow as value_flow
 import probe_stock_room_rpc as stock
 from trace_stock_room_dispatch import ELF32ARM
 
@@ -109,6 +110,20 @@ def inspect_bytes(data:bytes,role:str):
                 "firmware_map_write_authorized":False,
                 "native_rpc_runtime_dispatch_confirmed":False,
             }
+    native_value_flow={
+        "status":"not_applicable",
+        "firmware_map_write_authorized":False,
+    }
+    if role=="RobotApp" and native_schema.get(
+            "status")=="static_dispatch_and_key_pattern_correlated":
+        try:
+            native_value_flow=value_flow.analyze(elf)
+            native_value_flow["status"]="static_value_and_branch_evidence_collected"
+        except (ValueError,TypeError):
+            native_value_flow={
+                "status":"unqualified_native_json_value_flow",
+                "firmware_map_write_authorized":False,
+            }
     return {
         "status":"inspected",
         "role":role,
@@ -117,6 +132,7 @@ def inspect_bytes(data:bytes,role:str):
         "method_evidence":report["token_evidence"],
         "arm_direct_call_context":call_context,
         "native_parser_schema_evidence":native_schema,
+        "native_parser_value_flow_evidence":native_value_flow,
         "thumb_classification_heuristic":True,
         "control_flow_and_relocations_unverified":True,
         "firmware_native_room_rpc_supported":False,
