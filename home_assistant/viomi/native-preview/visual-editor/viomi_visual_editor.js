@@ -422,6 +422,107 @@
 });
 
 
+/* Read-only HA Media transport for a cross-browser private Viomi room split.
+ * No writable endpoint, HA service call, robot command, or map edit.
+ * The 1x1 PNG is fetched via authenticated media_source/resolve_media and
+ * its tEXt payload is a UTF-8 JSON copy validated against the original mask.
+ */
+(function(root,factory){
+  "use strict";
+  const api=factory();
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  else root.ViomiPrivatePlanMedia=api;
+})(typeof globalThis!=="undefined"?globalThis:this,function(){
+  "use strict";
+  const NAMES=new Set(["ViomiFloor","ViomiSourceSHA256","ViomiMaskSHA256",
+                       "ViomiPlanSHA256","ViomiPlanBase64"]);
+  const SHA=/^[a-f0-9]{64}$/;
+  const guard=(ok,msg)=>{if(!ok)throw Error(msg);};
+  const get32=(bytes,p)=>((bytes[p]*0x1000000+bytes[p+1]*0x10000+
+                          bytes[p+2]*256+bytes[p+3])>>>0);
+  function crc32(bytes,start,end){
+    let c=0xffffffff;
+    for(let i=start;i<end;i++){
+      c^=bytes[i];
+      for(let j=0;j<8;j++)c=c&1?(c>>>1)^0xedb88320:c>>>1;
+    }
+    return(c^0xffffffff)>>>0;
+  }
+  function ascii(bytes,start,end){
+    let result="";
+    for(let i=start;i<end;i++){
+      guard(bytes[i]<128,"Niepoprawne kodowanie metadanych");
+      result+=String.fromCharCode(bytes[i]);
+    }
+    return result;
+  }
+  function read(bytes){
+    guard(bytes instanceof Uint8Array&&bytes.length>80&&bytes.length<=12000,
+      "Niepoprawny rozmiar prywatnego PNG");
+    const magic=[137,80,78,71,13,10,26,10];
+    guard(magic.every((v,i)=>bytes[i]===v),"Brak nagłówka PNG");
+    let pos=8,header=false,ended=false,hasImage=false,seenChunks=0;
+    const metadata={};
+    while(pos<bytes.length){
+      guard(++seenChunks<=30&&pos+12<=bytes.length,"Uszkodzony PNG projektu");
+      const size=get32(bytes,pos),end=pos+12+size;
+      guard(size<=8192&&end<=bytes.length,"Zbyt duży fragment PNG");
+      guard(crc32(bytes,pos+4,pos+8+size)===get32(bytes,pos+8+size),
+        "Niepoprawna suma CRC PNG projektu");
+      const name=ascii(bytes,pos+4,pos+8);
+      if(name==="IHDR"){
+        guard(!header&&pos===8&&size===13&&get32(bytes,pos+8)===1&&
+              get32(bytes,pos+12)===1&&
+              bytes[pos+16]===8&&bytes[pos+17]===2&&
+              bytes[pos+18]===0&&bytes[pos+19]===0&&
+              bytes[pos+20]===0,"Nieznany format obrazu projektu");
+        header=true;
+      }else if(name==="IDAT"){
+        guard(header&&!ended&&size>0,"Brak obrazka projektu");
+        hasImage=true;
+      }else if(name==="tEXt"){
+        let zero=pos+8;
+        while(zero<pos+8+size&&bytes[zero]!==0)zero++;
+        guard(zero<pos+8+size,"Brak separatora metadanych");
+        const key=ascii(bytes,pos+8,zero);
+        if(NAMES.has(key)){
+          guard(metadata[key]===undefined,"Powtórzony identyfikator projektu");
+          metadata[key]=ascii(bytes,zero+1,pos+8+size);
+        }
+      }else if(name==="IEND"){
+        guard(size===0&&end===bytes.length,"Dane za końcem PNG");
+        ended=true;
+      }
+      pos=end;
+    }
+    guard(header&&hasImage&&ended,"Niekompletny prywatny PNG");
+    guard(metadata.ViomiFloor==="parter"||metadata.ViomiFloor==="pietro",
+          "Nieznana kondygnacja w zapisie");
+    for(const key of ["ViomiSourceSHA256","ViomiMaskSHA256","ViomiPlanSHA256"])
+      guard(SHA.test(metadata[key]||""),"Nieznana suma projektu");
+    const base=metadata.ViomiPlanBase64;
+    guard(typeof base==="string"&&base.length>0&&base.length<=6500&&
+          /^[A-Za-z0-9_-]+$/.test(base),"Niepoprawny format JSON w PNG");
+    const padded=base.replace(/-/g,"+").replace(/_/g,"/")+
+      "=".repeat((4-base.length%4)%4);
+    const binary=atob(padded),raw=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)raw[i]=binary.charCodeAt(i);
+    guard(raw.length>0&&raw.length<=4096,"Projekt przekracza dozwolony rozmiar");
+    const decoded=new TextDecoder("utf-8",{fatal:true}).decode(raw);
+    return {metadata,raw,doc:JSON.parse(decoded)};
+  }
+  function verify(bytes,{floor,imageSha,maskSha,Native,Engine,labels,w,h}){
+    const value=read(bytes),meta=value.metadata;
+    guard(meta.ViomiFloor===floor&&meta.ViomiSourceSHA256===imageSha&&
+      meta.ViomiMaskSHA256===maskSha&&Engine.sha256(value.raw)===
+      meta.ViomiPlanSHA256,"Zapis HA dotyczy innej wersji źródłowej mapy");
+    const split=Native.verifyPlan(value.doc,{floor,imageSha,maskSha,labels,w,h});
+    return {doc:value.doc,split,sha256:meta.ViomiPlanSHA256};
+  }
+  return Object.freeze({read,verify});
+});
+
+
 /* Viomi V8 visual editor card for Home Assistant.
  * Requires visual_editor_engine.js loaded first (installer concatenates both).
  * NEVER sends commands to the vacuum or enables navigation based on archived maps.
@@ -430,7 +531,8 @@
 "use strict";
 const Engine=globalThis.ViomiVisualEngine;
 const Native=globalThis.ViomiNativeSplit;
-if(!Engine||!Native)throw new Error("Viomi visual/native geometry engine not loaded");
+const PlanMedia=globalThis.ViomiPrivatePlanMedia;
+if(!Engine||!Native||!PlanMedia)throw new Error("Viomi visual/native geometry engine not loaded");
 const MEDIA="/media/local/viomi-native-preview/";
 const SOURCE="media-source://media_source/local/viomi-native-preview/";
 const FLOORS=["parter","pietro"];
@@ -493,9 +595,10 @@ const markup=`<style>${css}</style>
     <input id="native-name" maxlength="60" value="Kuchnia" />
     <div class="row"><button id="native-save" disabled>Zapisz podział lokalnie</button>
       <button id="native-export" disabled>Eksportuj prywatny podział</button>
-      <button id="native-cancel">Cofnij podział</button></div>
+      <button id="native-cancel">Cofnij podział</button>
+      <button id="native-load-shared" disabled>Wczytaj zapis HA</button></div>
     <div class="help">To podział oryginalnej maski diagnostycznej, a NIE pokój nawigacyjny robota.
-       Zapis przeglądarkowy; oryginalne archiwum i rejestr K/U zostają nietknięte.</div>
+       Zapis lokalny i opcjonalnie odczyt prywatnego projektu z HA; oryginalne archiwum i rejestr K/U pozostają nietknięte.</div>
   </section>
   <div class="tools">
     <button data-tool="select">Wybierz</button>
@@ -557,6 +660,7 @@ class ViomiVisualEditor extends HTMLElement {
     this._dirty={parter:false,pietro:false};this._drag=null;
     this._native={};this._nativeCode=null;this._nativeCut=[];
     this._nativePreview={parter:null,pietro:null};this._nativePlans={};
+    this._nativeShared={parter:null,pietro:null};
     this._installHandlers();
   }
   setConfig(config){
@@ -581,7 +685,7 @@ class ViomiVisualEditor extends HTMLElement {
   // actually displayed; this does not assert a native grid or active floor.
   async readMedia(filename){
     if(!this._hass||typeof filename!=="string"||
-       !/^saved-(?:parter|pietro)-(?:named|native-mask-[a-f0-9]{16})\.png$/.test(filename))
+       !/^saved-(?:parter|pietro)-(?:named|native-(?:mask|plan)-[a-f0-9]{16})\.png$/.test(filename))
       throw Error("Nieznany prywatny obraz mapy");
     const id=SOURCE+filename, path=MEDIA+filename;
     const resolved=await this._hass.callWS({
@@ -765,6 +869,9 @@ class ViomiVisualEditor extends HTMLElement {
       }catch(err){
         this.nativeStatus("Zapis odrzucony: "+err.message,true);
       }
+      // Private HA PNG is an optional remote read: no new write endpoint
+      // and no silent overwrite of a divergent browser-local project.
+      await this.loadNativeShared(floor,source,this._native[floor]);
     }catch(err){
       this.nativeStatus("Nie można odczytać istniejących K/U: "+err.message+
         ". Maska musi zostać osobno wyeksportowana z archiwum do prywatnych Mediów HA.",true);
@@ -772,6 +879,63 @@ class ViomiVisualEditor extends HTMLElement {
       if(fetched)URL.revokeObjectURL(fetched.url);
       this.$("native-load").disabled=false;
       this.render();
+    }
+  }
+  async loadNativeShared(floor,source,mask){
+    if(!mask||floor!==this._floor)return;
+    const filename="saved-"+floor+"-native-plan-"+source.slice(0,16)+".png";
+    let fetched;
+    this._nativeShared[floor]=null;
+    try{
+      fetched=await this.readMedia(filename);
+      const carrier=new Uint8Array(await fetched.blob.arrayBuffer());
+      const verified=PlanMedia.verify(carrier,{
+        floor,imageSha:source,maskSha:mask.maskSha,
+        Native,Engine,labels:mask.labels,w:mask.w,h:mask.h
+      });
+      if(floor!==this._floor||source!==this._data.floors[floor].image_sha256)
+        return;
+      this._nativeShared[floor]=verified;
+      const local=this._nativePlans[floor];
+      if(!local||JSON.stringify(local)===JSON.stringify(verified.doc)){
+        this._nativePlans[floor]=verified.doc;
+        this._nativePreview[floor]=verified.split;
+        this._nativeCode=verified.doc.source_code;
+        this.$("native-name").value=verified.doc.right_name;
+        this.nativeStatus("Odtworzono trwały prywatny plan "+verified.doc.source_code+
+          " / "+verified.doc.right_name+" z HA. Zgodny z maską i mapą.");
+      }else{
+        this.nativeStatus("Uwaga: zapis w HA różni się od lokalnego. "+
+          "Lokalny podział pozostał bez zmian. Użyj „Wczytaj zapis HA” tylko jeśli "+
+          "chcesz zastąpić lokalny projekt.",true);
+      }
+    }catch(err){
+      const reason=String(err?.message||err);
+      // A new installation legitimately has no shared plan yet.
+      if(!/404|not found|not_found|not exist|nie znalezion|does not exist/i.test(reason))
+        this.nativeStatus("Odrzucono prywatny zapis z HA: "+reason,true);
+    }finally{
+      if(fetched)URL.revokeObjectURL(fetched.url);
+      this.render();
+    }
+  }
+  adoptNativeShared(){
+    const floor=this._floor,source=this._data.floors?.[floor]?.image_sha256;
+    const shared=this._nativeShared[floor],mask=this._native[floor];
+    if(!source||!shared||!mask){this.nativeStatus("Nie ma planu HA do odtworzenia",true);return;}
+    try{
+      const split=Native.verifyPlan(shared.doc,{floor,imageSha:source,
+        maskSha:mask.maskSha,labels:mask.labels,w:mask.w,h:mask.h});
+      localStorage.setItem(this.nativeKey(floor),JSON.stringify(shared.doc));
+      this._nativePlans[floor]=shared.doc;
+      this._nativePreview[floor]=split;
+      this._nativeCode=shared.doc.source_code;
+      this.$("native-name").value=shared.doc.right_name;
+      this.nativeStatus("Wczytano sprawdzony plan "+shared.doc.source_code+
+        " / "+shared.doc.right_name+" z prywatnego zapisu HA.");
+      this.render();
+    }catch(err){
+      this.nativeStatus("Plan HA nie może zastąpić lokalnego: "+err.message,true);
     }
   }
   nativePixel(p,mask){
@@ -863,6 +1027,7 @@ class ViomiVisualEditor extends HTMLElement {
     this.$("native-line").disabled=!available||!this._nativeCode;
     this.$("native-save").disabled=!Boolean(doc);
     this.$("native-export").disabled=!Boolean(doc);
+    this.$("native-load-shared").disabled=!Boolean(this._nativeShared[this._floor]);
     const ctx=preview.getContext("2d");
     if(!ctx)return;
     if(!mask){ctx.clearRect(0,0,preview.width,preview.height);return;}
@@ -1025,6 +1190,7 @@ class ViomiVisualEditor extends HTMLElement {
     this.$("native-save").onclick=()=>this.saveNative();
     this.$("native-export").onclick=()=>this.exportNative();
     this.$("native-cancel").onclick=()=>this.cancelNative();
+    this.$("native-load-shared").onclick=()=>this.adoptNativeShared();
     root.querySelectorAll("[data-floor]").forEach(b=>b.addEventListener("click",()=>this.chooseFloor(b.dataset.floor)));
     root.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>this.setTool(b.dataset.tool)));
     this.$("overlay").addEventListener("click",e=>this.onMap(e));
