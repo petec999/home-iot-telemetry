@@ -456,3 +456,16 @@ Wycofanie samej nowej encji MQTT: opublikowanie pustego, zachowanego komunikatu 
 - Zatwierdzony przez CI commit `4e71db3` wiąże symulację cięcia ze źródłowymi bajtami rastra i kalibracją MRPT, z jawnie odwróconą osią Y i konwencją środka komórki. To nadal matematyka offline; nie potwierdza stock pointArr.
 - Przygotowano nowy, odrębny plan read-only w Maintenance Bridge v4: osiem plików źródłowych, parser i zależności przypięte do pełnego commitu i SHA-256, lokalny audyt tylko dwóch już zapisanych eksportów, bez HA API i robotowych poleceń. Przygotowanie zweryfikowane, **nie wykonano**. Zgodnie z kontraktem mostka potrzebna jawna zgoda na ten konkretny plan. Wyniki mają zawierać tylko statystyki i stałe klasy odmowy.
 - Następna bramka: ustalić czy rzeczywiste eksporty spełniają konserwatywny profil 3i i zawierają tabelę segmentów. Zgodność SHA potwierdza niezmienność historycznych plików, nie jeszcze tożsamość bieżącego piętra, wspólne landmarki z MRPT ani zgodność polecenia arrange_room. Blokady nawigacji pozostają aktywne.
+
+## 09.12.2026 — potwierdzony dekoder 3i/V8 na dwóch historycznych eksportach
+
+Pierwszy zatwierdzony audyt obu lokalnych eksportów przeszedł kontrolę SHA-256, zlib i indeks bloków 3i, lecz oba pliki odrzucono w fazie segment_evidence (returncode 2). Nie stwierdzono uszkodzenia map. Porównanie z niezależnym parserem Piotra Machowskiego wykazało obsługę łańcucha nazw map i dokładnie sześciu nieinterpretowanych bajtów końcowych. Commit [440063d](https://github.com/petec999/home-iot-telemetry/commit/440063dc6165eecf94af5316fb9f837d5c844430) dodaje drugi profil z pełnym zużyciem bloku, ograniczonymi licznikami i odmową przy duplikatach lub niejednoznaczności. CI 8/8 PASS.
+
+Powtórny, indywidualnie zatwierdzony audyt na HA zakończył się returncode 0 (oba pliki). Obie mapy mają 12 deklarowanych bloków, poprawne granice indeksu, zgodny SHA obrazu, profil viomi_name_chain_six_byte_trailer oraz jeden rekord nazwy mapy. Zagregowane wyniki:
+
+| Eksport | Nazwane segmenty | Segmenty rastra | Bez nazwy | Nazwy bez pikseli | Składowe | Pofragmentowane segmenty |
+|---|---:|---:|---:|---:|---:|---:|
+| 2026-11-28 | 4 | 5 | 1 | 0 | 9 | 2 |
+| 2026-12-05 | 3 | 3 | 0 | 0 | 7 | 2 |
+
+Zero poleceń do robota i zmian plików map. Dekoder strukturalny jest potwierdzony na historycznych danych referencyjnego V8, nie na każdej wersji firmware. Nie ustalono zgodności bieżącej kondygnacji, natywnej mapy MRPT, semantyki sześciu bajtów, współrzędnych pointArr ani faktycznego zapisu arrange_room. Następny etap: dopasowanie historycznych rasterów do odpowiadających natywnych archiwów na podstawie niezależnych cech geometrycznych, nie samych ID. Zachować blokady. Nie publikować danych surowych, nazw, ID, ścieżek lokalnych ani hashy prywatnych map.
