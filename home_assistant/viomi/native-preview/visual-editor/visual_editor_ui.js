@@ -5,7 +5,8 @@
 (function(){
 "use strict";
 const Engine=globalThis.ViomiVisualEngine;
-if(!Engine)throw new Error("Viomi visual engine not loaded");
+const Native=globalThis.ViomiNativeSplit;
+if(!Engine||!Native)throw new Error("Viomi visual/native geometry engine not loaded");
 const MEDIA="/media/local/viomi-native-preview/";
 const SOURCE="media-source://media_source/local/viomi-native-preview/";
 const FLOORS=["parter","pietro"];
@@ -22,6 +23,10 @@ const css=`
   button.active{border:2px solid var(--primary-color,#1473e6)}
   button:disabled{opacity:.5;cursor:default}
   button[hidden]{display:none}
+  .nativebar{padding:10px 12px;border:1px solid var(--divider-color,#aaa7);border-radius:8px;margin:10px 0}
+  .nativebar input{max-width:260px}
+  canvas.native-preview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:.92}
+  svg.overlay{z-index:2}
   .layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:14px}
   @media(max-width:760px){.layout{grid-template-columns:1fr}}
   .imagebox{position:relative;max-width:100%;user-select:none;touch-action:pan-y;
@@ -54,6 +59,20 @@ const markup=`<style>${css}</style>
   <div class="status" id="status" role="status">Otwieranie prywatnych map…</div>
   <button id="retry" hidden>Ponów odczyt map</button>
   <div class="tabs"><button data-floor="parter">Parter</button><button data-floor="pietro">Piętro</button></div>
+  <section class="nativebar" aria-label="Dzielenie istniejących masek K/U">
+    <strong>Podziel istniejący obszar K/U (diagnostyczny)</strong>
+    <div class="help" id="native-status">Aby wybrać istniejący K11, wczytaj prywatną maskę tej kondygnacji.</div>
+    <div class="row"><button id="native-load">Wczytaj oryginalne K/U</button>
+      <button id="native-pick" disabled>Wybierz K/U na mapie</button>
+      <button id="native-line" disabled>Rysuj linię podziału</button></div>
+    <label for="native-name">Nazwa nowej prawej części</label>
+    <input id="native-name" maxlength="60" value="Kuchnia" />
+    <div class="row"><button id="native-save" disabled>Zapisz podział lokalnie</button>
+      <button id="native-export" disabled>Eksportuj prywatny podział</button>
+      <button id="native-cancel">Cofnij podział</button></div>
+    <div class="help">To podział oryginalnej maski diagnostycznej, a NIE pokój nawigacyjny robota.
+       Zapis przeglądarkowy; oryginalne archiwum i rejestr K/U zostają nietknięte.</div>
+  </section>
   <div class="tools">
     <button data-tool="select">Wybierz</button>
     <button data-tool="draw">Rysuj pokój</button>
@@ -63,6 +82,7 @@ const markup=`<style>${css}</style>
   </div>
   <div class="layout">
     <div><div class="imagebox" id="imagebox"><img id="image" alt="Prywatna archiwalna mapa Viomi" />
+      <canvas id="native-preview" class="native-preview" aria-hidden="true"></canvas>
       <svg class="overlay" id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Edytowalne obrysy wizualne"></svg>
     </div><div class="help" id="identity">Edycja nie daje prawa do sterowania robotem.</div></div>
     <section class="panel">
@@ -111,6 +131,8 @@ class ViomiVisualEditor extends HTMLElement {
     this._tool="select";this._chosen=null;this._points=[];this._splitPoints=[];
     this._history={parter:[],pietro:[]};this._future={parter:[],pietro:[]};
     this._dirty={parter:false,pietro:false};this._drag=null;
+    this._native={};this._nativeCode=null;this._nativeCut=[];
+    this._nativePreview={parter:null,pietro:null};this._nativePlans={};
     this._installHandlers();
   }
   setConfig(config){
@@ -135,7 +157,7 @@ class ViomiVisualEditor extends HTMLElement {
   // actually displayed; this does not assert a native grid or active floor.
   async readMedia(filename){
     if(!this._hass||typeof filename!=="string"||
-       !/^saved-(?:parter|pietro)-named\.png$/.test(filename))
+       !/^saved-(?:parter|pietro)-(?:named|native-mask-[a-f0-9]{16})\.png$/.test(filename))
       throw Error("Nieznany prywatny obraz mapy");
     const id=SOURCE+filename, path=MEDIA+filename;
     const resolved=await this._hass.callWS({
@@ -157,7 +179,7 @@ class ViomiVisualEditor extends HTMLElement {
     const bytes=new Uint8Array(await blob.arrayBuffer());
     if(bytes.slice(0,8).join(",")!=="137,80,78,71,13,10,26,10")
       throw Error("To nie jest prawidłowy nagłówek PNG");
-    return {url:URL.createObjectURL(blob),sha256:Engine.sha256(bytes)};
+    return {url:URL.createObjectURL(blob),sha256:Engine.sha256(bytes),blob};
   }
   async load(){
     // Never retry on every hass state update: it caused the red loading blink.
@@ -198,6 +220,7 @@ class ViomiVisualEditor extends HTMLElement {
   chooseFloor(floor){
     if(!this._ready||!FLOORS.includes(floor))return;
     this._floor=floor;this._chosen=null;this._points=[];this._splitPoints=[];this._tool="select";
+    this._nativeCode=null;this._nativeCut=[];
     const item=this._data.floors[floor],expected=Engine.identity(floor,item.image_sha256);
     if(!this._data["local_"+floor]){
       let doc=Engine.fresh(floor,item.image_sha256);
