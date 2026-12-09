@@ -41,7 +41,9 @@ def _read_pinned_regular_file(filename:str,expected_sha256:str)->bytes:
             type(expected_sha256) is not str or
             upload.image.SHA256.fullmatch(expected_sha256) is None):
         raise ValueError("Unqualified local file selection")
-    flags=os.O_RDONLY | getattr(os,"O_CLOEXEC",0)
+    # O_NONBLOCK prevents waiting forever on an unexpected FIFO/device
+    # before the fstat regular-file check. It has no effect on regular files.
+    flags=os.O_RDONLY | getattr(os,"O_CLOEXEC",0) | os.O_NONBLOCK
     # Linux/HA uses O_NOFOLLOW. Reject unsafe platforms rather than silently
     # ignoring the no-symlink requirement.
     if not hasattr(os,"O_NOFOLLOW"):
