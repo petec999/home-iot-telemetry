@@ -70,6 +70,34 @@ class Symbol:
     typ:int
 
 
+def diagnostic_header(blob:bytes) -> dict:
+    """Only public ELF header properties, not paths, program contents or IDs."""
+    out={"elf_magic":type(blob) is bytes and blob[:4]==b"\x7fELF"}
+    if not out["elf_magic"] or len(blob)<20:
+        return {**out,"reason":"not_elf_or_too_short"}
+    klass=blob[4]
+    endian=blob[5]
+    osver=blob[6]
+    out["class"]=("ELF32" if klass==1 else "ELF64" if klass==2 else "unknown")
+    out["byte_order"]=("little" if endian==1 else "big" if endian==2 else "unknown")
+    out["elf_ident_version"]=osver
+    if endian in (1,2):
+        f="<" if endian==1 else ">"
+        out["machine"]=struct.unpack_from(f+"H",blob,18)[0]
+        out["elf_type"]=struct.unpack_from(f+"H",blob,16)[0]
+        if len(blob)>=52 and klass==1:
+            (phoff,shoff)=struct.unpack_from(f+"II",blob,28)
+            ehsize,phentsize,phnum,shentsize,shnum=struct.unpack_from(
+                f+"5H",blob,40)
+            out.update({"phoff":phoff,"shoff":shoff,"ehsize":ehsize,
+                        "phentsize":phentsize,"phnum":phnum,
+                        "shentsize":shentsize,"shnum":shnum})
+    out["reason"]=("eligible_arm32" if
+                   klass==1 and endian==1 and out.get("machine")==40
+                   else "requires_a_different_elf_decoder")
+    return out
+
+
 class ELF32ARM:
     def __init__(self,blob:bytes):
         need(type(blob) is bytes and 52<=len(blob)<=MAX_BINARY and
@@ -79,11 +107,12 @@ class ELF32ARM:
         (_ident,etype,machine,version,_entry,phoff,shoff,_flags,
          ehsize,phentsize,phnum,shentsize,shnum,shstrndx)=fields
         need(etype in (2,3) and machine==40 and version==1 and
-             ehsize==52 and phnum<=MAX_SEGMENTS and shnum<=MAX_SECTIONS
-             and phentsize>=32 and shentsize>=40,
+             ehsize==52 and 0<phnum<=MAX_SEGMENTS and
+             shnum<=MAX_SECTIONS and phentsize>=32 and
+             (shnum==0 or shentsize>=40),
              "Unexpected ELF machine or layout")
         need(phoff+phentsize*phnum<=len(blob) and
-             shoff+shentsize*shnum<=len(blob),
+             (shnum==0 or shoff+shentsize*shnum<=len(blob)),
              "Truncated ELF program or section headers")
         self.raw=blob
         self.segments=[]
@@ -323,10 +352,18 @@ def run():
                 if cat.returncode or len(cat.stdout)>MAX_BINARY:
                     result.append({"role":role,"status":"unreadable_or_excessive"})
                     continue
+                header=diagnostic_header(cat.stdout)
+                if header.get("reason")!="eligible_arm32":
+                    result.append({"role":role,"status":"unsupported_elf_machine",
+                                   "elf_header":header})
+                    continue
                 try:
                     result.append({"status":"inspected",**static_report(cat.stdout,role)})
-                except (ValueError,TypeError,struct.error):
-                    result.append({"role":role,"status":"unsupported_elf_shape"})
+                except (ValueError,TypeError,struct.error) as error:
+                    result.append({"role":role,"status":"unsupported_elf_shape",
+                                   "elf_header":header,
+                                   "exception_type":type(error).__name__,
+                                   "diagnostic_phase":"ELF32ARM parse / xref"})
         except (ValueError,OSError,subprocess.TimeoutExpired):
             result.append({"status":"offline_image_unqualified"})
     return {
@@ -358,8 +395,9 @@ def main():
             print("PASS: fail closed on non-ARM32 ELF")
             return 0
         raise AssertionError("Invalid ELF accepted")
-    print(json.dumps(run(),ensure_ascii=False,sort_keys=True,allow_nan=False))
-    return 0
+    report=run()
+    print(json.dumps(report,ensure_ascii=False,sort_keys=True,allow_nan=False))
+    return 0 if report["elf_programs_inspected"]>0 else 2
 
 
 if __name__=="__main__":
