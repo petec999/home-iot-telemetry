@@ -82,6 +82,30 @@ def synthetic_dispatch():
     return bytes(blob)
 
 
+def spaced_json_access_fixture():
+    data=bytearray(synthetic_dispatch())
+    # Enlarge only the synthetic executable segment; no hardware ELF.
+    struct.pack_into("<8I",data,52,1,0x100,0x1000,0,
+                     0x300,0x300,5,0x100)
+    # Rename parser lies after six independent JSON key read sequences.
+    struct.pack_into("<I",data,0x100+(0x10d0+48)-0x1000,
+                     bl(0x1100,0x1220))
+    for pc in range(0x1168,0x119c,4):
+        struct.pack_into("<I",data,0x100+pc-0x1000,0)
+    entries=(("mapID",0x1168,0x2040),
+             ("type",0x1180,0x2070),
+             ("roomID",0x1198,0x204a),
+             ("lang",0x11b0,0x2068),
+             ("pointArr",0x11c8,0x2053),
+             ("roomArr",0x11e0,0x205d))
+    for _,pc,pointer in entries:
+        base=0x100+pc-0x1000
+        struct.pack_into("<I",data,base,movwide(False,2,pointer))
+        struct.pack_into("<I",data,base+4,movwide(True,2,pointer))
+        struct.pack_into("<I",data,base+12,bl(pc+12,0x1130))
+    return bytes(data)
+
+
 class StaticVendorParserTests(unittest.TestCase):
     def test_control_map_plan_and_room_dispatch_are_correlated(self):
         elf=ELF32ARM(synthetic_dispatch())
@@ -121,6 +145,19 @@ class StaticVendorParserTests(unittest.TestCase):
         missing[0x500+0x10:0x500+0x10+12]=b"not_arrange!"
         with self.assertRaises((ValueError,TypeError)):
             analysis.analyze(ELF32ARM(bytes(missing)))
+
+    def test_six_json_field_key_loads_share_same_real_bl_target(self):
+        blob=spaced_json_access_fixture()
+        report=analysis.analyze(ELF32ARM(blob))
+        span=report["arrange_parser_span"]
+        self.assertTrue(span["all_six_key_accessors_share_one_direct_bl_target"])
+        self.assertEqual(span["shared_key_accessor_target"],"0x1130")
+        self.assertEqual(len(span["key_accessor_calls"]),6)
+        for key in ("mapID","type","roomID","lang","pointArr","roomArr"):
+            with self.subTest(key=key):
+                self.assertIn(key,span["key_accessor_calls"])
+        self.assertFalse(span["json_field_value_types_verified"])
+        self.assertFalse(report["native_rpc_runtime_dispatch_confirmed"])
 
     def test_unknown_parser_key_is_not_echoed(self):
         blob=bytearray(synthetic_dispatch())
