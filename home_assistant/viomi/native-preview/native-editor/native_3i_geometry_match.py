@@ -23,6 +23,7 @@ THRESHOLDS=(16,32)
 MIN_FLOOR_JACCARD=.72
 MIN_WALL_JACCARD=.25
 MIN_ORIENTATION_MARGIN=.04
+WALL_PROXIMITY_RADII=(0,1,2)
 ORIENTATIONS=((1,0,0,1),(0,-1,1,0),(-1,0,0,-1),(0,1,-1,0),
               (-1,0,0,1),(0,1,1,0),(1,0,0,-1),(0,-1,-1,0))
 
@@ -163,6 +164,46 @@ def _rank(cloud,native):
                                        -f.wall_jaccard,f.orientation,f.dx,f.dy))
 
 
+def _near_count(left,right,dx,dy,radius):
+    """Count original left wall pixels near transformed right wall pixels.
+
+    Chebyshev distance in integer cells. Union neighbors first so that
+    several nearby walls never double-count a source pixel. Negative
+    shifted coordinates are outside the target bitset and are discarded.
+    """
+    need(type(radius) is int and radius in WALL_PROXIMITY_RADII,
+         "Unknown wall comparison radius")
+    total=0
+    for y,bits in left.items():
+        neighbors=0
+        for row in range(y-dy-radius,y-dy+radius+1):
+            source=right.get(row,0)
+            if not source:
+                continue
+            for delta in range(-radius,radius+1):
+                shift=dx+delta
+                neighbors|=source<<shift if shift>=0 else source>>-shift
+        total+=(bits&neighbors).bit_count()
+    return total
+
+
+def _wall_proximity(cloud,native,fit):
+    """Diagnostic at the already chosen pose; never refit or authorize."""
+    _,left,left_origin=_oriented(native,ORIENTATIONS[0])
+    _,right,right_origin=_oriented(cloud,ORIENTATIONS[fit.orientation])
+    dx=fit.dx+right_origin[0]-left_origin[0]
+    dy=fit.dy+right_origin[1]-left_origin[1]
+    result=[]
+    for r in WALL_PROXIMITY_RADII:
+        n=_near_count(left,right,dx,dy,r)/len(native.walls)
+        c=_near_count(right,left,-dx,-dy,r)/len(cloud.walls)
+        result.append({"radius_cells":r,
+                       "native_wall_coverage":round(n,6),
+                       "cloud_wall_coverage":round(c,6),
+                       "symmetric_f1":round(2*n*c/(n+c) if n+c else 0.,6)})
+    return result
+
+
 def compare(cloud,native_pair):
     need(type(native_pair) is tuple and len(native_pair)==len(THRESHOLDS) and
          native_pair[0].source_sha256==native_pair[1].source_sha256 and
@@ -189,8 +230,11 @@ def compare(cloud,native_pair):
                            "wall_jaccard":round(f.wall_jaccard,6),
                            "weighted_score":round(f.score,6),
                            "orientation_margin":round(m,6),
-                           "next_pose_margin":round(p,6)}
-                          for t,f,m,p in zip(THRESHOLDS,best,margins,pose_margins)],
+                           "next_pose_margin":round(p,6),
+                           "wall_proximity":_wall_proximity(cloud,n,f)}
+                          for t,n,f,m,p in zip(THRESHOLDS,native_pair,best,margins,pose_margins)],
+            "wall_proximity_distance":"chebyshev_cells_at_original_best_pose",
+            "wall_proximity_changes_qualification":False,
             "threshold_pose_stable":stable,
             "distinct_geometry_candidate":good,
             "physical_same_map_verified":False,
