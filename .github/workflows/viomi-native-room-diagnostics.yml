@@ -31,6 +31,7 @@ jobs:
           python home_assistant/viomi/native-preview/export_native_masks.py --self-test
           python -m py_compile home_assistant/viomi/native-preview/visual-editor/publish_parter_native_mask.py
           bash -n home_assistant/viomi/native-preview/visual-editor/owner_install_k11.sh
+          bash -n home_assistant/viomi/native-preview/visual-editor/owner_persist_k11.sh
           python -m py_compile home_assistant/viomi/native-preview/private_named_hook.py
           python -m py_compile home_assistant/viomi/native-preview/patch_private_backend.py
           python -m py_compile home_assistant/viomi/native-preview/install_private_named_preview.py
