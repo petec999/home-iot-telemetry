@@ -505,6 +505,9 @@ class ViomiVisualEditor extends HTMLElement {
   onMap(event){
     if(!this._ready||this._drag)return;
     const p=this.screenPoint(event);if(!p)return;
+    if(this._tool==="native-select"||this._tool==="native-cut"){
+      this.clickNative(p);return;
+    }
     if(this._tool==="draw"){
       if(this._points.length>=64){this.status("Maksymalnie 64 wierzchołki",true);return;}
       this._points.push(p);this.render();return;
@@ -574,6 +577,19 @@ class ViomiVisualEditor extends HTMLElement {
   _installHandlers(){
     const root=this.shadowRoot;
     this.$("retry").onclick=()=>{this._attempted=false;this.load();};
+    this.$("native-load").onclick=()=>this.loadNative();
+    this.$("native-pick").onclick=()=>{
+      this._tool="native-select";this._nativeCut=[];
+      this.nativeStatus("Kliknij istniejący obszar K/U na obrazie.");this.render();
+    };
+    this.$("native-line").onclick=()=>{
+      if(!this._nativeCode)return;
+      this._tool="native-cut";this._nativeCut=[];
+      this.nativeStatus("Kliknij dwa końce czerwonej linii oddzielającej K11 od kuchni.");this.render();
+    };
+    this.$("native-save").onclick=()=>this.saveNative();
+    this.$("native-export").onclick=()=>this.exportNative();
+    this.$("native-cancel").onclick=()=>this.cancelNative();
     root.querySelectorAll("[data-floor]").forEach(b=>b.addEventListener("click",()=>this.chooseFloor(b.dataset.floor)));
     root.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>this.setTool(b.dataset.tool)));
     this.$("overlay").addEventListener("click",e=>this.onMap(e));
@@ -597,7 +613,10 @@ class ViomiVisualEditor extends HTMLElement {
     });
     this.$("overlay").addEventListener("pointercancel",()=>{this._drag=null;this.render();});
     this.$("finish").onclick=()=>this.finish();
-    this.$("cancel").onclick=()=>{this._points=[];this._splitPoints=[];this._tool="select";this.render();};
+    this.$("cancel").onclick=()=>{
+      this._points=[];this._splitPoints=[];this._nativeCut=[];
+      this._tool="select";this.render();
+    };
     this.$("rename").onclick=()=>{
       if(!this._chosen){this.status("Wybierz obrys na mapie",true);return;}
       this.operation(doc=>Engine.rename(doc,this._chosen,this.$("region-name").value));
@@ -658,6 +677,20 @@ class ViomiVisualEditor extends HTMLElement {
       const p=this._splitPoints[0];
       overlay.append(svgElement("circle",{cx:p[0],cy:p[1],r:12,class:"point"}));
     }
+    const native=this._native[this._floor],line=this._nativeCut;
+    if(native&&line.length){
+      const toSvg=p=>[p[0]*1000/native.w,
+                         p[1]*1000/(native.h*doc.area_fraction)];
+      if(line.length===1){
+        const p=toSvg(line[0]);
+        overlay.append(svgElement("circle",{cx:p[0],cy:p[1],r:10,class:"point"}));
+      }else if(line.length===2){
+        const a=toSvg(line[0]),b=toSvg(line[1]);
+        overlay.append(svgElement("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],
+          "class":"pending","pointer-events":"none"}));
+      }
+    }
+    this.renderNative();
     const region=this._doc.regions.find(r=>r.id===this._chosen);
     const select=this.$("merge-target");
     select.replaceChildren();
