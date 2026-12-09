@@ -127,6 +127,43 @@ Ostateczne sprawdzenie interfejsu Lovelace i ręczne ustawienie wersji zasobu na
 `/local/viomi/viomi-visual-editor.js?v=visual-editor-1006cd1328297385`
 pozostają oddzielnym etapem. Otrzymanie `PASS` z wykonania skryptu właściciela jest konieczne przed ogłoszeniem instalacji zakończonej; samo zielone GitHub Actions nie wystarcza.
 
+## Trwały prywatny plan podziału w HA (kod gotowy, jeszcze niewdrożony)
+
+Użytkownik potwierdził odtworzenie K11/Kuchnia z localStorage i przesłał
+**prywatny** eksport formatu viomi-native-candidate-split-v1. JSON nie został
+wgrany do publicznego repozytorium i nie może trafić do publicznego /config/www.
+
+Nowy skrypt private_native_split_store.py otrzymuje prywatny JSON z
+zaufanego lokalnego pliku i porównuje jego SHA obrazu oraz maski z
+faktycznymi prywatnymi PNG w HA. **Niezależnie od JavaScript** odtwarza
+całą maskę K11, wykonuje linię cięcia z identycznym progiem pikselowym,
+sprawdza dwie spójne części, bilans i rozmiary. Domyślnie działa
+bez zapisu. Dopiero jawne --apply zapisuje (create-only, bez nadpisywania):
+
+- /config/viomi-map-manager/private-room-splits-v1/parter.json (0600)
+- /media/viomi-native-preview/saved-parter-native-plan-<16 znaków SHA obrazu>.png (0644)
+
+Drugi plik to maleńki prywatny, uwierzytelniony PNG 1×1 przenoszący
+kanoniczny JSON w polu tEXt w kodowaniu base64url, z pełnymi SHA.
+To obejście **ograniczenia formatu serwowanego przez Media Source**,
+nie obejście uwierzytelniania: Media Source nadal wymaga uprawnień HA,
+a publiczny /local/www nie dostaje geometrii.
+
+Nowe native_plan_media.js i visual_editor_ui.js potrafią pobrać plan
+z HA tylko przez media_source/resolve_media i sprawdzają znów SHA
+oraz geometrię na rzeczywistej masce. Jeśli przeglądarka nie ma własnego
+projektu, odtwarzają podział automatycznie. Jeśli istnieje inny lokalny
+podział, pozostawiają go i sygnalizują konflikt; przycisk
+„Wczytaj zapis HA” służy do jawnej zamiany lokalnego projektu.
+Nie ma automatycznego zapisu na serwer HA po edycji: zmiana lokalnej
+nazwy lub granicy wymaga odrębnego, autoryzowanego importu/wersjonowania.
+
+**Stan:** aplikacja w HA ma sprawdzoną lokalną wersję edytora z podziałem
+K11. Kod synchronizacji jest w gałęzi PR #2, ale nie jest jeszcze
+zainstalowany w HA; prywatny plan również nie został zapisany na serwerze.
+Całe sprzątanie, Floor Control, oryginalne mapy SLAM i karta V4 pozostają
+poza tą funkcją.
+
 ## Weryfikacja offline
 
 Z katalogu głównego repo:
