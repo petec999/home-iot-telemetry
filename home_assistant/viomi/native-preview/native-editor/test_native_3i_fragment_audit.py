@@ -38,6 +38,36 @@ class FragmentTests(unittest.TestCase):
             preview._split(frozenset(main|secondary),frozenset((4,y) for y in range(H)),(4,0),(4,11),source="cloud")
         self.assertEqual(err.exception.reason,"cloud_disconnected_source")
 
+    def test_unassigned_occupancy_and_boundaries_are_independent(self):
+        main={(x,y) for x in range(2,7) for y in range(2,7)}
+        secondary={(0,0),(1,0),(2,0),(3,0),(4,0),(5,0),(6,0)}
+        p=pair(main|secondary,{v:1 for v in main})
+        cells=bytearray(W*H)
+        for i,v in enumerate((33,17,1,0,255,239,223)):
+            cells[i]=v
+        blocked=bytearray(W*H)
+        blocked[0]=1
+        archive=preview._NativeArchive(p.fingerprints[1:],W,H,p.native_ids,(),
+                     p.native_masks,(),bytes(cells),bytes(blocked))
+        r=audit.inspect_prepared(p,native_archive=archive)
+        self.assertTrue(r["native_occupancy_breakdown_available"])
+        self.assertEqual(r["unassigned_secondary_on_packed_boundary_fraction"],round(1/7,6))
+        self.assertEqual(set(r["unassigned_secondary_signed_occupancy_fractions"].values()),
+                         {round(1/7,6)})
+        with self.assertRaises(ValueError):
+            audit.inspect_prepared(p,native_archive=replace(archive,fingerprints=("0"*64,)*3))
+
+    def test_native_only_demo_has_no_cloud_dependency(self):
+        from test_native_3i_dual_split_preview import source
+        blobs,decoder,sha=source()
+        native=preview._prepare_native(*blobs[1:],decoder,sha[1:])
+        r=audit.native_demo(native)
+        self.assertEqual(r["candidate_native_rooms"],1)
+        self.assertEqual(r["rooms_with_native_only_preview"],1)
+        self.assertFalse(r["cloud_source_required"])
+        self.assertFalse(r["dual_source_split_verified"])
+        self.assertFalse(r["firmware_map_write_authorized"])
+
     def test_diagonal_only_and_ties(self):
         main={(x,y) for x in range(2,5) for y in range(2,5)}
         p=pair(main|{(5,5)},{v:1 for v in main})

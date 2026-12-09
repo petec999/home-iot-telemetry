@@ -93,6 +93,49 @@ class PrivatePreview:
     original_geometry_qualification:bool
 
 
+@dataclass(frozen=True,slots=True,repr=False)
+class _NativeArchive:
+    fingerprints:tuple[str,str,str]
+    width:int
+    height:int
+    native_ids:tuple[int,...]
+    anchors:tuple
+    masks:tuple[bytes,bytes]
+    occupancy:tuple[geometry.Mask,geometry.Mask]
+    cells:bytes
+    blocked:bytes
+
+
+@dataclass(frozen=True,slots=True,repr=False)
+class PrivateNativePreview:
+    source_fingerprints:tuple[str,str,str]
+    native_room_id:int
+    line:tuple[tuple[int,int],tuple[int,int]]
+    width:int
+    height:int
+    preview_cells:bytes
+    minimum_child_stability:float
+
+
+def _prepare_native(finished,catalog,scheme_blob,mrpt,expected):
+    need(type(expected) is tuple and len(expected)==3 and
+         all(type(x) is bytes and 0<len(x)<=upload.MAX_DECOMPRESSED_BYTES
+             for x in (finished,catalog,scheme_blob)) and
+         all(type(x) is str and upload.image.SHA256.fullmatch(x) for x in expected) and
+         tuple(geometry.sha(x) for x in (finished,catalog,scheme_blob))==expected)
+    grid,cells=mrpt.grid_cells(finished)
+    scheme=mrpt.scheme_file(scheme_blob,include_area_cells=True)
+    occupancy=geometry.native_masks(finished,mrpt)
+    anchors=anchor._anchors(mrpt.map_list(catalog),scheme,grid)
+    order=tuple(sorted(anchors))
+    w,h=grid["width"],grid["height"]
+    seeds=tuple(anchors[r][1]*w+anchors[r][0] for r in order)
+    blocked=region._boundary(scheme,grid)
+    states,_=region._native_interiors(cells,blocked,w,h,seeds)
+    return _NativeArchive(expected,w,h,order,tuple(sorted(anchors.items())),
+                          (states[0][0],states[1][0]),occupancy,cells,blocked)
+
+
 def _prepare(compressed,finished,catalog,scheme_blob,mrpt,expected):
     need(type(expected) is tuple and len(expected)==4 and
          all(type(x) is bytes and 0<len(x)<=upload.MAX_DECOMPRESSED_BYTES
@@ -112,14 +155,12 @@ def _prepare(compressed,finished,catalog,scheme_blob,mrpt,expected):
     block=next(b for b in idx.candidate_blocks if b.block_type=="MAP_IMAGE")
     raw=inflated[block.offset+40:block.offset+block.length]
     need(len(raw)==cloud.width*cloud.height and geometry.sha(raw)==cloud.source_sha256)
-    grid,cells=mrpt.grid_cells(finished)
-    scheme=mrpt.scheme_file(scheme_blob,include_area_cells=True)
-    native=geometry.native_masks(finished,mrpt)
-    anchors=anchor._anchors(mrpt.map_list(catalog),scheme,grid)
-    order=tuple(sorted(anchors))
-    w,h=grid["width"],grid["height"]
-    seeds=tuple(anchors[r][1]*w+anchors[r][0] for r in order)
-    states,_=region._native_interiors(cells,region._boundary(scheme,grid),w,h,seeds)
+    archive=_prepare_native(finished,catalog,scheme_blob,mrpt,expected[1:])
+    native=archive.occupancy
+    anchors=dict(archive.anchors)
+    order=archive.native_ids
+    w,h=archive.width,archive.height
+    states=archive.masks
     ranks=tuple(geometry._rank(cloud,n) for n in native)
     fits=tuple(r[0] for r in ranks)
     need((fits[0].orientation,fits[0].dx,fits[0].dy)==
@@ -133,7 +174,7 @@ def _prepare(compressed,finished,catalog,scheme_blob,mrpt,expected):
              MIN_WALL_COVERAGE_R2)
     qualified=[]
     for state,fit,n in zip(states,fits,native):
-        matrix=region._overlap(state[0],w,h,raw,cloud.width,cloud.height,ids,fit)
+        matrix=region._overlap(state,w,h,raw,cloud.width,cloud.height,ids,fit)
         _,matches=region._metrics(matrix)
         nc,cc,inter=matrix
         projected=anchor._project(raw,cloud.width,cloud.height,ids,fit,n,anchors)
@@ -155,7 +196,7 @@ def _prepare(compressed,finished,catalog,scheme_blob,mrpt,expected):
     eligible=tuple(sorted(qualified[0]&qualified[1]))
     need(bool(eligible))
     return _Pair(expected,w,h,cloud.width,cloud.height,raw,
-                 (states[0][0],states[1][0]),order,eligible,fits[1],
+                 states,order,eligible,fits[1],
                  geometry.compare(cloud,native)["distinct_geometry_candidate"])
 
 
@@ -283,6 +324,69 @@ def preview(compressed,finished,catalog,scheme,mrpt,*,expected_source_sha256,
     """Rebuild from exact original bytes; never load a persisted transform."""
     return _preview(_prepare(compressed,finished,catalog,scheme,mrpt,
                             expected_source_sha256),native_room_id,start,end)
+
+
+def _native_preview(archive,native_room_id,a,b):
+    """Native-only candidate geometry. Never relax the two-source gate."""
+    need(type(archive) is _NativeArchive and type(native_room_id) is int)
+    need(native_room_id in archive.native_ids,"room_not_eligible")
+    label=archive.native_ids.index(native_room_id)+1
+    w,h=archive.width,archive.height
+    line=_line(a,b,w,h)
+    for x,y in line:
+        need(all(mask[y*w+x] in (0,label) for mask in archive.masks),
+             "crosses_other_native_room")
+    children=[]
+    strips=[]
+    for mask in archive.masks:
+        selected=frozenset((i%w,i//w) for i,v in enumerate(mask) if v==label)
+        groups,strip=_split(selected,line,a,b)
+        children.append(groups)
+        strips.append(strip)
+    mid,strong=children
+    # Match the entire retained components, not just sizes or centroids.
+    # Strong-threshold components must be contained in mid-threshold ones.
+    choices=[]
+    for candidate in (strong,strong[::-1]):
+        if all(s<=m and len(s)/len(m)>=MIN_CHILD_STABILITY
+               for m,s in zip(mid,candidate)):
+            choices.append(candidate)
+    need(len(choices)==1 and strips[1]<=strips[0],"child_threshold_instability")
+    matched=choices[0]
+    ratio=min(len(s)/len(m) for m,s in zip(mid,matched))
+    return PrivateNativePreview(archive.fingerprints,native_room_id,(a,b),w,h,
+                                _mask_bytes(matched,strips[1],w,h),ratio)
+
+
+def native_preview(finished,catalog,scheme,mrpt,*,expected_source_sha256,
+                   native_room_id,start,end):
+    """Build an archive-only native preview without a cloud export."""
+    return _native_preview(_prepare_native(finished,catalog,scheme,mrpt,
+                                           expected_source_sha256),
+                           native_room_id,start,end)
+
+
+def native_public_summary(value):
+    need(type(value) is PrivateNativePreview and
+         type(value.minimum_child_stability) is float and
+         math.isfinite(value.minimum_child_stability) and
+         MIN_CHILD_STABILITY<=value.minimum_child_stability<=1 and
+         type(value.preview_cells) is bytes and
+         0<value.width*value.height<=geometry.MAX_CELLS and
+         len(value.preview_cells)==value.width*value.height and
+         set(value.preview_cells)<={0,1,2,3} and
+         min(value.preview_cells.count(1),value.preview_cells.count(2))>=MIN_CHILD_CELLS and
+         value.preview_cells.count(3)>=MIN_CUT_CELLS)
+    return {"format":"viomi-private-native-first-split-preview-v1",
+            "preview_only":True,"cloud_source_required":False,
+            "two_children_in_native_masks":True,
+            "minimum_child_stability":round(value.minimum_child_stability,6),
+            "native_masks_are_inferred_candidates_only":True,
+            "dual_source_split_verified":False,
+            "cloud_fragments_resolved":False,
+            "active_floor_confirmed":False,"physical_same_map_verified":False,
+            "stock_v8_point_arr_verified":False,"firmware_map_write_authorized":False,
+            "navigation_authorized":False,"robot_commands":0,"filesystem_writes":0}
 
 
 def public_refusal(error):

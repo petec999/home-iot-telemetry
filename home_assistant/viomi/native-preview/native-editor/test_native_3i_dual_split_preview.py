@@ -56,6 +56,38 @@ class DualPreviewTests(unittest.TestCase):
         self.assertNotIn(sha[0],repr(report))
         self.assertNotIn("native_room_id",repr(report))
 
+    def test_native_first_preview_needs_no_cloud_and_preserves_area(self):
+        blobs,decoder,sha=source()
+        result=preview.native_preview(*blobs[1:],decoder,
+                 expected_source_sha256=sha[1:],native_room_id=18,
+                 start=(9,0),end=(9,9))
+        self.assertEqual(result.minimum_child_stability,1.)
+        self.assertEqual(sum(v!=0 for v in result.preview_cells),128)
+        summary=preview.native_public_summary(result)
+        self.assertFalse(summary["cloud_source_required"])
+        self.assertFalse(summary["dual_source_split_verified"])
+        self.assertFalse(summary["firmware_map_write_authorized"])
+        self.assertFalse(summary["navigation_authorized"])
+        self.assertNotIn(sha[1],repr(summary))
+        with self.assertRaises(ValueError):
+            preview.native_preview(*blobs[1:],decoder,
+                expected_source_sha256=("0"*64,*sha[2:]),native_room_id=18,
+                start=(9,0),end=(9,9))
+
+    def test_native_first_refuses_other_room_and_invalid_lines(self):
+        from dataclasses import replace
+        blobs,decoder,sha=source()
+        archive=preview._prepare_native(*blobs[1:],decoder,sha[1:])
+        m=bytearray(archive.masks[0])
+        m[9]=2
+        modified=replace(archive,masks=(bytes(m),archive.masks[1]))
+        with self.assertRaises(preview.PreviewRefusal) as e:
+            preview._native_preview(modified,18,(9,0),(9,9))
+        self.assertEqual(e.exception.reason,"crosses_other_native_room")
+        for a,b in (((9,1),(9,9)),((9,0),(10,9)),((9,0),(9,10))):
+            with self.assertRaises(ValueError):
+                preview._native_preview(archive,18,a,b)
+
     def test_private_bundle_crops_without_ids_or_offsets(self):
         import base64
         import json

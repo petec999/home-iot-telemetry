@@ -72,8 +72,32 @@ def _classify(pair,point,label):
     return "unassigned_native_cells"
 
 
-def inspect_prepared(pair):
+OCCUPANCY_KEYS=("free_gt32","free_17_to32","free_1_to16","zero",
+                "occupied_minus1_to16","occupied_minus17_to32","occupied_lt_minus32")
+
+
+def _signed_category(value):
+    preview.need(type(value) is int and 0<=value<=255)
+    signed=value if value<128 else value-256
+    if signed>32: return OCCUPANCY_KEYS[0]
+    if signed>16: return OCCUPANCY_KEYS[1]
+    if signed>0: return OCCUPANCY_KEYS[2]
+    if signed==0: return OCCUPANCY_KEYS[3]
+    if signed>=-16: return OCCUPANCY_KEYS[4]
+    if signed>=-32: return OCCUPANCY_KEYS[5]
+    return OCCUPANCY_KEYS[6]
+
+
+def inspect_prepared(pair,*,native_archive=None):
     """Internal diagnostic on the freshly recomputed source-bound pair."""
+    if native_archive is not None:
+        preview.need(type(native_archive) is preview._NativeArchive and
+                     native_archive.fingerprints==pair.fingerprints[1:] and
+                     native_archive.native_ids==pair.native_ids and
+                     native_archive.masks==pair.native_masks and
+                     (native_archive.width,native_archive.height)==(pair.width,pair.height) and
+                     len(native_archive.cells)==len(native_archive.blocked)==pair.width*pair.height and
+                     set(native_archive.blocked)<={0,1})
     preview.need(type(pair) is preview._Pair and
                  len(pair.native_masks)==2 and
                  all(len(m)==pair.width*pair.height for m in pair.native_masks) and
@@ -95,6 +119,8 @@ def inspect_prepared(pair):
     count=Counter()
     shares=[]
     overlap=Counter()
+    unassigned_occupancy=Counter()
+    boundary_cells=0
     for rid,cid in eligible.items():
         points=clouds[cid]
         label=pair.native_ids.index(rid)+1
@@ -122,9 +148,19 @@ def inspect_prepared(pair):
         count["secondary_cells"]+=sum(map(len,secondary))
         for group in secondary:
             for point in group:
-                overlap[_classify(pair,point,label)]+=1
+                classification=_classify(pair,point,label)
+                overlap[classification]+=1
+                if native_archive is not None and classification=="unassigned_native_cells":
+                    x,y=point
+                    i=y*pair.width+x
+                    unassigned_occupancy[_signed_category(native_archive.cells[i])]+=1
+                    boundary_cells+=native_archive.blocked[i]
     total=count["secondary_cells"]
     preview.need(total==sum(overlap.values()))
+    unassigned=overlap["unassigned_native_cells"]
+    if native_archive is not None:
+        preview.need(sum(unassigned_occupancy.values())==unassigned and
+                     0<=boundary_cells<=unassigned)
     return {
         "format":"viomi-historical-room-fragment-diagnostic-v1",
         "eligible_room_count":len(eligible),
@@ -143,6 +179,15 @@ def inspect_prepared(pair):
             for key in ("same_room_both_thresholds","same_room_mid_only",
                         "other_candidate_native_room","unassigned_native_cells",
                         "outside_native_grid")},
+        "native_occupancy_breakdown_available":native_archive is not None,
+        "unassigned_secondary_signed_occupancy_fractions":{
+            key:round(unassigned_occupancy[key]/unassigned,6)
+                if native_archive is not None and unassigned else None
+            for key in OCCUPANCY_KEYS},
+        "unassigned_secondary_on_packed_boundary_fraction":
+            round(boundary_cells/unassigned,6)
+                if native_archive is not None and unassigned else None,
+        "boundary_fraction_is_independent_of_occupancy_bins":True,
         "secondary_pixels_removed":0,
         "fragment_noise_semantics_verified":False,
         "existing_split_refusal_unchanged":True,
@@ -156,8 +201,57 @@ def inspect_prepared(pair):
 
 
 def audit(compressed,finished,catalog,scheme,mrpt,*,expected_source_sha256):
-    return inspect_prepared(preview._prepare(compressed,finished,catalog,scheme,
-                                              mrpt,expected_source_sha256))
+    pair=preview._prepare(compressed,finished,catalog,scheme,mrpt,
+                          expected_source_sha256)
+    native=preview._prepare_native(finished,catalog,scheme,mrpt,
+                                   expected_source_sha256[1:])
+    return inspect_prepared(pair,native_archive=native)
+
+
+def native_demo(archive):
+    """Bounded sample lines, not user edit intents. No cloud source needed."""
+    attempts=0
+    successes=[]
+    reasons=Counter()
+    for rid in archive.native_ids:
+        label=archive.native_ids.index(rid)+1
+        points={(i%archive.width,i//archive.width)
+                for i,v in enumerate(archive.masks[0]) if v==label}
+        preview.need(bool(points))
+        seen=set()
+        found=False
+        for axis in (0,1):
+            lo=min(p[axis] for p in points)
+            hi=max(p[axis] for p in points)
+            for fraction in (.5,.333,.667,.4,.6):
+                position=round(lo+(hi-lo)*fraction)
+                if (axis,position) in seen:
+                    continue
+                seen.add((axis,position))
+                cross=[p[1-axis] for p in points if p[axis]==position]
+                if not cross:
+                    continue
+                ends=(min(cross)-1,max(cross)+1)
+                a,b=((position,ends[0]),(position,ends[1])) if axis==0 else ((ends[0],position),(ends[1],position))
+                attempts+=1
+                try:
+                    value=preview._native_preview(archive,rid,a,b)
+                    summary=preview.native_public_summary(value)
+                    successes.append(summary["minimum_child_stability"])
+                    found=True
+                    break
+                except ValueError as exc:
+                    reasons[preview.public_refusal(exc)["reason"]]+=1
+            if found:
+                break
+    return {"candidate_native_rooms":len(archive.native_ids),
+            "rooms_with_native_only_preview":len(successes),
+            "attempted_sample_lines":attempts,"refusals":dict(reasons),
+            "lowest_successful_child_stability":min(successes) if successes else None,
+            "sample_lines_not_user_edit_intents":True,
+            "cloud_source_required":False,"dual_source_split_verified":False,
+            "firmware_map_write_authorized":False,"navigation_authorized":False,
+            "robot_commands":0,"filesystem_writes":0}
 
 # Direct owner-run CLI, allowing the reviewed ten-dependency bridge limit.
 # All private paths and SHA values are supplied at runtime, never in source.
@@ -285,6 +379,14 @@ def main(args):
             preview.need(ident not in seen)
             seen.add(ident)
             native[floor]=(files,hashes)
+        native_only=[]
+        for floor,(files,hashes) in native.items():
+            try:
+                prepared=preview._prepare_native(*files,mrpt,hashes)
+                native_only.append({"archive_label":floor,"status":"compared",
+                                    **native_demo(prepared)})
+            except (ValueError,TypeError,KeyError,IndexError):
+                native_only.append({"archive_label":floor,"status":"unqualified_native_source"})
         rows=[]
         for date,path,digest in clouds:
             raw=_read_pinned(path,digest,preview.upload.MAX_COMPRESSED_BYTES)
@@ -297,6 +399,7 @@ def main(args):
                     comparisons.append({"archive_label":floor,"status":"unqualified_preview_pair"})
             rows.append({"export_date":date,"comparisons":comparisons})
         result["comparisons"]=rows
+        result["native_only_demonstrations"]=native_only
         result["status"]="completed"
         status=0
     except Exception:

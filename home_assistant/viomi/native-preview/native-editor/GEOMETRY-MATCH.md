@@ -341,3 +341,33 @@ native signed occupancy and packed room boundaries, and investigate
 whether a native-first preview can display unresolved cloud fragments
 separately instead of deleting them. Keep the two-source strict preview
 and stock firmware operation qualifications distinct.
+
+## 9 December — native-first preview and unresolved occupancy diagnosis
+
+The same verified native archive reconstruction is factored into
+`_prepare_native()`, used by the existing dual-source preview and a
+new `native_preview()`. The native-only mode requires all three
+original native file hashes, a coherent catalogue and scheme, and
+stable seed-connected room interiors. It no longer requires a cloud
+export or vendor ID association. It checks a horizontal/vertical
+sample line against both signed occupancy thresholds, refuses other
+room crossings and invalid component counts, and requires strong
+children to be unique subsets of the corresponding mid-threshold
+children. The original selected strong-mask area is accounted for
+including the temporary cut strip.
+
+The native-only result is explicitly a separate offline candidate,
+not a replacement for the strict dual-source preview. No cloud
+fragments are deleted, resolved, or silently reclassified. It emits
+no firmware payload and authorizes neither a map write nor navigation.
+
+Fragment diagnostics now subdivide unassigned secondary pixels by
+signed MRPT occupancy (seven mutually exclusive bins: strong, moderate,
+weak free; zero; weak, moderate, strong occupied). A separate packed
+boundary fraction may overlap those bins and is never added to them.
+The audit binds this evidence to the same reconstructed native masks
+and original three native sources. Its direct CLI also demonstrates
+native-only preview cuts on both native archives independently of the
+historical cloud export comparisons. The bounded sample search is
+not proof that every possible split is valid. Synthetic checks only
+at this stage; real-data execution is separately approved.
