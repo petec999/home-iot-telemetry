@@ -200,3 +200,35 @@ all private IDs, geometry, masks and hashes. The preview is not a
 verified native room edit, calibrated navigation or a stock pointArr
 contract. Synthetic tests exercise the pipeline; historical local
 execution remains a separate approved diagnostic.
+
+## 9 December — real historical dual-mask demonstration completed
+
+The individually approved, SHA-pinned read-only audit returned 0.
+Both ground-floor comparisons yielded three eligible room pairs.
+The bounded demonstration searched ten possible axis-aligned line
+positions per room (or stopped earlier on success):
+
+| Cloud export | Native archive | Eligible pairs | Rooms with passing dual-mask preview | Attempted lines | Lowest child IoU among passing previews |
+|---|---|---:|---:|---:|---:|
+| 2026-11-28 | Ground floor | 3 | 2 | 12 | 0.872803 |
+| 2026-12-05 | Ground floor | 3 | 1 | 21 | 0.910056 |
+
+Both upper-floor comparisons were refused before demonstration, as
+expected from previous independent occupancy and room-region tests.
+No user edit intent was created. These are sample-line successes, not
+evidence that the remaining rooms cannot be split. The bounded search
+and conservative connectivity/child-coverage checks can reject lines
+for different reasons; the existing demonstration aggregates refusals
+rather than identifying the exact per-line failure category.
+
+The original exact-wall qualification remains false. The integrated
+preview has passed synthetic CI (all eight workflows) and demonstrated
+real historical dual-mask splits. It is not connected to the GUI and
+does not establish the stock firmware arrange_room operation. No robot
+commands, SSH connections, map writes, HA configuration changes or
+private geometry exports occurred.
+
+Next useful work: classify preview refusal reasons without exposing
+room IDs or geometry; then integrate source-bound private previews into
+the existing visual editor. Independently continue static verification
+of stock V8 type/pointArr semantics before any proposed native edit.
