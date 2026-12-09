@@ -133,7 +133,7 @@ def preview(files:Mapping[str,bytes],native_map_id:int,room_id:int,
         metric.append((px[0],px[1]))
     span=math.dist(metric[0],metric[1])
     resolution=bounds[-1]
-    need(span>=max(4*resolution,0.2),
+    need(span>=max(2*resolution,0.2),
          "Native boundary points too close for a useful preview line")
     # Independent geometry proofs are still missing: one boundary edge to
     # another does not guarantee a legal cut into two coherent regions.
