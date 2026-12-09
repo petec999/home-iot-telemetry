@@ -117,6 +117,38 @@ EXECUTE:5f32b1679386191f. Samo PRZYGOTOWANIE planu nie uruchamia kodu;
 wykonanie wymaga oddzielnej zgody właściciela. Żadna modyfikacja
 /robot/write została na tym etapie nie wykonana.
 
+## Weryfikacja rzeczywistych archiwów — 09.12.2026
+
+**PASS — tylko do odczytu**, zatwierdzony audyt
+audit_saved_native_codec.py, plan 04247780281f42ac8c8c88657b3617fa,
+uruchomiony na dwóch wcześniej zweryfikowanych archiwach z HA.
+
+- Obie kopie map (parter, pietro) poprawnie odczytane przez
+  rekonstruowany parser natywnego V8 3.5.3_0017.
+- Dla obu archiwów CCustomerMapList v0 oraz kontener CSchemeData v1
+  (z osadzonymi strukturami CAreaGeneration v1) po odczytaniu i
+  niezależnym zapisaniu w pamięci dają **identyczne bajty**.
+- Obie kopie zawierają po jednej rozpoznanej natywnej mapie;
+  liczby natywnych pokojów i natywnych obszarów są zgodne.
+  **Nie publikujemy rzeczywistych identyfikatorów, hashy, nazw,
+  współrzędnych ani prywatnych plików mapy**.
+- Return code: 0. all_floors_byte_exact=true,
+  existing_files_modified=false, robot_accessed=false,
+  robot_commands=0, native_room_write_supported=false.
+
+Interpretacja: **pierwsza bramka rzeczywistego bezstratnego NO-OP
+przeszła na obu istniejących archiwach**. Nie dowodzi to jeszcze
+poprawności serializacji po zmianie liczby lub granic pokojów.
+Nie ustaliliśmy semantyki powiązań CCleanRoom ↔ CAreaGeneration,
+nowego natywnego ID ani zapisu/odczytu zmian w działającym firmware.
+Dla nowo wczytanych map bezstratny test i kwalifikacja tożsamości
+muszą być wykonywane od nowa, zamiast zakładać zgodność.
+
+Kolejny etap: offline semantyczne mapowanie pokojów/obszarów/drzwi
+i testy serializacji **zmodyfikowanego** zestawu na kopiach, bez
+kontaktu z robotem. Nie uruchamiać zapisu map do robota do czasu
+osobnej kwalifikacji i zgody.
+
 ## Bramy jakościowe
 
 - [x] Odczyt i kwalifikacja podstawowych natywnych snapshotów.
