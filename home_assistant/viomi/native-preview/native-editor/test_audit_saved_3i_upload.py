@@ -8,6 +8,9 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -54,6 +57,10 @@ class SavedThreeIFileAuditTests(unittest.TestCase):
         self.assertEqual(summary["segments"]["candidate_segment_count"],2)
         self.assertEqual(summary["segments"]["candidate_raster_component_count"],5)
         self.assertEqual(summary["segments"]["fragmented_candidate_segment_count"],1)
+        self.assertEqual(summary["segments"]["raster_segment_count"],1)
+        self.assertEqual(summary["segments"]["raster_segments_with_name_record_count"],0)
+        self.assertEqual(summary["segments"]["raster_segments_without_name_record_count"],1)
+        self.assertEqual(summary["segments"]["name_records_without_raster_pixels_count"],2)
         self.assertNotIn("private-room-one",repr(summary))
         self.assertNotIn("private-home",repr(summary))
         self.assertNotIn("image_bbox",repr(summary))
@@ -98,6 +105,47 @@ class SavedThreeIFileAuditTests(unittest.TestCase):
                     self.assertFalse(report["firmware_map_write_authorized"])
                     self.assertNotIn("private-invalid",repr(report))
                     self.assertNotIn(digest(blob),repr(report))
+
+    def test_raster_and_topology_limits_have_distinct_private_refusals(self):
+        blob=zlib.compress(fixture())
+        with tempfile.TemporaryDirectory() as tmp:
+            file=Path(tmp)/"private-map"
+            file.write_bytes(blob)
+            for module,limit,phase in (
+                (audit.raster,"MAX_RASTER_PIXELS","segment_raster"),
+                (audit.topology,"MAX_COMPONENTS","segment_topology"),
+            ):
+                with self.subTest(phase=phase), patch.object(module,limit,1):
+                    code,report=self._invoke(file,digest(blob))
+                    self.assertEqual(code,2)
+                    self.assertEqual(report["refusal_phase"],phase)
+                    self.assertFalse(report["firmware_map_write_authorized"])
+                    self.assertNotIn(str(file),repr(report))
+                    self.assertNotIn(digest(blob),repr(report))
+
+    def test_direct_cli_does_not_create_bytecode_or_other_local_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for source in Path(audit.__file__).parent.glob("threeirobotix_*.py"):
+                shutil.copyfile(source,root/source.name)
+            script=root/Path(audit.__file__).name
+            shutil.copyfile(audit.__file__,script)
+            file=root/"private-map"
+            blob=zlib.compress(fixture())
+            file.write_bytes(blob)
+            before={p.name:p.read_bytes() for p in root.iterdir()}
+            for sha,expected in ((digest(blob),0),("0"*64,2)):
+                # -E ignores inherited PYTHONDONTWRITEBYTECODE; deliberately
+                # no -B, so the actual script must prevent its own pyc writes.
+                run=subprocess.run([sys.executable,"-E",str(script),
+                                    "--input",str(file),"--sha256",sha],
+                                   cwd=root,capture_output=True,text=True,
+                                   timeout=15,check=False)
+                self.assertEqual(run.returncode,expected,run.stderr)
+                self.assertEqual(json.loads(run.stdout)["filesystem_writes"],0)
+                self.assertFalse((root/"__pycache__").exists())
+                self.assertEqual({p.name:p.read_bytes() for p in root.iterdir()},
+                                 before)
 
     def test_refuse_symlink_directory_nonabsolute_and_oversized_file(self):
         blob=zlib.compress(synthetic_upload())

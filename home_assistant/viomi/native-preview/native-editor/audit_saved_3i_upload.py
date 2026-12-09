@@ -19,16 +19,23 @@ against the native MRPT scheme. The payload is NEVER published to a network.
 """
 from __future__ import annotations
 
+import sys
+
+# A direct CLI run must not write Python bytecode into the source directory.
+# Library imports do not change the embedding process's interpreter settings.
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
 import argparse
 import hashlib
 import json
 import os
 import stat
-import sys
 
 import threeirobotix_upload_probe as upload
 import threeirobotix_upload_inventory as inventory
 import threeirobotix_segment_evidence as segments
+import threeirobotix_segment_raster as raster
 import threeirobotix_segment_topology as topology
 
 FORMAT="viomi-saved-3i-offline-file-audit-v1"
@@ -40,7 +47,7 @@ class RefusedAuditStage(ValueError):
 
     def __init__(self,stage:str):
         if stage not in ("compressed_stream","threei_block_index",
-                         "segment_evidence"):
+                         "segment_evidence","segment_raster","segment_topology"):
             raise ValueError("Invalid public audit stage")
         self.stage=stage
         super().__init__("Offline map evidence refused")
@@ -121,10 +128,21 @@ def summarize_saved_zlib(compressed:bytes,expected_sha256:str)->dict:
         try:
             room=segments.inspect(inflated,parsed)
             seg=segments.public_summary(room)
-            raster=topology.inspect(inflated,parsed)
-            topo=topology.public_summary(raster)
         except Exception:
             raise RefusedAuditStage("segment_evidence") from None
+        try:
+            private_topology=topology.inspect(inflated,parsed)
+            raster_summary=raster.public_summary(private_topology.raster_evidence)
+        except segments.UnqualifiedSegments:
+            raise RefusedAuditStage("segment_evidence") from None
+        except raster.UnqualifiedRaster:
+            raise RefusedAuditStage("segment_raster") from None
+        except Exception:
+            raise RefusedAuditStage("segment_topology") from None
+        try:
+            topo=topology.public_summary(private_topology)
+        except Exception:
+            raise RefusedAuditStage("segment_topology") from None
         result["segment_table_present"]=True
         result["segment_raster_audited"]=True
         result["segments"]={
@@ -133,6 +151,14 @@ def summarize_saved_zlib(compressed:bytes,expected_sha256:str)->dict:
                 topo["candidate_connected_component_count"],
             "fragmented_candidate_segment_count":
                 topo["fragmented_candidate_segment_count"],
+            "raster_segment_count":
+                raster_summary["raster_segment_count"],
+            "raster_segments_with_name_record_count":
+                raster_summary["raster_segments_with_name_record_count"],
+            "raster_segments_without_name_record_count":
+                raster_summary["raster_segments_without_name_record_count"],
+            "name_records_without_raster_pixels_count":
+                raster_summary["name_records_without_raster_pixels_count"],
         }
     return result
 

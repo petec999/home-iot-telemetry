@@ -32,21 +32,28 @@ checks that it is regular and at most 16 MiB, and verifies the exact
 SHA. It inflates at most 32 MiB and refuses trailing/incomplete zlib
 streams. Failure exits with code 2 and a *sanitized* JSON
 refusal, never the path, map ID, digest, geometry or exception text.
-The only additional field is `refusal_phase`, one of four fixed labels:
-`local_file`, `compressed_stream`, `threei_block_index`, or
-`segment_evidence`. These distinguish input/integrity errors from
-unsupported compression, block structure, and segment records without
-exposing private parser messages. A refusal is not evidence that the
+The only additional field is `refusal_phase`, one of six fixed labels:
+`local_file`, `compressed_stream`, `threei_block_index`,
+`segment_evidence`, `segment_raster`, or `segment_topology`.
+These distinguish input/integrity errors from unsupported compression,
+block structure, segment records, raster constraints, and connected
+component limits without exposing private parser messages. A refusal is not evidence that the
 robot lacks room-edit capability.
 
 On success the output is **only a short JSON summary**, including
 bounded structural block counts. A segment table, if present, can
 also be cross-checked against the saved image raster/topology, without
-printing names or private coordinates. Unknown sections are not
-treated as proven native room semantics.
+printing names or private coordinates. The summary distinguishes the
+number of raster labels, labels with or without a matching name record,
+and name records without raster pixels. A mismatch is an observation,
+not proof of a broken map or a mapping to a native room. Unknown sections
+are not treated as proven native room semantics.
 
 The parser deliberately has no `--write`, `--apply`, `--send`,
 `--upload` or device-address option. It never writes an output file.
+Direct CLI execution also disables Python bytecode cache creation before
+loading dependencies; the subprocess regression checks that successful
+and refused inputs leave a fresh local source directory unchanged.
 
 ## Interpretation and limitations
 
