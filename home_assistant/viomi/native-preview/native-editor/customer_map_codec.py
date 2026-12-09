@@ -152,8 +152,6 @@ class Reader:
         need(self.u8()==0x88,"Wrong MRPT end marker")
 
     def pose(self) -> Pose:
-        self.objects+=1
-        need(self.objects<=MAX_OBJECTS,"Excessive nested MRPT poses")
         self.begin("CRobotPose2D",0)
         type_name=b"CPose2D"
         need(self.u8()==0x80+len(type_name) and self.take(len(type_name))==type_name,
@@ -351,7 +349,7 @@ def catalogue(raw: bytes) -> dict:
         "filesystem_writes":0,
         "native_room_mutation_allowed":False,
         "navigation_actions_allowed":False,
-        "map_editor_compatible":not flags,
+        "catalogue_consistent":not flags,
         "native_writer_qualified":False,
         "qualification_note":"no-op customer list codec only; scheme/area writer and firmware commit not qualified",
     }
