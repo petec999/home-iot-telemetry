@@ -33,6 +33,7 @@ MAX_PHASE_BYTES=0x2000
 MAX_REPORT_CALLS=40
 MAX_REPORT_COMPARES=32
 MAX_REPORT_BRANCHES=40
+MAX_CROSS_PHASE_ROUTES=24
 FIELDS=("mapID","type","roomID","lang","pointArr","roomArr")
 
 
@@ -87,6 +88,7 @@ def _phase(elf:ELF32ARM,start,end,base):
                 "operation":compare["operator"],
                 "register":compare["register"],
                 "constant":compare["immediate"],
+                "condition":compare["condition"],
             })
     return {
         "start_from_parser":hex(start-base),
@@ -113,6 +115,56 @@ def _shared_prefix(a,b):
             break
         matches.append(x)
     return matches
+
+
+def _cross_phase_branches(phases,base):
+    """Report only direct, cross-phase B sites, not inferred type semantics.
+
+    A route is only a target inside another *static key-delimited span*.
+    The code may be unreachable, a failure exit, or compiler tail code.
+    No operand dataflow from the JSON 'type' return value is established.
+    """
+    ranges={
+        name:(base+int(phase["start_from_parser"],16),
+              base+int(phase["end_from_parser"],16))
+        for name,phase in phases.items()
+    }
+    routes=[]
+    for source_name in ("after_four_scalar_keys","pointArr"):
+        start,_=ranges[source_name]
+        phase=phases[source_name]
+        immediate_comps={
+            start+int(c["offset_from_phase"],16):c
+            for c in phase["immediate_comparisons"]
+            if c["condition"]==14
+        }
+        for item in phase["branch_candidates"]:
+            target=int(item["target"],16)
+            destination=next((
+                name for name,(lo,hi) in ranges.items()
+                if name!=source_name and lo<=target<hi),None)
+            if destination is None:
+                continue
+            origin=start+int(item["offset_from_phase"],16)
+            cmp=immediate_comps.get(origin-4)
+            routes.append({
+                "source_phase":source_name,
+                "destination_phase":destination,
+                "branch_offset_from_parser":hex(origin-base),
+                "target_offset_from_parser":hex(target-base),
+                "branch_condition":value.A32_CONDITIONS[item["condition"]],
+                "adjacent_unconditional_compare":({
+                    "operator":cmp["operation"],
+                    "immediate":cmp["constant"],
+                } if cmp else None),
+                "type_value_proven_as_branch_operand":False,
+                "branch_reachability_verified":False,
+            })
+    complete=not any(
+        p["branches_truncated"] or p["compares_truncated"]
+        for p in (phases["after_four_scalar_keys"],phases["pointArr"])
+    ) and len(routes)<=MAX_CROSS_PHASE_ROUTES
+    return routes[:MAX_CROSS_PHASE_ROUTES],complete
 
 
 def analyze(elf:ELF32ARM):
@@ -156,6 +208,7 @@ def analyze(elf:ELF32ARM):
     comparison_complete=not any(
         phase["direct_calls_truncated"] for phase in
         (phases["pointArr"],phases["roomArr"]))
+    routes,routes_complete=_cross_phase_branches(phases,base)
     # The same sequence of BL targets in both branches indicates
     # shared array-parsing helpers, not identical geometry semantics.
     return {
@@ -167,6 +220,10 @@ def analyze(elf:ELF32ARM):
         "shared_array_parsing_helpers_observed":len(prefix)>=2,
         "array_call_trace_comparison_complete":comparison_complete,
         "array_call_trace_prefix_only":not comparison_complete,
+        "direct_cross_phase_branch_candidates":routes,
+        "cross_phase_branch_candidate_scan_complete":routes_complete,
+        "type_value_to_route_dataflow_verified":False,
+        "branch_reachability_verified":False,
         "scalar_value_types_verified":False,
         "type_0_or_1_meaning_verified":False,
         "array_member_types_verified":False,
