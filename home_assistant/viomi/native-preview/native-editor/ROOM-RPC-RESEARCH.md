@@ -1204,3 +1204,21 @@ structures. Separately qualify the actual catalogue persistence
 routine. Avoid treating the shared string helpers or selector
 constant alone as a proven save path. No device write or navigation
 permission follows from this audit.
+
+## 9 December — bounded branch exploration for the everest selector
+
+Added `arm_everest_case_trace.py` and synthetic branch tests to
+avoid inferring execution from sequential adjacent code. The module
+reverifies the observed 0x1ce equality case and the three storage
+reference candidates. It explores direct A32 branch successors in a
+fixed range, considers both predicated outcomes, reports call-return
+continuations only as hypotheses, and stops on indirect PC writes,
+interworking or unsupported instruction classes. Instruction/edge
+budgets and unresolved frontiers are explicit. This is not a complete
+ARM disassembler or CFG and never executes firmware.
+
+It also reports capped reverse direct-BL candidates for the selected
+storage-related nearby prologues and the case's direct callees.
+A nearby push-LR instruction is not an established function entry,
+and reverse callsite word matches do not establish reachability.
+Real-data audit pending; persistence and map-write gates unchanged.
