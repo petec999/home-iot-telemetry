@@ -198,17 +198,42 @@ def qualify(frame:NativeFrame,witnesses:tuple[Witness,...],
         len(pts),len(pts)-2,max(errors))
 
 
+def validate_registration(registration:Registration,
+                          expected_map_identity:str)->None:
+    """Revalidate an offline calibration before any later geometry use.
+
+    This checks internal consistency, not authenticity of source witnesses.
+    """
+    need(type(registration) is Registration and
+         registration.native_grid_registration_verified is True and
+         registration.vendor_point_arr_registration_verified is False and
+         registration.actual_room_split_verified is False and
+         registration.firmware_map_write_authorized is False and
+         type(expected_map_identity) is str and
+         SHA.fullmatch(expected_map_identity) is not None and
+         registration.identity==expected_map_identity,
+         "Native map registration is missing/stale/overqualified")
+    _frame(registration.frame)
+    need(registration.frame.source_identity_sha256==expected_map_identity and
+         type(registration.witness_count) is int and
+         MIN_LANDMARKS<=registration.witness_count<=MAX_LANDMARKS and
+         type(registration.held_out_count) is int and
+         registration.held_out_count==registration.witness_count-2 and
+         type(registration.mirrored) is bool and
+         type(registration.max_error_cells) in (float,int) and
+         math.isfinite(registration.max_error_cells) and
+         0<=registration.max_error_cells<=MAX_RESIDUAL_CELLS and
+         all(type(x) in (float,int) and math.isfinite(x) and abs(x)<=1e7
+             for x in (registration.scale_a,registration.scale_b,
+                       registration.offset_x,registration.offset_y)) and
+         1e-5<math.hypot(registration.scale_a,registration.scale_b)<100,
+         "Invalid stored native map registration evidence")
+
+
 def native_cell(registration:Registration,
                 rendered:tuple[float,float],
                 *,expected_map_identity:str) -> tuple[float,float]:
-    need(type(registration) is Registration and
-         registration.native_grid_registration_verified and
-         not registration.vendor_point_arr_registration_verified and
-         not registration.firmware_map_write_authorized and
-         type(expected_map_identity) is str and
-         registration.identity==expected_map_identity and
-         registration.frame.source_identity_sha256==expected_map_identity,
-         "Native map registration is missing/stale/overqualified")
+    validate_registration(registration,expected_map_identity)
     point=_point(rendered)
     x,y=_transform(point,
                    registration.scale_a,registration.scale_b,
@@ -244,7 +269,7 @@ def cut_preview(registration:Registration,
 
 
 def privacy_summary(registration:Registration) -> dict:
-    need(type(registration) is Registration,"Unknown registration")
+    validate_registration(registration,registration.identity)
     return {
         "format":"viomi-native-rendered-frame-registration-v1",
         "native_grid_alignment_qualified":True,
