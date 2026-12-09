@@ -613,6 +613,43 @@ Synthetic parser tests do not establish device runtime support.
 Current native floor identity uncertainty and all room-edit/navigation
 guards remain in force.
 
+## 09.12.2026 — strict 3i upload block inventory and segment IDs
+
+Two more **offline-only** source analyzers have been added to the
+reference branch, each with synthetic positive/negative tests.
+
+1. `threeirobotix_upload_inventory.py` reproduces the *candidate*
+   3i block index ordering from the public Valetudo 16-bit flags
+   and repeated `uniqueMapId` delimiter search. A collision of the
+   four-byte map ID inside an image, path, or unknown block is rejected
+   instead of mistaken for a new block. The number of delimiters must
+   equal the declared bit count, and the known image span must agree
+   exactly. For a PATH block, the count at offset +8 must agree with
+   the published `12 + 9 * point_count` block length. Remaining
+   blocks are **not fully decoded**, and even exact delimiter counts
+   cannot qualify the stock V8 room grammar.
+2. `threeirobotix_segment_evidence.py` parses the public
+   `PARSE_SEGMENT_NAMES_BLOCK` record layout when one distinct
+   block is present: one-byte map-name length, four unknown bytes,
+   32-bit segment count (at most 255), and, for each record,
+   one-byte segment ID/name byte length, private name bytes, one
+   unknown byte and eight unknown label-coordinate bytes.
+   Private names are skipped rather than decoded or retained. Only
+   candidate segment IDs are kept in private memory; the public
+   report gives a **count only**. Truncated records, duplicate
+   IDs, wrong hashes, and unexpected trailing bytes fail closed.
+
+The resulting room IDs are NOT automatically equivalent to the
+native MRPT `CCleanRoom` identifiers. The upload's unique ID is
+NOT automatically the native customer map ID; the uploaded segment
+names/coordinates are not authoritative for a current active map
+or for `arrange_room`. Synthetic tests are a grammar check, not
+evidence of a real 3i capture or a physical room edit. No map
+files, firmware, HA configuration, or robot commands were changed.
+
+Reference upstream:
+[`ThreeIRobotixMapParser.js`](https://github.com/Hypfer/Valetudo/blob/08162e53081682d56c9e1b053a2df6e579851f9e/backend/lib/robots/3irobotix/ThreeIRobotixMapParser.js).
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
