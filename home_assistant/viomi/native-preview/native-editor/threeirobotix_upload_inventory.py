@@ -132,17 +132,28 @@ def public_summary(value:PrivateInventory)->dict:
          value.actual_native_map_identity_verified is False and
          value.stock_v8_rpc_frame_verified is False and
          value.firmware_map_write_authorized is False and
+         type(value.prefix) is upload.PrivateUpload and
          type(value.candidate_blocks) is tuple and
          2<=len(value.candidate_blocks)<=MAX_BLOCKS and
-         tuple(b.block_type for b in value.candidate_blocks[:2])==
-            ("ROBOT_STATUS","MAP_IMAGE") and
-         all(type(b) is PrivateBlock and
-             b.block_type in TYPES.values() and
+         all(type(b) is PrivateBlock for b in value.candidate_blocks) and
+         tuple(b.block_type for b in value.candidate_blocks)==
+             tuple(name for flag,name in TYPES.items()
+                   if value.prefix.map_flags & flag) and
+         all(b.block_type in TYPES.values() and
              type(b.offset) is int and b.offset>=4 and
              type(b.length) is int and b.length>=4 and
              type(b.sha256) is str and
              upload.image.SHA256.fullmatch(b.sha256) is not None
              for b in value.candidate_blocks) and
+         value.candidate_blocks[0].offset==4 and
+         value.candidate_blocks[0].length==value.prefix.status_block_span_bytes and
+         value.candidate_blocks[1].offset==
+             4+value.prefix.status_block_span_bytes and
+         value.candidate_blocks[1].length==value.prefix.image_block_length and
+         all(a.offset+a.length==b.offset for a,b in
+             zip(value.candidate_blocks,value.candidate_blocks[1:])) and
+         value.candidate_blocks[-1].offset+
+             value.candidate_blocks[-1].length==value.prefix.decoded_length and
          type(value.inflated_source_sha256) is str and
          value.inflated_source_sha256==value.prefix.inflated_source_sha256 and
          value.candidate_blocks[1].sha256==value.prefix.image_block_sha256 and
