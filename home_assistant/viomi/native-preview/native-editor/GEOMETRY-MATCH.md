@@ -290,3 +290,11 @@ No fragments are removed, joined or classified as noise. The four-pixel
 bin is descriptive only, and the previous split refusal remains active.
 Actual fragment semantics require real-data audit; no firmware or GUI
 deployment is implied.
+
+The direct CLI is also the read-only Python entry point, keeping the
+existing bridge dependency limit unchanged. It accepts exactly two dated
+cloud source triples followed by two native archive triples (label,
+absolute filename, SHA-256). It revalidates native ZIP member hashes and
+provenance and uses only local reads. No private input paths or source
+fingerprints are committed. The initial proposed launcher exceeded the
+bridge's ten-module limit and was refused before execution.

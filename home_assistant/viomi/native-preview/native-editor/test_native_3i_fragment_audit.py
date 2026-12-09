@@ -53,6 +53,20 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(len(audit._components({(11,2),(0,3)})),2)
         self.assertEqual(len(audit._components({(11,2),(0,3)},True)),2)
 
+    def test_pinned_input_refuses_changed_bytes_and_symlink(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            p=Path(root)/"private.bin"
+            p.write_bytes(b"synthetic")
+            digest=geometry.sha(b"synthetic")
+            self.assertEqual(audit._read_pinned(str(p),digest,128),b"synthetic")
+            with self.assertRaises(ValueError):
+                audit._read_pinned(str(p),"0"*64,128)
+            link=Path(root)/"alias.bin"
+            link.symlink_to(p)
+            with self.assertRaises(OSError):
+                audit._read_pinned(str(link),digest,128)
+
     def test_no_io_and_connected_room(self):
         r=audit.inspect_prepared(pair({(2,2),(3,2)},{(2,2):1,(3,2):1}))
         self.assertEqual(r["four_connected_room_count"],1)
