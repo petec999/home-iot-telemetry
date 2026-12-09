@@ -183,10 +183,62 @@ nowych pokoi w firmware i nie sprawdza skutecznego robotowego zapisu.
 nowy odczyt read-only, przygotowany w bridge HA jako
 execution  eb9d92b85f2f44efb79cc6c901160ef4
 (approval  EXECUTE:33ed7108b6906d92).
-Plan PRZYGOTOWANY, nie wykonany. Sprawdzi korelację wszystkich natywnych
-pokojów, kotwic i granic na istniejącym parterze i piętrze.
-Bez tej kontroli nie uprawniamy do generowania zmienionych binariów
-na podstawie inferowanych K/U z PNG.
+Plan WYKONANY po zatwierdzeniu właściciela (09.12.2026), returncode 0.
+Korelacja pokoju i obszaru potwierdzona na obu archiwach: **8/8**
+(3 parter, 5 piętro), wszystkie punkty odniesienia zgodne, granice
+1352/1415 punktów, 4/8 kandydackich rekordów drzwi.
+Bez odczytu danych prywatnych poza zaufanym środowiskiem HA, zmian plików
+lub połączenia z robotem. Nie ustanawia to prawa do tworzenia nowych IDs
+ani do interpretowania ścian/drzwi z inferowanych K/U.
+
+## Postęp: droga natywnej edycji przez komendę firmware
+
+**09.12.2026 — nowa ścieżka badawcza, najpierw tylko offline.**
+Zamiast zakładać konieczność nadpisywania CSchemeData, sprawdzamy
+czy robot sam potrafi *native split / merge / rename* przez stary
+protokół MiIO. Zidentyfikowane publiczne źródła:
+
+- W archiwalnym przechwyceniu Viomi V7 istnieje mutująca komenda
+  arrange_room z parametrami split/merge i rename_room jako osobna
+  operacja. Valetudo realizuje te same operacje w generycznej klasie
+  ViomiMapSegmentEditCapability. Są różnice w nazwach parametrów
+  (mapID/roomID vs mapId/roomId).
+- Publiczna lista komend dla viomi.vacuum.v8 również wymienia
+  arrange_room i rename_room. Jest to **poszlaka**, nie sprawdzona
+  odpowiedź tej konkretnej jednostki.
+- MIoT v8 nie deklaruje odpowiadających natywnych akcji w usługach;
+  opisy nowszych modeli Viomi mogą nie obowiązywać na 3.5.3_0017.
+- Na V8 nie potwierdzono poprawnej wersji wire schema, rzeczywistego
+  map ID i jego relacji do zapisanych MRPT customer plans, ani
+  układu współrzędnych linii w stosunku do archiwalnego PNG.
+- Brak odczytu pakietu Mi Home v8 (publiczny katalog jedynie
+  potwierdza wpis; brak zweryfikowanych bajtów tego archiwum).
+
+Nowe pliki:
+
+- native_door_evidence.py i audit_saved_door_evidence.py — bezpieczny
+  odczyt wyłącznie statystycznych korelacji natywnych drzwi bez
+  publikacji geometrii i bez uznawania korelacji za semantykę.
+- native_split_rpc_preview.py — prywatny, **NIEWYSYŁAJĄCY**
+  podgląd dwóch historycznych wariantów arrange_room, wiązany
+  z konkretnym SHA natywnej mapy, faktycznym ID pokoju i dwoma
+  punktami oryginalnej, zweryfikowanej natywnej granicy.
+  Nigdy nie przyjmuje dowolnych współrzędnych PNG ani nie
+  daje uprawnienia do robotowych komend.
+- probe_stock_room_rpc.py — specjalny statyczny skaner odzyskanego
+  z oficjalnego firmware RobotApp i everest-server, szukający
+  *dokładnych* nazw metod i pól. Skanuje tylko istniejący obraz
+  offline, nie wykonuje vendor ELF, nie łączy się z robotem ani
+  nie wypisuje prywatnych ścieżek/identyfikatorów. Samo
+  znalezienie stringu nadal **NIE** dowodzi wykonującego handlera.
+
+Ustalono plan do wykonania tylko po oddzielnej zgodzie właściciela:
+HA bridge execution dcc08d59ed4f442f97c82107e1de4ed2,
+approval EXECUTE:c5d9cfc4fd82b742. Stan: PRZYGOTOWANY, nie uruchomiony.
+Celem jest odczyt publicznych nazw komend w lokalnie
+przechowywanym oficjalnym firmware V8, nie interakcja z robotem.
+
+Szczegóły i linki do źródeł: [ROOM-RPC-RESEARCH.md](native-editor/ROOM-RPC-RESEARCH.md).
 
 ## Bramy jakościowe
 
