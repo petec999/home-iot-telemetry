@@ -79,6 +79,40 @@ approval EXECUTE:c5d9cfc4fd82b742;
 running it requires separate explicit owner authorization.
 No robot, HA configuration, or saved map files are touched.
 
+## 09.12.2026 — rzeczywisty ARM xref audyt: parser odmówił, brak wyniku
+
+Po oddzielnej zgodzie właściciela wykonano poprzedni plan
+a909b4e5db184fb3bdf994d4a7283028 (EXECUTE:8f760063193f6f42)
+przez read-only HA maintenance bridge, bez połączenia z robotem.
+
+- Obraz oficjalnego firmware został odnaleziony: 1.
+- RobotApp: unsupported_elf_shape.
+- everest-server: unsupported_elf_shape.
+- elf_programs_inspected=0, native_rpc_dispatch_verified=false.
+- robot_accessed=false, robot_commands=0,
+  firmware_executed=false, files_modified=false,
+  ha_configuration_modified=false.
+- Narzędzie zwróciło **returncode 0 mimo nieprzeanalizowania żadnego
+  programu**. Jest to bug kryterium sukcesu, nie dowód rozpoznanego handlera.
+
+**Wniosek:** z tego przebiegu nie wynika, że arrange_room jest lub nie
+jest rzeczywiście wywoływane. Przed kolejnymi wnioskami konieczny
+jest bezpieczny odczyt ogólnych pól nagłówków ELF i naprawa dekodera.
+
+Poprawiono trace_stock_room_dispatch.py: raportuje teraz publiczne
+parametry nagłówków (klasa ELF, architektura, liczba sekcji), odróżnia
+ELF bez tabeli sekcji (stripped) od nieobsługiwanego formatu, koduje
+bezpieczne przyczyny odmowy zamiast publikować arbitralny wyjątek
+i kończy się kodem 2, jeśli nie przeanalizował żadnego programu.
+Nowe testy: nagłówki ELF32 ARM, nie-ARM, brak sekcji i zero-sukcesu.
+GitHub Actions zakończone PASS.
+
+**Nowy plan tylko do odczytu przygotowany — nie wykonany:**
+execution ee3a0ef3ba5a4bd28f4a9d1a9b05f558,
+approval EXECUTE:664dd96af0300943.
+Ten sam zapisany stock firmware; bez zmian /config, map i robota.
+Wymaga osobnego zatwierdzenia przez właściciela.
+
 ## ARM-level offline trace: next native V8 gate
 
 The owner's explicit read-only firmware signature scan returned PASS
