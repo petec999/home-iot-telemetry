@@ -121,6 +121,25 @@ class FrameRegistrationTest(unittest.TestCase):
         with self.assertRaises((ValueError,TypeError)):
             native.native_cell(forged,(35,41),expected_map_identity=KEY)
 
+    def test_replayed_or_mutated_registration_is_revalidated(self):
+        status=native.qualify(FRAME,fixture(lambda x,y:(x*.5+8,y*.5+4)),KEY)
+        variants=(
+            replace(status,witness_count=3),
+            replace(status,held_out_count=1),
+            replace(status,max_error_cells=float("nan")),
+            replace(status,max_error_cells=-0.01),
+            replace(status,scale_a=float("nan")),
+            replace(status,offset_x=float("inf")),
+            replace(status,actual_room_split_verified=True),
+            replace(status,frame=replace(status.frame,width=999)),
+        )
+        for forged in variants:
+            with self.subTest(forged=forged):
+                with self.assertRaises((ValueError,TypeError)):
+                    native.native_cell(forged,(35,41),expected_map_identity=KEY)
+                with self.assertRaises((ValueError,TypeError)):
+                    native.privacy_summary(forged)
+
     def test_no_io_or_robot_write_imports(self):
         source=Path(native.__file__).read_text()
         for bad in ("import subprocess","paramiko","urllib.request",
