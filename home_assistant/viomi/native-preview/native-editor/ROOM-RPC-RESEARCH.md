@@ -1222,3 +1222,48 @@ storage-related nearby prologues and the case's direct callees.
 A nearby push-LR instruction is not an established function entry,
 and reverse callsite word matches do not establish reachability.
 Real-data audit pending; persistence and map-write gates unchanged.
+
+## 9 December — bounded Everest 0x1ce case exploration completed
+
+The individually approved, SHA-verified offline job returned 0.
+The structural A32 exploration visited 37 instruction addresses,
+with no remaining worklist or bounded-range exits. It observed one
+direct BL, at 0x2af730 to 0x206e9c, a backward conditional branch
+at 0x2af774 to 0x2af750, and the shared exit path through 0x2af164
+and 0x2af1fc to the return at 0x2af204. This is a bounded structural
+trace, not a proof of runtime execution or a complete interprocedural
+CFG. The instruction sequence appears to construct an object and
+copy fields from a record before returning it. No direct storage
+function call was identified in the traced case.
+
+The 0x206e9c window contains repeated classic ARM PLT-like instruction
+triplets and the reverse scan finds 1194 direct BL word matches to
+that entry (reported sites capped at 24). It is therefore a poor
+specific room-save anchor; its exact imported function has not been
+resolved. Do not equate the case's returned object with an executed
+rename or a persisted catalogue.
+
+Reverse direct-BL candidates associated with storage references:
+- Nearby catalogue prologue candidate 0x24cd34: zero.
+- Nearby scheme prologue candidate 0x24ea98: zero.
+- Nearby scheme prologue candidate 0x255880: two, at 0x255e6c and
+  0x2dbdc4.
+- 0x2b5f28: two, at 0x24e0b4 and 0x255bb8.
+- 0x24b564: nineteen, including all three storage-reference
+  neighborhoods. Shared use suggests a more general helper.
+
+A nearby prologue is not necessarily the actual function entry;
+zero direct BL matches do not rule out indirect dispatch, different
+entrypoints, or tail calls. All candidate BL counts are instruction
+word matches, not a runtime call graph.
+
+Next prioritize 0x255880, 0x2b5f28 and their low-fan-in callers,
+and identify native class registration/serialization references
+from the known CCustomerMapList and CCleanRoom strings. Investigate
+object-type/handler registration or indirect dispatch separately
+from the 0x1ce object construction case. Do not repeat broad scans
+of already confirmed parser keys. Actual name mutation, accepted
+map/room ID namespaces, storage path and reload persistence remain
+unverified. No firmware execution, native map or HA configuration
+changes, robot access or commands occurred. All write/navigation
+interlocks remain false.
