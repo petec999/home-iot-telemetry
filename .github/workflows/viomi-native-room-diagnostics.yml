@@ -35,6 +35,7 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/native-editor/native_3i_cross_frame.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_3i_cross_frame.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_frame_reference.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_image_block.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/native_room_intent.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_room_intent.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_frame_registration.py
@@ -190,6 +191,7 @@ jobs:
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_map_catalogue.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_frame_registration.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_frame_reference.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_image_block.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_cross_frame.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_intent.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_binding.py' -v
