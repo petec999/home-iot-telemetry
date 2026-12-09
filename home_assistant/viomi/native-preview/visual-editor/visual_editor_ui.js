@@ -8,7 +8,8 @@ const Engine=globalThis.ViomiVisualEngine;
 const Native=globalThis.ViomiNativeSplit;
 const PlanMedia=globalThis.ViomiPrivatePlanMedia;
 const Dual=globalThis.ViomiDualMaskDisplay;
-if(!Engine||!Native||!PlanMedia||!Dual)throw new Error("Viomi visual/native geometry engine not loaded");
+const Workspace=globalThis.ViomiNativeWorkspace;
+if(!Engine||!Native||!PlanMedia||!Dual||!Workspace)throw new Error("Viomi visual/native geometry engine not loaded");
 const MEDIA="/media/local/viomi-native-preview/";
 const SOURCE="media-source://media_source/local/viomi-native-preview/";
 const FLOORS=["parter","pietro"];
@@ -31,6 +32,9 @@ const css=`
   .dualgrid[hidden]{display:none}
   .dualgrid canvas{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;image-rendering:pixelated;background:#aaa2}
   .dualgrid figure{margin:0;min-width:0}
+  .workspace-map{max-height:60vh;overflow:auto;background:#f8f9fa;border:1px solid var(--divider-color,#aaa7);margin:8px 0}
+  .workspace-map[hidden]{display:none}
+  .workspace-map canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:crosshair;touch-action:manipulation}
   canvas.native-preview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:.92}
   svg.overlay{z-index:2}
   .layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:14px}
@@ -92,6 +96,25 @@ const markup=`<style>${css}</style>
       <figure><figcaption>3i — maska eksportu</figcaption><canvas id="dual-cloud" aria-label="Prywatny podgląd 3i"></canvas></figure>
     </div>
     <div class="help">Tylko odczyt lokalnego pliku; suma SHA sprawdza jego maski, nie potwierdza aktualnej kondygnacji ani pochodzenia danych. Brak zapisu i sterowania robotem.</div>
+  </section>
+  <section class="nativebar" aria-label="Natywny podział pokojów MRPT">
+    <strong>Podziel dowolny pokój — MRPT (bez chmury)</strong>
+    <div class="help">Prywatne archiwum, osobny widok. Nie jest to aktualna mapa nawigacyjna. Zmiany tylko w pamięci przeglądarki.</div>
+    <label for="workspace-floor">Archiwum kondygnacji</label>
+    <select id="workspace-floor"><option value="parter">Parter</option><option value="pietro">Piętro</option></select>
+    <div class="row"><button id="workspace-load">Wczytaj natywne pokoje</button>
+      <button id="workspace-clear">Zamknij podgląd</button></div>
+    <div id="workspace-status" class="help" role="status">Brak wczytanego archiwum MRPT.</div>
+    <div id="workspace-controls" hidden>
+      <label for="workspace-room">Pokój (numer w podglądzie, nie ID robota)</label>
+      <select id="workspace-room"></select>
+      <label for="workspace-axis">Kierunek linii</label>
+      <select id="workspace-axis"><option value="vertical">Pionowa</option><option value="horizontal">Pozioma</option></select>
+      <div class="row"><button id="workspace-cut">Narysuj linię</button><button id="workspace-reset">Cofnij podział</button></div>
+      <div class="help">Kliknij pokój na mapie lub wybierz go z listy. Następnie kliknij dwa punkty poza jego maską. Drugi punkt dopasuje się do wybranego kierunku.</div>
+      <div class="workspace-map"><canvas id="workspace-canvas" aria-label="Prywatna archiwalna maska natywnych pokojów MRPT"></canvas></div>
+      <div class="help">Niebieski / pomarańczowy: części podziału; różowy: tymczasowa linia. Szare pola: granice, nieprzypisane lub niepewne komórki. Wyłącznie podgląd; żadnego zapisu do robota.</div>
+    </div>
   </section>
   <div class="tools">
     <button data-tool="select">Wybierz</button>
@@ -170,6 +193,7 @@ class ViomiVisualEditor extends HTMLElement {
     for(const url of Object.values(this._imageUrls))URL.revokeObjectURL(url);
     this._imageUrls={};this._ready=false;this._attempted=false;
     this.clearDual();
+    this.clearWorkspace();
   }
   status(text,error=false){
     const e=this.$("status");e.textContent=text;e.className="status "+(error?"error":"");
@@ -179,7 +203,7 @@ class ViomiVisualEditor extends HTMLElement {
   // actually displayed; this does not assert a native grid or active floor.
   async readMedia(filename){
     if(!this._hass||typeof filename!=="string"||
-       !/^saved-(?:parter|pietro)-(?:named|native-(?:mask|plan)-[a-f0-9]{16})\.png$/.test(filename))
+       !/^saved-(?:parter|pietro)-(?:named|native-(?:mask|plan)-[a-f0-9]{16}|native-workspace-v1)\.png$/.test(filename))
       throw Error("Nieznany prywatny obraz mapy");
     const id=SOURCE+filename, path=MEDIA+filename;
     const resolved=await this._hass.callWS({
@@ -696,8 +720,120 @@ class ViomiVisualEditor extends HTMLElement {
       this.$("dual-status").textContent="Odrzucono plik podglądu.";
     }
   }
+  workspaceStatus(text){
+    this.$("workspace-status").textContent=text;
+  }
+  clearWorkspace(){
+    this._workspaceRead=(this._workspaceRead||0)+1;
+    this._workspace=null;this._workspaceRoom=0;this._workspaceStart=null;
+    this._workspaceCut=false;this._workspaceResult=null;
+    this.$("workspace-controls").hidden=true;
+    const canvas=this.$("workspace-canvas");canvas.width=1;canvas.height=1;
+    this.$("workspace-load").disabled=false;
+    this.workspaceStatus("Brak wczytanego archiwum MRPT.");
+  }
+  async loadWorkspace(){
+    this.clearWorkspace();
+    const generation=this._workspaceRead,floor=this.$("workspace-floor").value;
+    if(!["parter","pietro"].includes(floor))return;
+    this.$("workspace-load").disabled=true;
+    this.workspaceStatus("Odczytuję prywatne archiwum MRPT…");
+    let fetched;
+    try{
+      fetched=await this.readMedia("saved-"+floor+"-native-workspace-v1.png");
+      const bytes=new Uint8Array(await fetched.blob.arrayBuffer());
+      const meta=Workspace.metadata(bytes,floor);
+      const image=new Image();image.src=fetched.url;await image.decode();
+      if(image.naturalWidth!==meta.width||image.naturalHeight!==meta.height)
+        throw Error("unqualified_input");
+      const canvas=document.createElement("canvas");
+      canvas.width=meta.width;canvas.height=meta.height;
+      const ctx=canvas.getContext("2d",{willReadFrequently:true});
+      if(!ctx)throw Error("unqualified_input");
+      ctx.drawImage(image,0,0);
+      const data=Workspace.decode(meta,ctx.getImageData(0,0,meta.width,meta.height).data,Engine.sha256);
+      if(generation!==this._workspaceRead||!this.isConnected||
+         floor!==this.$("workspace-floor").value)return;
+      this._workspace=data;this._workspaceRoom=1;
+      const select=this.$("workspace-room");select.replaceChildren();
+      for(let k=1;k<=data.n;k++)select.append(new Option("Pokój "+k,String(k)));
+      select.value="1";this.$("workspace-controls").hidden=false;
+      this.renderWorkspace();
+      this.workspaceStatus("Wczytano "+data.n+" pokojów z archiwum "+(floor==="parter"?"parteru":"piętra")+". Wybierz pokój.");
+    }catch(_){
+      if(generation===this._workspaceRead){
+        this.clearWorkspace();this.workspaceStatus("Brak poprawnego prywatnego pliku MRPT dla tej kondygnacji.");
+      }
+    }finally{
+      if(fetched)URL.revokeObjectURL(fetched.url);
+      if(generation===this._workspaceRead)this.$("workspace-load").disabled=false;
+    }
+  }
+  renderWorkspace(){
+    if(!this._workspace)return;
+    Workspace.draw(this.$("workspace-canvas"),this._workspace,this._workspaceRoom,
+                   this._workspaceResult,this._workspaceStart);
+  }
+  selectWorkspaceRoom(room){
+    if(!this._workspace||!Number.isInteger(room)||room<1||room>this._workspace.n)return;
+    this._workspaceRoom=room;this.$("workspace-room").value=String(room);
+    this.resetWorkspaceCut();
+    this.workspaceStatus("Wybrano pokój "+room+". Użyj przycisku „Narysuj linię”.");
+  }
+  resetWorkspaceCut(){
+    this._workspaceStart=null;this._workspaceResult=null;this._workspaceCut=false;
+    this.renderWorkspace();
+  }
+  workspacePoint(point){
+    const data=this._workspace;
+    if(!data||point.length!==2||!point.every(Number.isInteger)||
+       point[0]<0||point[0]>=data.w||point[1]<0||point[1]>=data.h)return;
+    if(!this._workspaceCut){
+      const room=data.strong[point[1]*data.w+point[0]];
+      if(room)this.selectWorkspaceRoom(room);
+      else this.workspaceStatus("Wybierz wnętrze pokoju.");
+      return;
+    }
+    if(!this._workspaceStart){
+      this._workspaceStart=point;this.renderWorkspace();
+      this.workspaceStatus("Wskaż drugi koniec linii poza pokojem.");
+      return;
+    }
+    const a=this._workspaceStart;
+    const b=this.$("workspace-axis").value==="horizontal"?[point[0],a[1]]:[a[0],point[1]];
+    this._workspaceStart=null;this._workspaceCut=false;this._workspaceResult=null;
+    try{
+      this._workspaceResult=Workspace.split(data,this._workspaceRoom,a,b);
+      const percentage=(100*this._workspaceResult.stability).toFixed(2);
+      this.workspaceStatus("Poprawny podgląd: dwie części, stabilność "+percentage+"%. Nie zapisano mapy.");
+    }catch(err){
+      this.workspaceStatus("Podział odrzucony: "+Workspace.message(err.message));
+    }
+    this.renderWorkspace();
+  }
   _installHandlers(){
     const root=this.shadowRoot;
+    this.$("workspace-load").onclick=()=>this.loadWorkspace();
+    this.$("workspace-clear").onclick=()=>this.clearWorkspace();
+    this.$("workspace-floor").onchange=()=>this.clearWorkspace();
+    this.$("workspace-room").onchange=e=>this.selectWorkspaceRoom(Number(e.target.value));
+    this.$("workspace-axis").onchange=()=>this.resetWorkspaceCut();
+    this.$("workspace-reset").onclick=()=>{
+      this.resetWorkspaceCut();this.workspaceStatus("Anulowano podział. Wybierz nową linię.");
+    };
+    this.$("workspace-cut").onclick=()=>{
+      if(!this._workspace)return;
+      this.resetWorkspaceCut();this._workspaceCut=true;
+      this.workspaceStatus("Wskaż pierwszy punkt poza wybranym pokojem.");
+    };
+    this.$("workspace-canvas").onclick=e=>{
+      if(!this._workspace)return;
+      const rect=e.currentTarget.getBoundingClientRect(),data=this._workspace;
+      if(!rect.width||!rect.height)return;
+      const x=Math.floor((e.clientX-rect.left)*data.w/rect.width),
+            y=data.h-1-Math.floor((e.clientY-rect.top)*data.h/rect.height);
+      this.workspacePoint([x,y]);
+    };
     this.$("dual-import").onclick=()=>this.$("dual-file").click();
     this.$("dual-file").onchange=event=>this.importDual(event.target.files[0]);
     this.$("dual-clear").onclick=()=>this.clearDual();

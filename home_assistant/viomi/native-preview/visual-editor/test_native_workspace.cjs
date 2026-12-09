@@ -1,0 +1,64 @@
+/* Cross-check workspace PNG contract and native split geometry in Node. */
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),zlib=require("node:zlib");
+const W=require("./native_workspace.js"),E=require("./visual_editor_engine.js");
+const w=20,h=10;
+const mid=new Uint8Array(w*h);
+for(let y=1;y<9;y++)for(let x=2;x<18;x++)mid[y*w+x]=1;
+const bg=Uint8Array.from(mid,v=>v?2:0),rgb=new Uint8Array(w*h*3);
+for(let i=0;i<mid.length;i++)rgb.set([mid[i],mid[i],bg[i]],i*3);
+const meta={format:W.FORMAT,archive_label:"parter",archive_sha256:"a".repeat(64),
+  source_fingerprints:Array(3).fill("b".repeat(64)),width:w,height:h,
+  room_count:1,pixels_sha256:E.sha256(rgb),preview_only:true,
+  navigation_authorized:false,firmware_map_write_authorized:false};
+const rgba=new Uint8ClampedArray(w*h*4);
+for(let i=0;i<mid.length;i++)rgba.set([rgb[3*i],rgb[3*i+1],rgb[3*i+2],255],4*i);
+const work=W.decode(meta,rgba,E.sha256);
+const result=W.split(work,1,[9,0],[9,9]);
+assert.equal(result.cells.filter(x=>x===1).length,56);
+assert.equal(result.cells.filter(x=>x===2).length,64);
+assert.equal(result.cells.filter(x=>x===3).length,8);
+assert.equal(result.stability,1);
+assert.equal(result.firmwareWriteAuthorized,false);
+assert.equal(W.pixels(work,1,result,null).length,w*h*4);
+for(const [a,b,reason] of [
+  [[9,1],[9,9],"native_endpoint_inside"],
+  [[9,0],[10,9],"non_axis_aligned"],
+  [[0,0],[0,9],"native_cut_size"],
+  [[2,0],[2,9],"native_component_count"]
+]){
+  assert.throws(()=>W.split(work,1,a,b),new RegExp(reason));
+}
+const other={...work,mid:work.mid.slice()};
+other.mid[9]=2;
+assert.throws(()=>W.split(other,1,[9,0],[9,9]),/crosses_other_native_room/);
+assert.throws(()=>W.decode({...meta,navigation_authorized:true},rgba,E.sha256));
+assert.throws(()=>W.decode({...meta,pixels_sha256:"0".repeat(64)},rgba,E.sha256));
+if(process.argv[2]){
+  // Python produced this fixture with the actual archive workspace serializer.
+  const bytes=new Uint8Array(fs.readFileSync(process.argv[2]));
+  const m=W.metadata(bytes,"parter");
+  const buffer=Buffer.from(bytes);
+  let pos=8,payload;
+  while(pos+12<=buffer.length){
+    const n=buffer.readUInt32BE(pos),tag=buffer.toString("ascii",pos+4,pos+8);
+    if(tag==="IDAT")payload=buffer.subarray(pos+8,pos+8+n);
+    pos+=12+n;
+  }
+  const scan=zlib.inflateSync(payload),p=new Uint8ClampedArray(m.width*m.height*4);
+  for(let y=0;y<m.height;y++){
+    assert.equal(scan[y*(1+3*m.width)],0);
+    for(let x=0;x<m.width;x++){
+      const i=y*(1+3*m.width)+1+3*x;
+      p.set([scan[i],scan[i+1],scan[i+2],255],(y*m.width+x)*4);
+    }
+  }
+  const decoded=W.decode(m,p,E.sha256);
+  const a=W.split(decoded,1,[9,0],[9,9]);
+  const expected=JSON.parse(fs.readFileSync(process.argv[3],"utf8"));
+  assert.equal(E.sha256(a.cells),expected.preview_sha256);
+  assert.equal(a.stability,expected.stability);
+  assert.throws(()=>W.metadata(bytes,"pietro"));
+  const broken=bytes.slice();broken[30]^=1;assert.throws(()=>W.metadata(broken,"parter"));
+}
+console.log("PASS native workspace PNG and native-only preview, including Python parity when fixture supplied");

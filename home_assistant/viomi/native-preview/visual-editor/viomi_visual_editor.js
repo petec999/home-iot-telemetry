@@ -587,6 +587,218 @@
 });
 
 
+/* Native archive workspace, client-side geometric preview ONLY.
+ * No cloud, network, persistent edit or device API.
+ */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==="object"&&module.exports)module.exports=api;
+  else root.ViomiNativeWorkspace=api;
+})(typeof globalThis!=="undefined"?globalThis:this,function(){
+  "use strict";
+  const FORMAT="viomi-private-native-workspace-v1",MAX_FILE=8*1024*1024;
+  const MAX_PIXELS=2000000,MAX_POINTS=500000,SHA=/^[a-f0-9]{64}$/;
+  function need(ok,reason="unqualified_input"){if(!ok)throw Error(reason);}
+  function keys(value,wanted){
+    return value!==null&&typeof value==="object"&&!Array.isArray(value)&&
+      Object.keys(value).sort().join(",")===wanted.slice().sort().join(",");
+  }
+  function crc(bytes,start,end){
+    let n=0xffffffff;
+    for(let i=start;i<end;i++){
+      n^=bytes[i];for(let j=0;j<8;j++)n=(n>>>1)^((n&1)?0xedb88320:0);
+    }
+    return (n^0xffffffff)>>>0;
+  }
+  function ascii(bytes,start,end){
+    let text="";
+    for(let i=start;i<end;i++){need(bytes[i]<128);text+=String.fromCharCode(bytes[i]);}
+    return text;
+  }
+  function dimensions(w,h){
+    need(Number.isInteger(w)&&Number.isInteger(h)&&w>=2&&h>=2&&
+         w<=2048&&h<=2048&&w*h<=MAX_PIXELS);
+  }
+  function validateMeta(meta,floor,w,h){
+    need(keys(meta,["format","archive_label","archive_sha256","source_fingerprints",
+      "width","height","room_count","pixels_sha256","preview_only",
+      "navigation_authorized","firmware_map_write_authorized"]));
+    dimensions(w,h);
+    need(meta.format===FORMAT&&["parter","pietro"].includes(floor)&&meta.archive_label===floor&&
+         meta.width===w&&meta.height===h&&Number.isInteger(meta.room_count)&&
+         meta.room_count>=1&&meta.room_count<=64&&meta.preview_only===true&&
+         meta.navigation_authorized===false&&meta.firmware_map_write_authorized===false&&
+         [meta.archive_sha256,meta.pixels_sha256].every(s=>typeof s==="string"&&SHA.test(s))&&
+         Array.isArray(meta.source_fingerprints)&&meta.source_fingerprints.length===3&&
+         meta.source_fingerprints.every(s=>typeof s==="string"&&SHA.test(s)));
+    return meta;
+  }
+  function metadata(bytes,floor){
+    need(bytes instanceof Uint8Array&&bytes.length>=60&&bytes.length<=MAX_FILE&&
+         bytes.slice(0,8).join(",")==="137,80,78,71,13,10,26,10");
+    const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    let pos=8,w=0,h=0,meta=null,idat=false,end=false;
+    while(pos+12<=bytes.length){
+      const size=v.getUint32(pos),next=pos+12+size;
+      need(size<=MAX_FILE&&next<=bytes.length&&
+           crc(bytes,pos+4,pos+8+size)===v.getUint32(pos+8+size));
+      const tag=ascii(bytes,pos+4,pos+8);
+      if(tag==="IHDR"){
+        need(pos===8&&size===13);
+        w=v.getUint32(pos+8);h=v.getUint32(pos+12);dimensions(w,h);
+        need(bytes.slice(pos+16,pos+21).join(",")==="8,2,0,0,0");
+      }else if(tag==="tEXt"){
+        need(w&&h&&meta===null&&!idat&&size<=1024);
+        const text=ascii(bytes,pos+8,pos+8+size),prefix="ViomiWorkspace\0";
+        need(text.startsWith(prefix));
+        meta=validateMeta(JSON.parse(text.slice(prefix.length)),floor,w,h);
+      }else if(tag==="IDAT"){
+        need(meta!==null&&!idat&&size>0);idat=true;
+      }else if(tag==="IEND"){
+        need(idat&&size===0&&next===bytes.length);end=true;
+      }else need(false);
+      pos=next;
+      if(end)break;
+    }
+    need(end&&meta!==null);return meta;
+  }
+  function decode(meta,rgba,hash){
+    const {width:w,height:h,room_count:n}=validateMeta(meta,meta.archive_label,meta.width,meta.height);
+    need(rgba.length===w*h*4&&typeof hash==="function");
+    const rgb=new Uint8Array(w*h*3),mid=new Uint8Array(w*h),
+      strong=new Uint8Array(w*h),bg=new Uint8Array(w*h);
+    const cm=new Uint32Array(n+1),cs=new Uint32Array(n+1);
+    for(let i=0;i<mid.length;i++){
+      const m=rgba[4*i],s=rgba[4*i+1],b=rgba[4*i+2];
+      need(rgba[4*i+3]===255&&m<=n&&s<=n&&b<=4&&
+           (!s||(s===m&&b===2))&&(!m||b===2||b===4));
+      rgb.set([m,s,b],i*3);mid[i]=m;strong[i]=s;bg[i]=b;cm[m]++;cs[s]++;
+    }
+    need(hash(rgb)===meta.pixels_sha256&&mid.length-cm[0]<=MAX_POINTS);
+    for(let k=1;k<=n;k++)need(cs[k]>0&&cs[k]<=cm[k]&&cs[k]/cm[k]>=.90);
+    return {w,h,n,mid,strong,bg,floor:meta.archive_label};
+  }
+  function line(a,b,w,h){
+    need([a,b].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&
+         p[0]>=0&&p[0]<w&&p[1]>=0&&p[1]<h),"invalid_line");
+    need(a[0]!==b[0]||a[1]!==b[1],"invalid_line");
+    need(a[0]===b[0]||a[1]===b[1],"non_axis_aligned");
+    const out=[];
+    if(a[0]===b[0])for(let y=Math.min(a[1],b[1]);y<=Math.max(a[1],b[1]);y++)out.push(y*w+a[0]);
+    else for(let x=Math.min(a[0],b[0]);x<=Math.max(a[0],b[0]);x++)out.push(a[1]*w+x);
+    return out;
+  }
+  function components(mask,w,h,eight,reason){
+    const labels=new Uint8Array(mask.length),sizes=[0],mins=[0];
+    const queue=new Int32Array(mask.length);
+    let group=0;
+    for(let i=0;i<mask.length;i++){
+      if(!mask[i]||labels[i])continue;
+      need(++group<=3,reason);
+      let head=0,tail=0,best=Infinity;
+      queue[tail++]=i;labels[i]=group;
+      while(head<tail){
+        const p=queue[head++],x=p%w,y=Math.floor(p/w);
+        best=Math.min(best,x*h+y);
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+          if((!dx&&!dy)||(!eight&&Math.abs(dx)+Math.abs(dy)!==1))continue;
+          const nx=x+dx,ny=y+dy;if(nx<0||nx>=w||ny<0||ny>=h)continue;
+          const q=ny*w+nx;if(mask[q]&&!labels[q]){labels[q]=group;queue[tail++]=q;}
+        }
+      }
+      sizes[group]=tail;mins[group]=best;
+    }
+    if(group===2&&mins[1]>mins[2]){
+      for(let i=0;i<labels.length;i++)if(labels[i])labels[i]=3-labels[i];
+      [sizes[1],sizes[2]]=[sizes[2],sizes[1]];
+    }
+    return {labels,sizes,count:group};
+  }
+  function cutMask(source,selected,indices,w,h){
+    const mask=new Uint8Array(source.length);
+    let total=0;
+    for(let i=0;i<mask.length;i++)if(source[i]===selected){mask[i]=1;total++;}
+    need(total>=21&&total<=MAX_POINTS,"native_room_too_small");
+    need(!mask[indices[0]]&&!mask[indices[indices.length-1]],"native_endpoint_inside");
+    need(components(mask,w,h,false,"native_disconnected_source").count===1,
+         "native_disconnected_source");
+    let cut=0;const strip=new Uint8Array(mask.length);
+    for(const i of indices)if(mask[i]){mask[i]=0;strip[i]=1;cut++;}
+    need(cut>=5&&cut<=.20*total,"native_cut_size");
+    const four=components(mask,w,h,false,"native_component_count"),
+          eight=components(mask,w,h,true,"native_component_count");
+    need(four.count===2&&eight.count===2,"native_component_count");
+    need(four.labels.every((v,i)=>v===eight.labels[i]),"native_connectivity_disagrees");
+    need(Math.min(four.sizes[1],four.sizes[2])>=Math.max(8,Math.ceil(.10*total)),
+         "native_small_child");
+    need(four.sizes[1]+four.sizes[2]+cut===total,"mask_integrity");
+    return {...four,strip,total};
+  }
+  function split(work,selected,a,b){
+    const {w,h,n,mid,strong}=work;
+    dimensions(w,h);
+    need(Number.isInteger(selected)&&selected>=1&&selected<=n,"room_not_eligible");
+    const indices=line(a,b,w,h);
+    need(indices.every(i=>(!mid[i]||mid[i]===selected)&&(!strong[i]||strong[i]===selected)),
+         "crosses_other_native_room");
+    const m=cutMask(mid,selected,indices,w,h),s=cutMask(strong,selected,indices,w,h);
+    const matches=[];
+    for(const swap of [false,true]){
+      if(s.labels.every((v,i)=>!v||m.labels[i]===(swap?3-v:v))&&
+         s.strip.every((v,i)=>!v||m.strip[i])){
+        const ratios=[s.sizes[swap?2:1]/m.sizes[1],s.sizes[swap?1:2]/m.sizes[2]];
+        if(ratios.every(x=>x>=.90&&x<=1))matches.push({swap,ratio:Math.min(...ratios)});
+      }
+    }
+    need(matches.length===1,"child_threshold_instability");
+    const {swap,ratio}=matches[0],out=new Uint8Array(strong.length);
+    for(let i=0;i<out.length;i++)out[i]=s.strip[i]?3:s.labels[i]?(swap?3-s.labels[i]:s.labels[i]):0;
+    need(out.every((v,i)=>Boolean(v)===(strong[i]===selected)),"mask_integrity");
+    return {cells:out,stability:ratio,selected,previewOnly:true,
+            navigationAuthorized:false,firmwareWriteAuthorized:false};
+  }
+  const PALETTE=[[197,217,234],[219,208,235],[195,224,210],[236,216,190],
+                 [202,224,233],[232,205,208],[221,223,185],[207,204,238]];
+  const BACK=[[248,249,250],[58,65,75],[231,236,240],[137,143,150],[211,216,222]];
+  const PARTS=[[0,0,0],[0,114,178],[230,159,0],[180,50,80]];
+  function pixels(work,selected,result,first){
+    const {w,h,mid,strong,bg}=work,out=new Uint8ClampedArray(w*h*4);
+    for(let i=0;i<mid.length;i++){
+      const label=strong[i],part=result?.cells[i]||0;
+      let rgb=part?PARTS[part]:label===selected&&label?[0,114,178]:
+        label?PALETTE[(label-1)%PALETTE.length]:mid[i]?[175,191,209]:BACK[bg[i]];
+      const x=i%w,y=Math.floor(i/w),j=((h-1-y)*w+x)*4;
+      if(first&&Math.abs(x-first[0])+Math.abs(y-first[1])<=1)rgb=[180,50,80];
+      out.set([...rgb,255],j);
+    }
+    return out;
+  }
+  function draw(canvas,work,selected,result,first){
+    canvas.width=work.w;canvas.height=work.h;
+    const ctx=canvas.getContext("2d");need(ctx);
+    const image=ctx.createImageData(work.w,work.h);
+    image.data.set(pixels(work,selected,result,first));ctx.putImageData(image,0,0);
+  }
+  const MESSAGES=Object.freeze({
+    invalid_line:"Wskaż dwa różne punkty w obrębie maski.",
+    non_axis_aligned:"Linia musi być pionowa lub pozioma.",
+    room_not_eligible:"Wybierz pokój.",
+    crosses_other_native_room:"Linia przecina inny pokój.",
+    native_room_too_small:"Za mało komórek w pokoju.",
+    native_endpoint_inside:"Początek i koniec linii muszą być poza pokojem.",
+    native_disconnected_source:"Maska źródłowa jest rozłączona.",
+    native_cut_size:"Linia przecina za mało lub za dużo powierzchni pokoju.",
+    native_component_count:"Linia nie tworzy dokładnie dwóch części.",
+    native_connectivity_disagrees:"Spójność obu części jest niejednoznaczna.",
+    native_small_child:"Jedna część jest za mała.",
+    child_threshold_instability:"Podział nie jest stabilny przy obu progach MRPT.",
+    mask_integrity:"Niezgodna powierzchnia maski."
+  });
+  return Object.freeze({FORMAT,metadata,decode,split,pixels,draw,
+    message:reason=>Object.hasOwn(MESSAGES,reason)?MESSAGES[reason]:"Nieprawidłowy prywatny podgląd MRPT."});
+});
+
+
 /* Viomi V8 visual editor card for Home Assistant.
  * Requires visual_editor_engine.js loaded first (installer concatenates both).
  * NEVER sends commands to the vacuum or enables navigation based on archived maps.
@@ -597,7 +809,8 @@ const Engine=globalThis.ViomiVisualEngine;
 const Native=globalThis.ViomiNativeSplit;
 const PlanMedia=globalThis.ViomiPrivatePlanMedia;
 const Dual=globalThis.ViomiDualMaskDisplay;
-if(!Engine||!Native||!PlanMedia||!Dual)throw new Error("Viomi visual/native geometry engine not loaded");
+const Workspace=globalThis.ViomiNativeWorkspace;
+if(!Engine||!Native||!PlanMedia||!Dual||!Workspace)throw new Error("Viomi visual/native geometry engine not loaded");
 const MEDIA="/media/local/viomi-native-preview/";
 const SOURCE="media-source://media_source/local/viomi-native-preview/";
 const FLOORS=["parter","pietro"];
@@ -620,6 +833,9 @@ const css=`
   .dualgrid[hidden]{display:none}
   .dualgrid canvas{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;image-rendering:pixelated;background:#aaa2}
   .dualgrid figure{margin:0;min-width:0}
+  .workspace-map{max-height:60vh;overflow:auto;background:#f8f9fa;border:1px solid var(--divider-color,#aaa7);margin:8px 0}
+  .workspace-map[hidden]{display:none}
+  .workspace-map canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:crosshair;touch-action:manipulation}
   canvas.native-preview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:.92}
   svg.overlay{z-index:2}
   .layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:14px}
@@ -681,6 +897,25 @@ const markup=`<style>${css}</style>
       <figure><figcaption>3i — maska eksportu</figcaption><canvas id="dual-cloud" aria-label="Prywatny podgląd 3i"></canvas></figure>
     </div>
     <div class="help">Tylko odczyt lokalnego pliku; suma SHA sprawdza jego maski, nie potwierdza aktualnej kondygnacji ani pochodzenia danych. Brak zapisu i sterowania robotem.</div>
+  </section>
+  <section class="nativebar" aria-label="Natywny podział pokojów MRPT">
+    <strong>Podziel dowolny pokój — MRPT (bez chmury)</strong>
+    <div class="help">Prywatne archiwum, osobny widok. Nie jest to aktualna mapa nawigacyjna. Zmiany tylko w pamięci przeglądarki.</div>
+    <label for="workspace-floor">Archiwum kondygnacji</label>
+    <select id="workspace-floor"><option value="parter">Parter</option><option value="pietro">Piętro</option></select>
+    <div class="row"><button id="workspace-load">Wczytaj natywne pokoje</button>
+      <button id="workspace-clear">Zamknij podgląd</button></div>
+    <div id="workspace-status" class="help" role="status">Brak wczytanego archiwum MRPT.</div>
+    <div id="workspace-controls" hidden>
+      <label for="workspace-room">Pokój (numer w podglądzie, nie ID robota)</label>
+      <select id="workspace-room"></select>
+      <label for="workspace-axis">Kierunek linii</label>
+      <select id="workspace-axis"><option value="vertical">Pionowa</option><option value="horizontal">Pozioma</option></select>
+      <div class="row"><button id="workspace-cut">Narysuj linię</button><button id="workspace-reset">Cofnij podział</button></div>
+      <div class="help">Kliknij pokój na mapie lub wybierz go z listy. Następnie kliknij dwa punkty poza jego maską. Drugi punkt dopasuje się do wybranego kierunku.</div>
+      <div class="workspace-map"><canvas id="workspace-canvas" aria-label="Prywatna archiwalna maska natywnych pokojów MRPT"></canvas></div>
+      <div class="help">Niebieski / pomarańczowy: części podziału; różowy: tymczasowa linia. Szare pola: granice, nieprzypisane lub niepewne komórki. Wyłącznie podgląd; żadnego zapisu do robota.</div>
+    </div>
   </section>
   <div class="tools">
     <button data-tool="select">Wybierz</button>
@@ -759,6 +994,7 @@ class ViomiVisualEditor extends HTMLElement {
     for(const url of Object.values(this._imageUrls))URL.revokeObjectURL(url);
     this._imageUrls={};this._ready=false;this._attempted=false;
     this.clearDual();
+    this.clearWorkspace();
   }
   status(text,error=false){
     const e=this.$("status");e.textContent=text;e.className="status "+(error?"error":"");
@@ -768,7 +1004,7 @@ class ViomiVisualEditor extends HTMLElement {
   // actually displayed; this does not assert a native grid or active floor.
   async readMedia(filename){
     if(!this._hass||typeof filename!=="string"||
-       !/^saved-(?:parter|pietro)-(?:named|native-(?:mask|plan)-[a-f0-9]{16})\.png$/.test(filename))
+       !/^saved-(?:parter|pietro)-(?:named|native-(?:mask|plan)-[a-f0-9]{16}|native-workspace-v1)\.png$/.test(filename))
       throw Error("Nieznany prywatny obraz mapy");
     const id=SOURCE+filename, path=MEDIA+filename;
     const resolved=await this._hass.callWS({
@@ -1285,8 +1521,120 @@ class ViomiVisualEditor extends HTMLElement {
       this.$("dual-status").textContent="Odrzucono plik podglądu.";
     }
   }
+  workspaceStatus(text){
+    this.$("workspace-status").textContent=text;
+  }
+  clearWorkspace(){
+    this._workspaceRead=(this._workspaceRead||0)+1;
+    this._workspace=null;this._workspaceRoom=0;this._workspaceStart=null;
+    this._workspaceCut=false;this._workspaceResult=null;
+    this.$("workspace-controls").hidden=true;
+    const canvas=this.$("workspace-canvas");canvas.width=1;canvas.height=1;
+    this.$("workspace-load").disabled=false;
+    this.workspaceStatus("Brak wczytanego archiwum MRPT.");
+  }
+  async loadWorkspace(){
+    this.clearWorkspace();
+    const generation=this._workspaceRead,floor=this.$("workspace-floor").value;
+    if(!["parter","pietro"].includes(floor))return;
+    this.$("workspace-load").disabled=true;
+    this.workspaceStatus("Odczytuję prywatne archiwum MRPT…");
+    let fetched;
+    try{
+      fetched=await this.readMedia("saved-"+floor+"-native-workspace-v1.png");
+      const bytes=new Uint8Array(await fetched.blob.arrayBuffer());
+      const meta=Workspace.metadata(bytes,floor);
+      const image=new Image();image.src=fetched.url;await image.decode();
+      if(image.naturalWidth!==meta.width||image.naturalHeight!==meta.height)
+        throw Error("unqualified_input");
+      const canvas=document.createElement("canvas");
+      canvas.width=meta.width;canvas.height=meta.height;
+      const ctx=canvas.getContext("2d",{willReadFrequently:true});
+      if(!ctx)throw Error("unqualified_input");
+      ctx.drawImage(image,0,0);
+      const data=Workspace.decode(meta,ctx.getImageData(0,0,meta.width,meta.height).data,Engine.sha256);
+      if(generation!==this._workspaceRead||!this.isConnected||
+         floor!==this.$("workspace-floor").value)return;
+      this._workspace=data;this._workspaceRoom=1;
+      const select=this.$("workspace-room");select.replaceChildren();
+      for(let k=1;k<=data.n;k++)select.append(new Option("Pokój "+k,String(k)));
+      select.value="1";this.$("workspace-controls").hidden=false;
+      this.renderWorkspace();
+      this.workspaceStatus("Wczytano "+data.n+" pokojów z archiwum "+(floor==="parter"?"parteru":"piętra")+". Wybierz pokój.");
+    }catch(_){
+      if(generation===this._workspaceRead){
+        this.clearWorkspace();this.workspaceStatus("Brak poprawnego prywatnego pliku MRPT dla tej kondygnacji.");
+      }
+    }finally{
+      if(fetched)URL.revokeObjectURL(fetched.url);
+      if(generation===this._workspaceRead)this.$("workspace-load").disabled=false;
+    }
+  }
+  renderWorkspace(){
+    if(!this._workspace)return;
+    Workspace.draw(this.$("workspace-canvas"),this._workspace,this._workspaceRoom,
+                   this._workspaceResult,this._workspaceStart);
+  }
+  selectWorkspaceRoom(room){
+    if(!this._workspace||!Number.isInteger(room)||room<1||room>this._workspace.n)return;
+    this._workspaceRoom=room;this.$("workspace-room").value=String(room);
+    this.resetWorkspaceCut();
+    this.workspaceStatus("Wybrano pokój "+room+". Użyj przycisku „Narysuj linię”.");
+  }
+  resetWorkspaceCut(){
+    this._workspaceStart=null;this._workspaceResult=null;this._workspaceCut=false;
+    this.renderWorkspace();
+  }
+  workspacePoint(point){
+    const data=this._workspace;
+    if(!data||point.length!==2||!point.every(Number.isInteger)||
+       point[0]<0||point[0]>=data.w||point[1]<0||point[1]>=data.h)return;
+    if(!this._workspaceCut){
+      const room=data.strong[point[1]*data.w+point[0]];
+      if(room)this.selectWorkspaceRoom(room);
+      else this.workspaceStatus("Wybierz wnętrze pokoju.");
+      return;
+    }
+    if(!this._workspaceStart){
+      this._workspaceStart=point;this.renderWorkspace();
+      this.workspaceStatus("Wskaż drugi koniec linii poza pokojem.");
+      return;
+    }
+    const a=this._workspaceStart;
+    const b=this.$("workspace-axis").value==="horizontal"?[point[0],a[1]]:[a[0],point[1]];
+    this._workspaceStart=null;this._workspaceCut=false;this._workspaceResult=null;
+    try{
+      this._workspaceResult=Workspace.split(data,this._workspaceRoom,a,b);
+      const percentage=(100*this._workspaceResult.stability).toFixed(2);
+      this.workspaceStatus("Poprawny podgląd: dwie części, stabilność "+percentage+"%. Nie zapisano mapy.");
+    }catch(err){
+      this.workspaceStatus("Podział odrzucony: "+Workspace.message(err.message));
+    }
+    this.renderWorkspace();
+  }
   _installHandlers(){
     const root=this.shadowRoot;
+    this.$("workspace-load").onclick=()=>this.loadWorkspace();
+    this.$("workspace-clear").onclick=()=>this.clearWorkspace();
+    this.$("workspace-floor").onchange=()=>this.clearWorkspace();
+    this.$("workspace-room").onchange=e=>this.selectWorkspaceRoom(Number(e.target.value));
+    this.$("workspace-axis").onchange=()=>this.resetWorkspaceCut();
+    this.$("workspace-reset").onclick=()=>{
+      this.resetWorkspaceCut();this.workspaceStatus("Anulowano podział. Wybierz nową linię.");
+    };
+    this.$("workspace-cut").onclick=()=>{
+      if(!this._workspace)return;
+      this.resetWorkspaceCut();this._workspaceCut=true;
+      this.workspaceStatus("Wskaż pierwszy punkt poza wybranym pokojem.");
+    };
+    this.$("workspace-canvas").onclick=e=>{
+      if(!this._workspace)return;
+      const rect=e.currentTarget.getBoundingClientRect(),data=this._workspace;
+      if(!rect.width||!rect.height)return;
+      const x=Math.floor((e.clientX-rect.left)*data.w/rect.width),
+            y=data.h-1-Math.floor((e.clientY-rect.top)*data.h/rect.height);
+      this.workspacePoint([x,y]);
+    };
     this.$("dual-import").onclick=()=>this.$("dual-file").click();
     this.$("dual-file").onchange=event=>this.importDual(event.target.files[0]);
     this.$("dual-clear").onclick=()=>this.clearDual();

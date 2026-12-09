@@ -231,3 +231,16 @@ serializer. It is a display-only comparison, not a way to send a
 split command or align the current HA image. Keep the JSON private.
 Use the separate clear button to discard the view. This source
 revision is not automatically deployed by the old SHA-pinned K11 installer.
+
+### Natywny podział dowolnego pokoju (bez chmury)
+
+Nowa sekcja MRPT w gałęzi rozwojowej wczytuje prywatny obraz
+`saved-parter-native-workspace-v1.png` lub
+`saved-pietro-native-workspace-v1.png` z autoryzowanych Mediów HA.
+To osobna, archiwalna mapa; nie używa numerów ID robota. Wybierz
+pokój, kierunek linii i dwa punkty poza pokojem. Wynik obliczany jest
+lokalnie na obu maskach MRPT; odrzucane są m.in. przecięcia innego
+pokoju, rozłączone części i niestabilny podział. Zamykanie podglądu
+usuwa stan z pamięci. Nic nie jest zapisywane w robocie ani w mapach.
+Pliki prywatnych masek oraz nową wersję zasobu GUI należy wdrożyć
+oddzielnie, po zatwierdzeniu odpowiednich operacji.

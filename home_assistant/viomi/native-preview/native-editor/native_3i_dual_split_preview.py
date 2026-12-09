@@ -457,3 +457,64 @@ def private_display_bundle(value):
         "native":crop(value.native_preview,value.native_width,value.native_height),
         "cloud":crop(value.cloud_preview,value.cloud_width,value.cloud_height),
     },sort_keys=True,separators=(",",":"),allow_nan=False).encode("ascii")
+
+def private_native_workspace(finished,catalog,scheme,mrpt,*,expected_source_sha256,
+                             archive_label,archive_sha256):
+    """Private, cropped, source-bound RGB workspace PNG for the offline UI.
+
+    R/G = complete ordinal room masks at thresholds 16/32. B = diagnostic
+    occupancy/background. Never include a device room ID or world offset.
+    The caller verifies the outer archive SHA; this function verifies all
+    three original native member hashes. A preview is NOT a native edit.
+    """
+    import struct
+    import zlib
+    need(archive_label in ("parter","pietro") and
+         type(archive_sha256) is str and upload.image.SHA256.fullmatch(archive_sha256))
+    a=_prepare_native(finished,catalog,scheme,mrpt,expected_source_sha256)
+    w,h=a.width,a.height
+    mid,strong=a.masks
+    n=len(a.native_ids)
+    need(0<n<=64 and len(mid)==len(strong)==len(a.cells)==len(a.blocked)==w*h)
+    left,top,right,bottom=w,h,-1,-1
+    counts_mid=[0]*(n+1)
+    counts_strong=[0]*(n+1)
+    for i,(m,s,v,b) in enumerate(zip(mid,strong,a.cells,a.blocked)):
+        need(0<=m<=n and 0<=s<=n and b in (0,1) and
+             (not m or (not b and 16<v<128)) and
+             (not s or (s==m and 32<v<128)))
+        counts_mid[m]+=1
+        counts_strong[s]+=1
+        if m:
+            x,y=i%w,i//w
+            left,top,right,bottom=min(left,x),min(top,y),max(right,x),max(bottom,y)
+    need(all(0<s<=m and s/m>=MIN_CHILD_STABILITY
+             for m,s in zip(counts_mid[1:],counts_strong[1:])))
+    need(left<=right and top<=bottom)
+    left,top=max(0,left-2),max(0,top-2)
+    right,bottom=min(w-1,right+2),min(h-1,bottom+2)
+    cw,ch=right-left+1,bottom-top+1
+    rgb=bytearray(cw*ch*3)
+    for y in range(ch):
+        for x in range(cw):
+            i=(y+top)*w+x+left
+            v=a.cells[i] if a.cells[i]<128 else a.cells[i]-256
+            bg=3 if a.blocked[i] else 1 if v< -32 else 2 if v>32 else 4 if v else 0
+            j=(y*cw+x)*3
+            rgb[j:j+3]=bytes((mid[i],strong[i],bg))
+    meta={"format":"viomi-private-native-workspace-v1","archive_label":archive_label,
+          "archive_sha256":archive_sha256,
+          "source_fingerprints":list(a.fingerprints),"width":cw,"height":ch,
+          "room_count":n,"pixels_sha256":geometry.sha(rgb),
+          "preview_only":True,"navigation_authorized":False,
+          "firmware_map_write_authorized":False}
+    def chunk(tag,body):
+        return struct.pack(">I",len(body))+tag+body+struct.pack(">I",zlib.crc32(tag+body))
+    scan=b"".join(b"\0"+rgb[y*cw*3:(y+1)*cw*3] for y in range(ch))
+    png=(b"\x89PNG\r\n\x1a\n"+
+         chunk(b"IHDR",struct.pack(">IIBBBBB",cw,ch,8,2,0,0,0))+
+         chunk(b"tEXt",b"ViomiWorkspace\0"+json.dumps(meta,sort_keys=True,
+               separators=(",",":"),allow_nan=False).encode("ascii"))+
+         chunk(b"IDAT",zlib.compress(scan,9))+chunk(b"IEND",b""))
+    need(len(png)<=8*1024*1024)
+    return png

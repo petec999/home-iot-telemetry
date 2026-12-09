@@ -408,3 +408,28 @@ a source-bound private native-only visual-editor import/preview that
 works on both archived floors; separately resolve native serialization,
 room-edit RPC semantics, current-map validation and rollback before
 considering an actual device write.
+
+## 9 December — interactive native-only archive workspace
+
+The private native workspace serializer builds a cropped lossless RGB
+PNG from the verified native catalogue, scheme and grid. The crop
+retains every ordinal room cell at both thresholds (with up to two
+cells of margin); R/G carry the mid/strong labels and B carries an
+occupancy/boundary display code. It omits original room IDs, world
+offsets and command payloads. Metadata includes the source and pixel
+hashes, archive label, exact bounds and false write/navigation flags.
+The caller must validate the original archive; the browser validates
+PNG structure, CRCs, dimensions, decoded pixels and mask consistency,
+not independent source provenance.
+
+The existing visual editor gains a separate native workspace for each
+archived floor. It reads only the two exact private HA Media filenames,
+selects any ordinal room, snaps a two-click line to a chosen axis,
+and independently reproduces native connected-component, size,
+other-room, area-accounting and threshold-stability checks in JS.
+Masks and preview state remain in memory; no cloud, upload, save,
+or command endpoint is used. K11 and dual-source comparison remain
+unchanged. A synthetic Python-to-JavaScript fixture checks the actual
+serialized PNG and exact retained split mask parity. Publication of
+private workspace PNGs and deployment of the new JS are separate
+owner-approved operations. No production files were changed here.

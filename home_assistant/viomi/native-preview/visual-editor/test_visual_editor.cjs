@@ -112,6 +112,7 @@ async function runtime(){
   vm.runInContext(fs.readFileSync(path.join(__dirname,"native_k_split.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"native_plan_media.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"dual_split_viewer.js"),"utf8"),context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"native_workspace.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"visual_editor_ui.js"),"utf8"),context);
   const cls=registry["viomi-visual-editor"];
   assert.equal(typeof cls,"function");
@@ -188,5 +189,28 @@ async function runtime(){
   assert.equal(elements["dual-grid"].hidden,true);
   assert.equal(draws,2);
   console.log("PASS private dual-mask import, clear, stale async read and no network");
+  // Exercise actual click/line state without calling the HA backend.
+  const w=20,h=10,mid=new Uint8Array(w*h);
+  for(let y=1;y<9;y++)for(let x=2;x<18;x++)mid[y*w+x]=1;
+  v._workspace={w,h,n:1,mid,strong:mid,bg:new Uint8Array(w*h)};
+  elements["workspace-status"]={textContent:""};
+  elements["workspace-room"]={value:"1"};
+  elements["workspace-axis"]={value:"vertical"};
+  elements["workspace-controls"]={hidden:false};
+  elements["workspace-load"]={disabled:false};
+  elements["workspace-canvas"]={width:1,height:1,getContext:()=>({
+    createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:()=>{}
+  })};
+  v.selectWorkspaceRoom(1);
+  v._workspaceCut=true;
+  v.workspacePoint([9,0]);v.workspacePoint([11,9]);
+  assert.ok(v._workspaceResult);
+  assert.equal(v._workspaceResult.stability,1);
+  assert.equal(v._workspaceResult.firmwareWriteAuthorized,false);
+  assert.equal(fetches,1);
+  v.clearWorkspace();
+  assert.equal(v._workspace,null);
+  assert.equal(elements["workspace-controls"].hidden,true);
+  console.log("PASS native-only workspace click, snapped line, preview and clear");
 }
-runtime().then(()=>console.log("TOTAL",count+3,"visual-only editor tests passed")).catch(e=>{console.error(e);process.exitCode=1;});
+runtime().then(()=>console.log("TOTAL",count+4,"visual-only editor tests passed")).catch(e=>{console.error(e);process.exitCode=1;});

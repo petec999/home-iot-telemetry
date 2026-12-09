@@ -74,6 +74,40 @@ class DualPreviewTests(unittest.TestCase):
                 expected_source_sha256=("0"*64,*sha[2:]),native_room_id=18,
                 start=(9,0),end=(9,9))
 
+    def test_private_native_workspace_retains_complete_ordinal_masks(self):
+        import json
+        blobs,decoder,sha=source()
+        png=preview.private_native_workspace(*blobs[1:],decoder,
+                 expected_source_sha256=sha[1:],archive_label="parter",
+                 archive_sha256="b"*64)
+        self.assertEqual(png[:8],b"\x89PNG\r\n\x1a\n")
+        chunks={}
+        pos=8
+        while pos<len(png):
+            n,tag=struct.unpack_from(">I4s",png,pos)
+            body=png[pos+8:pos+8+n]
+            self.assertEqual(zlib.crc32(tag+body),struct.unpack_from(">I",png,pos+8+n)[0])
+            self.assertNotIn(tag,chunks)
+            chunks[tag]=body
+            pos+=12+n
+        meta=json.loads(chunks[b"tEXt"].split(b"\0",1)[1])
+        self.assertEqual(meta["source_fingerprints"],list(sha[1:]))
+        self.assertEqual(meta["room_count"],1)
+        self.assertFalse(meta["navigation_authorized"])
+        self.assertFalse(meta["firmware_map_write_authorized"])
+        self.assertNotIn("native_room_id",meta)
+        w,h=meta["width"],meta["height"]
+        raw=zlib.decompress(chunks[b"IDAT"])
+        rgb=b"".join(raw[y*(1+3*w)+1:(y+1)*(1+3*w)] for y in range(h))
+        self.assertEqual(geometry.sha(rgb),meta["pixels_sha256"])
+        self.assertEqual(rgb[::3].count(1),128)
+        self.assertEqual(rgb[1::3].count(1),128)
+        self.assertEqual(set(rgb[::3]),{0,1})
+        with self.assertRaises(ValueError):
+            preview.private_native_workspace(*blobs[1:],decoder,
+                expected_source_sha256=sha[1:],archive_label="unknown",
+                archive_sha256="b"*64)
+
     def test_native_first_refuses_other_room_and_invalid_lines(self):
         from dataclasses import replace
         blobs,decoder,sha=source()
