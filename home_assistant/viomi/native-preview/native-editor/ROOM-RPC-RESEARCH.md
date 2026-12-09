@@ -375,6 +375,54 @@ i trwałość nowego pokoju. Dla każdej nowej mapy potrzebne będzie
 ponowne rozpoznanie map identity i źródeł punktów.
 Brak uzasadnienia do wysyłania RPC lub modyfikowania zapisanych map.
 
+## 09.12.2026 — public Viomi RPC reference-frame audit and bounded ARM routes
+
+The public Valetudo implementation at pinned commit
+[`08162e53081682d56c9e1b053a2df6e579851f9e`](https://github.com/Hypfer/Valetudo/tree/08162e53081682d56c9e1b053a2df6e579851f9e)
+provides **reference evidence only**, NOT a qualified stock V8 request:
+
+- `ViomiValetudoRobot.js` assigns join = 0 and split = 1 for its
+  `ViomiMapSegmentEditCapability`.
+- `ViomiMapSegmentEditCapability.js` sends `arrange_room` with
+  `mapId` / `roomId` (lowercase `d`), a `pointArr` cut and
+  map ID from `ephemeralState.vendorMapId`.
+- `ThreeIRobotixMapParser.js` derives that vendorMapId from the
+  parsed 3iRobotix uploaded-map `uniqueMapId`; cut coordinates
+  are transformed using **that image's** pixel size and dimensions,
+  rather than arbitrary HA PNG pixels or a native MRPT grid index.
+- Conversely, our read-only original stock 3.5.3_0017 RobotApp
+  parser evidence indicates the exact key strings `mapID` /
+  `roomID` (uppercase `ID`). These are **different interfaces
+  until independently correlated**. A native customer-map ID cannot
+  be substituted for Valetudo's vendorMapId without same-source proof.
+
+Reviewed fixed source locations:
+[`ViomiValetudoRobot.js`](https://github.com/Hypfer/Valetudo/blob/08162e53081682d56c9e1b053a2df6e579851f9e/backend/lib/robots/viomi/ViomiValetudoRobot.js),
+[`ViomiMapSegmentEditCapability.js`](https://github.com/Hypfer/Valetudo/blob/08162e53081682d56c9e1b053a2df6e579851f9e/backend/lib/robots/viomi/capabilities/ViomiMapSegmentEditCapability.js),
+[`ThreeIRobotixMapParser.js`](https://github.com/Hypfer/Valetudo/blob/08162e53081682d56c9e1b053a2df6e579851f9e/backend/lib/robots/3irobotix/ThreeIRobotixMapParser.js).
+
+The new **read-only** `arm_room_parser_phases.py` report can now
+identify *direct* conditional/unconditional A32 B instructions whose
+targets cross from the shared scalar phase into `pointArr` or
+`roomArr`, or between the two array spans. A directly adjacent
+unconditional immediate comparison is attached only as candidate
+local branch evidence. Each route explicitly reports
+`type_value_proven_as_branch_operand=false` and
+`branch_reachability_verified=false`. Truncated branch/compare
+arrays make completeness false; no route is accepted as semantic proof.
+
+`probe_stock_room_pic.py` exposes a bounded, privacy-safe summary.
+Synthetic ARM ELF tests and the normal CI cover the implementation.
+**The new phase-route inspector has not been run on the stored
+authentic RobotApp ELF in this iteration.** The previous safe HA
+bridge attempt for the earlier phase tracer was rejected; no bypass
+or robot RPC is attempted here.
+
+Remaining gates: original ELF phase-route run under an approved
+read-only execution path, authentic `type` register/stack dataflow,
+native vs 3i vendor-map identity, and same-map coordinate registration.
+Until then, `firmware_map_write_authorized=false`.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
