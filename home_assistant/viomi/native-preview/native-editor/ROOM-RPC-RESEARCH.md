@@ -578,6 +578,8 @@ block header). It accepts only the 3i status/image *prefix*:
 - It requires the caller's SHA-256 of the entire compressed source,
   at most 16 MiB compressed and at most 32 MiB inflated, a complete
   zlib stream, no appended compressed bytes, and no decompression overflow.
+  It retains a separate private SHA-256 of the inflated bytes for
+  reproducible source-to-block auditing.
 - It requires 16-bit flags containing status bit 1 and image bit 2,
   a positive upload `uniqueMapId` at offset 4 and its repeated
   little-endian bytes at the first image-block boundary after the known
@@ -593,7 +595,10 @@ block header). It accepts only the 3i status/image *prefix*:
 
 Tests reject malformed flags, changed source bytes, incorrect block
 starts, truncated payloads, zlib trailing garbage, oversize expansion,
-fabricated evidence flags and stale checksums. The public summary
+fabricated evidence flags and stale checksums. Public summary generation
+revalidates manifest flag/size relations and all three private SHA formats;
+it does not simply trust deserialized data or turn any diagnostic into
+room-edit permission. The public summary
 omits raw bytes, map IDs, geometry and SHA values. It cannot emit
 an `arrange_room` command, edit an image or change the device.
 
