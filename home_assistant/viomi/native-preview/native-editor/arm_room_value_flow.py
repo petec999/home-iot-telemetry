@@ -11,7 +11,8 @@ confirmed key (or a small fixed bound), and records:
 * direct A32 BL targets (possible value conversion and array handlers);
 * A32 CMP/TST/CMN/TEQ immediate values;
 * A32 conditional/unconditional B target code addresses;
-* whether an immediate comparison and branch form a local branch pair.
+* whether an immediate comparison is DIRECTLY followed by a conditional
+  branch. Nonadjacent pairs can be invalidated by intervening flag writes.
 
 It explicitly does NOT infer JSON value TYPES from a BL address, or split
 semantics from type==0/1 without tracing the state machine and persistence.
@@ -139,18 +140,21 @@ def window(elf:ELF32ARM,start:int,end:int,accessor_target:int):
                 "register":move["register"],
                 "immediate":move["immediate"],
             })
+    # Only an immediately adjacent B<cond> can be tied to the flags of
+    # the recognized compare without decoding intervening instructions.
+    # Restrict to unconditional comparisons; IT/predicated sequences require
+    # full instruction and CFG analysis. This remains a *candidate* only.
+    by_branch={b["relative_instruction"]:b for b in branches}
     compare_pairs=[]
     for comp in comparisons:
-        for branch in branches:
-            distance=branch["relative_instruction"]-comp["relative_instruction"]
-            if 1<=distance<=3 and branch["condition"]!="AL":
-                compare_pairs.append({
-                    "comparator":comp["operator"],
-                    "constant":comp["immediate"],
-                    "branch_condition":branch["condition"],
-                    "branch_offset_from_compare_words":distance,
-                })
-                break
+        branch=by_branch.get(comp["relative_instruction"]+1)
+        if branch and comp["condition"]=="AL" and branch["condition"]!="AL":
+            compare_pairs.append({
+                "comparator":comp["operator"],
+                "constant":comp["immediate"],
+                "branch_condition":branch["condition"],
+                "branch_offset_from_compare_words":1,
+            })
     return {
         "window_instructions":(end-start)//4,
         "calls":calls_seen,
@@ -158,6 +162,8 @@ def window(elf:ELF32ARM,start:int,end:int,accessor_target:int):
         "immediate_enum_moves":moves,
         "branches":branches,
         "nearby_compare_branch_candidates":compare_pairs[:MAX_COMPARES],
+        "candidate_rule":"unconditional_compare_immediately_followed_by_conditional_B",
+        "full_register_dataflow_verified":False,
         "runtime_value_types_verified":False,
         "split_vs_merge_enum_confirmed":False,
     }
