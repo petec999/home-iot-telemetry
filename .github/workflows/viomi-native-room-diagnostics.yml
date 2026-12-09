@@ -29,6 +29,7 @@ jobs:
           python home_assistant/viomi/native-preview/private_named_preview.py --self-test
           python -m py_compile home_assistant/viomi/native-preview/export_native_masks.py
           python home_assistant/viomi/native-preview/export_native_masks.py --self-test
+          python -m py_compile home_assistant/viomi/native-preview/visual-editor/publish_parter_native_mask.py
           python -m py_compile home_assistant/viomi/native-preview/private_named_hook.py
           python -m py_compile home_assistant/viomi/native-preview/patch_private_backend.py
           python -m py_compile home_assistant/viomi/native-preview/install_private_named_preview.py
@@ -99,6 +100,7 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_register_visual_editor_resource.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_inspect_lovelace_viomi.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_plan_viomi_sidebar.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_publish_parter_native_mask.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_live_tracking_v4.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v3.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_native_decoder_roundtrip.py' -v
