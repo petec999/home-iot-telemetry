@@ -47,6 +47,7 @@ class UploadPrefixTests(unittest.TestCase):
         self.assertEqual(value.image_frame.width_pixels,20)
         self.assertEqual(value.image_frame.height_pixels,10)
         self.assertEqual(value.image_frame.pixel_size,5)
+        self.assertEqual(value.inflated_source_sha256,sha(synthetic_upload()))
         self.assertFalse(value.additional_blocks_present)
         self.assertFalse(value.firmware_map_write_authorized)
         result=probe.public_summary(value)
@@ -116,6 +117,14 @@ class UploadPrefixTests(unittest.TestCase):
             replace(original,actual_native_map_identity_verified=True),
             replace(original,actual_3i_mrpt_landmarks_verified=True),
             replace(original,image_block_sha256="c"*64),
+            replace(original,compressed_source_sha256="not-a-sha"),
+            replace(original,inflated_source_sha256="unknown"),
+            replace(original,map_flags=0),
+            replace(original,map_flags=3|4),
+            replace(original,uploaded_unique_map_id=0),
+            replace(original,image_header_map_id=123),
+            replace(original,image_block_length=42),
+            replace(original,decoded_length=42),
             replace(original,image_header_id_equals_upload_unique_id=True),
             replace(original,additional_blocks_undecoded=False),
             replace(original,image_frame=replace(
