@@ -897,3 +897,27 @@ No authentic reference-unit 3i upload or independently measured native
 landmark pairs have been obtained. No native room boundary or actual
 stock V8 pointArr contract is established by this result, and all
 hardware, persistence and navigation authority remains false.
+
+## 9 December — targeted rename research and readback guard
+
+The new `arm_room_rename_contract.py` independently correlates four
+dispatcher cases, uses the next set_newmap candidate entry as a bounded
+upper limit for rename_room, and inventories direct calls, shared
+arrange_room call targets and nearby small register constants. Classic
+ARM PLT entries are correlated with actual R_ARM_JUMP_SLOT relocations
+where available, not guessed from a function address. These observations
+are not proof of array element meanings, exact function boundaries or
+reachable runtime behavior. The static audit remains to be run against
+the pinned original firmware.
+
+`native_rename_guard.py` verifies supplied before/after native archive
+bytes for a name-only change. It requires the original map identity,
+byte-exact catalogue decoding, qualified map structures and the same
+native room/area binding before and after. Only the target room name,
+its active catalogue mirror, and optional exact matching name copies
+in cleaning-plan room records may change. Different plan-specific names,
+all other rooms, geometry, IDs, non-catalogue files and restrictions
+must remain unchanged. This is a conservative readback policy, NOT
+proof of the firmware's plan-name propagation semantics, persistence,
+or permission to write. Synthetic fixtures cover active and inactive
+maps, stale identity and unrelated mutations.
