@@ -267,6 +267,25 @@ dowodu poprawnego firmware write; nie wolno wysyłać RPC.
 
 Badania i źródła: [ROOM-RPC-RESEARCH.md](native-editor/ROOM-RPC-RESEARCH.md).
 
+## 09.12.2026 — faktyczny ARM xref audyt i jego naprawa
+
+Zatwierdzony read-only przebieg planu
+a909b4e5db184fb3bdf994d4a7283028 wykrył zapisany obraz stock
+firmware, ale oba binaria zwróciły unsupported_elf_shape i **żadne
+nie zostało rzeczywiście przeanalizowane** (elf_programs_inspected=0).
+Otrzymany returncode 0 był błędem raportowania. Nie należy go
+interpretować jako PASS analizy ARM lub dowód braku handlera.
+
+Narzędzie poprawiono: obsługa nagłówków stripped ELF32 bez sekcji,
+bezpieczne enum przyczyn odmowy, jawna klasa/architektura ELF
+i kod zakończenia 2, jeżeli liczba przeanalizowanych ELF nadal wynosi 0.
+Testy syntetyczne przeszły. Nowy, wyłącznie statyczny plan odczytu
+**przygotowany, niewykonany**:
+ee3a0ef3ba5a4bd28f4a9d1a9b05f558
+(approval EXECUTE:664dd96af0300943).
+Do uruchomienia wymaga osobnego zatwierdzenia właściciela.
+Nadal zero komend do robota i zero zmian jego map.
+
 ## Bramy jakościowe
 
 - [x] Odczyt i kwalifikacja podstawowych natywnych snapshotów.
