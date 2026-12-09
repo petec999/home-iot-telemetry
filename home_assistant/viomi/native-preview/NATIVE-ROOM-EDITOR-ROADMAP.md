@@ -343,6 +343,54 @@ i oddzielną zgodą na mutujące polecenie.
 
 Pełne ślady techniczne: [ROOM-RPC-RESEARCH.md](native-editor/ROOM-RPC-RESEARCH.md).
 
+## 09.12.2026 — uniwersalny podział: od narysowanej linii do natywnej granicy
+
+Dodano produkcyjnie izolowane, **OFFLINE / READ-ONLY** komponenty:
+arm_room_value_flow.py, arm_room_parser_phases.py,
+native_frame_registration.py oraz native_room_intent.py.
+Wszystkie podlegają jednostkowym i regresyjnym testom GitHub Actions.
+
+- Ostatni faktycznie przeprowadzony odczyt stock firmware:
+  b114720c1beb4011aa8858163dc3e885 — PASS.
+  W RobotApp pola scalar mapID/type/roomID/lang są odczytywane
+  we wspólnym fragmencie, a ścieżki pointArr i roomArr mają tę samą
+  początkową sekwencję BL do czterech helperów.
+  Nie dowiedziono semantyki typu 0/1 ani vendor mapID/coordinate frame.
+- arm_room_parser_phases.py kwalifikuje **oddzielne** bloki
+  scalar validation, pointArr i roomArr zamiast przypisywać
+  cały wspólny fragment błędnie do lang. Testy syntetyczne PASS.
+  Próba wykonania nowego skanera na rzeczywistym obrazie firmware
+  została **zablokowana przez kontrolę mostka**. Nie wykonano
+  obejścia; test rzeczywisty tego modułu pozostaje niewykonany.
+- native_frame_registration.py dopasowuje każdy nowy renderowany
+  obraz mapy do natywnej siatki MRPT tylko przy >=4 zgodnych,
+  źródłowo związanych punktach. Wspiera zmianę skali,
+  translację, obrót i odbicie. Odrzuca niezgodne punkty
+  kontrolne, zły SHA, deformację siatki i punkty poza mapą.
+  Samo dostarczenie świadków przez kod wywołujący NIE jest
+  dowodem ich autentycznego pochodzenia: wymagana osobna walidacja
+  rzeczywistego źródła par ekran/natywny anchor.
+- native_room_intent.py bierze dowolny wybrany native map ID i
+  native CCleanRoom, a następnie weryfikuje tożsamość
+  customer+scheme, CCleanRoom↔CAreaGeneration, native grid
+  i dwa oddzielne dopasowania końców narysowanej linii do
+  faktycznych kandydackich punktów granicznych tego pokoju.
+  Odrzuca rozbieżne mapy, inny pokój, granice i duplikaty.
+  Tworzy WYŁĄCZNIE PRYWATNĄ, NIEWYSYŁAJĄCĄ propozycję RPC
+  z nazwami mapID/roomID potwierdzonymi statycznie w V8.
+- Nie wykonano żadnej operacji nawigacji, sprzątania,
+  firmware, zmian /config ani zapisu/odczytu robotowych map
+  w ramach nowych narzędzi. Geometria użytkownika nie
+  została dodana do publicznego GitHub.
+
+**Następne bramki:** zweryfikować niezależnie pochodzenie
+renderowanych punktów kalibracyjnych i dokładną ramkę współrzędnych
+vendor pointArr; odtworzyć typy JSON i semantykę type; skorelować
+mapID z natywną aktualnie załadowaną mapą; dopiero potem
+opracować osobno zatwierdzany test sprzętowy z pełnym backupem
+i odczytem nowych native CCleanRoom/CAreaGeneration.
+Do tego czasu native_edit_supported pozostaje FALSE.
+
 ## Bramy jakościowe
 
 - [x] Odczyt i kwalifikacja podstawowych natywnych snapshotów.
