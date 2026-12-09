@@ -90,9 +90,9 @@ class CrossFrameTests(unittest.TestCase):
         for args in ((raw+b"x",idx,simulation,fitted),
                      (raw,idx,simulation,altered),
                      (raw,idx,replace(simulation,
-                         image_line_cells=cut._line((10,0),(10,9))),fitted),
+                         image_line_cells=cut._line((11,0),(11,9))),fitted),
                      (raw,idx,simulation,fit())):
-            with self.subTest(case=args is not None):
+            with self.subTest():
                 with self.assertRaises((ValueError,TypeError)):
                     cross.project_source_cut(*args)
         with self.assertRaises((ValueError,TypeError)):
