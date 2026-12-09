@@ -453,6 +453,57 @@ privately stored stock RobotApp ELF in this work session. The earlier
 HA bridge policy refusal remains in force. No execution workaround is
 attempted, and no robot action or native-map change is authorized.
 
+## 09.12.2026 — separate 3iRobotix/Valetudo frame reference, no V8 wire permission
+
+Added two strictly offline synthetic modules:
+`threeirobotix_frame_reference.py` and
+`test_threeirobotix_frame_reference.py`. The conversion copies the
+**reference math**, not the firmware contract, from the pinned public
+Valetudo `ThreeIRobotixMapParser.js` at commit
+[`08162e5`](https://github.com/Hypfer/Valetudo/blob/08162e53081682d56c9e1b053a2df6e579851f9e/backend/lib/robots/3irobotix/ThreeIRobotixMapParser.js).
+For its own uploaded 3i map (not MRPT or an HA screenshot), if `W,H`
+are image dimensions, `P` is Valetudo's map pixel size, and `X,Y` its
+map coordinates, this public reference calculates:
+
+```text
+reference_x = X / 100 - (W / 2) * P / 100
+reference_y = (H * P - Y) / 100 - (W / 2) * P / 100
+```
+
+The **horizontal half-width** appears in both expressions, even for
+non-square maps. This is how the reviewed upstream function is written;
+it is not independently established as a stock V8 conversion rule.
+
+The new offline module accepts a SHA-bound 3i image frame including
+the *observed* uploaded-map vendor ID and bounded image points.
+It includes reverse conversion and negative tests for stale image
+SHA, mismatched dimensions, impossible scale, nonfinite/out-of-bounds
+points, fake proof flags and too-short lines. It outputs *only private
+reference geometry*, never `arrange_room` or a serializable RPC payload.
+Public summaries omit source IDs, actual map coordinates and map IDs.
+
+### Four independent coordinate identities
+
+| Space | Actual source | Known conversion / restriction |
+| --- | --- | --- |
+| HA canvas / image pixels | Card render, crop/zoom | UI only; cannot be used directly for `pointArr` |
+| Native MRPT grid cells | `carto_slam.data` / `scheme_data.info` | Read-only native occupancy grid; tied to native scheme SHA |
+| Native MRPT metric POSE | `CCleanRoom` / `CAreaGeneration` | Can define candidate native boundary; **not proven 3i wire frame** |
+| 3iRobotix uploaded-map coordinates | 3i map header + Valetudo `vendorMapId` | Public reference formula above, NOT established stock V8 RPC |
+
+The existing `native_split_rpc_preview.py` still constructs an
+**inert shape sample** from native MRPT metric points; its public report
+now explicitly records that those coordinates and the native customer
+map ID have **not** been proven equivalent to a vendor `pointArr`
+frame or 3i uploaded-map ID. Synthetic tests reject spoofed metadata.
+
+Required next evidence: one source-verified 3i image snapshot from the
+reference robot, consistent landmarks separately identified in both
+the 3i and immutable native MRPT maps, evidence for the 3i
+`uniqueMapId`↔native map relationship, and V8 parser semantics.
+There is no reason to guess a frame based on similarly shaped maps.
+**No robot RPC or native map file was altered or authorized.**
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
