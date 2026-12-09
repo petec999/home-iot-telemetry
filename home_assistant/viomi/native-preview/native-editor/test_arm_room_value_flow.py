@@ -99,32 +99,37 @@ class StaticJsonValueFlowTest(unittest.TestCase):
         self.assertEqual(report["robot_commands"],0)
 
     def test_nonadjacent_and_predicated_comparisons_not_associated(self):
-        # The old scanner associated a CMP and BNE with an unrelated
-        # instruction in between, potentially obscuring a flag clobber.
+        # Exercise the bounded decoder directly. Changing instructions near
+        # type in the whole ELF would overwrite the next verified JSON key.
         for variant in ("intervening_cmp","intervening_bl",
                         "predicated_cmp"):
             blob=bytearray(fixture_with_value_branches())
             offset=lambda va:0x100+(va-0x1000)
             if variant=="intervening_cmp":
-                struct.pack_into("<I",blob,offset(0x1194),cmp_imm(5,1))
-                struct.pack_into("<I",blob,offset(0x1198),
-                                 branch(0x1198,0x11e0,1))
+                struct.pack_into("<I",blob,offset(0x11f0),cmp_imm(4,0))
+                struct.pack_into("<I",blob,offset(0x11f4),cmp_imm(5,1))
+                struct.pack_into("<I",blob,offset(0x11f8),
+                                 branch(0x11f8,0x1208,1))
             elif variant=="intervening_bl":
-                struct.pack_into("<I",blob,offset(0x1194),
-                                 bl(0x1194,0x1138))
-                struct.pack_into("<I",blob,offset(0x1198),
-                                 branch(0x1198,0x11e0,1))
+                struct.pack_into("<I",blob,offset(0x11f0),cmp_imm(4,0))
+                struct.pack_into("<I",blob,offset(0x11f4),
+                                 bl(0x11f4,0x1138))
+                struct.pack_into("<I",blob,offset(0x11f8),
+                                 branch(0x11f8,0x1208,1))
             else:
-                struct.pack_into("<I",blob,offset(0x1190),
+                struct.pack_into("<I",blob,offset(0x11f0),
                                  cmp_imm(4,0,condition=0))
-            report=flow.analyze(ELF32ARM(bytes(blob)))
-            candidates=report["json_field_evidence"]["type"][
-                "nearby_compare_branch_candidates"]
+                struct.pack_into("<I",blob,offset(0x11f4),
+                                 branch(0x11f4,0x1208,1))
+                struct.pack_into("<I",blob,offset(0x11f8),mov_imm(6,1))
+            report=flow.window(ELF32ARM(bytes(blob)),0x11f0,0x1200,0x1130)
+            candidates=report["nearby_compare_branch_candidates"]
             if variant=="intervening_cmp":
                 self.assertNotIn(0,[c["constant"] for c in candidates])
+                self.assertIn(1,[c["constant"] for c in candidates])
             else:
                 self.assertEqual(candidates,[])
-            self.assertFalse(report["type_0_or_1_meaning_verified"])
+            self.assertFalse(report["split_vs_merge_enum_confirmed"])
 
     def test_absence_of_comparisons_is_not_support_for_enum(self):
         elf=ELF32ARM(spaced_json_access_fixture())
