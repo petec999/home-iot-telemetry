@@ -423,6 +423,36 @@ read-only execution path, authentic `type` register/stack dataflow,
 native vs 3i vendor-map identity, and same-map coordinate registration.
 Until then, `firmware_map_write_authorized=false`.
 
+## 09.12.2026 — strict A32 type-return provenance (code and CI only)
+
+`arm_room_type_trace.py` now performs a deliberately narrow **single-path
+ARM32 static dataflow scan** after the independently qualified `type`
+JSON-key accessor. It marks `r0` as a hypothetical ABI return source and
+tracks it only through *recognized* unconditional MOV/MOVW/MOVT, direct BL,
+simple SP-relative STR/LDR and immediate CMP followed by conditional B.
+It accounts for caller-saved register clobbering at BL and stops on
+unknown instructions, indirect calls and any B control-flow fork.
+
+The tool returns candidate compare operands, the exact reason/offset
+when tracing stops, and explicit false flags for numeric type identity,
+control-flow reachability, actual split/join semantics and device writes.
+A syntactically traceable comparison is **not proof** that the value is
+the parsed integer `type`: the common JSON lookup might return a handle;
+stack aliasing, callee memory effects and untraced paths remain unknown.
+
+`probe_stock_room_pic.py` includes the new read-only evidence block.
+Dedicated synthetic ELF tests exercise r0-to-r4, saved stack slots,
+clobbers, early branches, unsupported opcodes, and malformed native keys.
+The GitHub workflow includes this new suite and a read-only probe
+integration test; no original firmware, private maps, credentials or room
+geometry were committed.
+
+**Execution distinction:** the source and synthetic tests are suitable
+for CI, but the new tracer has NOT been executed on the authentic,
+privately stored stock RobotApp ELF in this work session. The earlier
+HA bridge policy refusal remains in force. No execution workaround is
+attempted, and no robot action or native-map change is authorized.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
