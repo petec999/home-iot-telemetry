@@ -468,7 +468,15 @@ class ViomiVisualEditor extends HTMLElement {
         sumX+=i%mask.w;sumY+=Math.floor(i/mask.w);count++;
       }
       if(count){
-        const x=sumX/count,y=sumY/count;
+        // The centroid of a concave kitchen can be in a wall; choose an
+        // actual interior pixel nearest to it instead.
+        const cx=sumX/count,cy=sumY/count;
+        let x=cx,y=cy,best=Infinity;
+        for(let i=0;i<split.owner.length;i++)if(split.owner[i]===2){
+          const px=i%mask.w,py=Math.floor(i/mask.w);
+          const d=(px-cx)**2+(py-cy)**2;
+          if(d<best){best=d;x=px;y=py;}
+        }
         ctx.font="bold 22px sans-serif";ctx.textAlign="center";
         ctx.lineWidth=5;ctx.strokeStyle="white";ctx.fillStyle="#151515";
         ctx.strokeText(doc.right_name,x,y);ctx.fillText(doc.right_name,x,y);
