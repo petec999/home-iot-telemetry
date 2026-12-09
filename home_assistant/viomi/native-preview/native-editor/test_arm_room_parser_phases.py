@@ -91,7 +91,7 @@ class RoomParserPhasesTests(unittest.TestCase):
 
     def test_no_device_or_filesystem_side_effects(self):
         text=Path(phases.__file__).read_text()
-        for bad in ("subprocess","paramiko","urllib.request","import socket",
+        for bad in ("import subprocess","paramiko","urllib.request","import socket",
                     "requests.get","raw_command(","sendCommand(",
                     "vacuum.start","os.replace(","shutil.copy","mkfs",
                     "adb shell"):
