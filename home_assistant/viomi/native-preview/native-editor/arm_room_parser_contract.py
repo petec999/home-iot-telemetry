@@ -121,6 +121,10 @@ def _range_keys(elf,lo,hi,keys):
                 for name in target_names.get(ptr,()):
                     if len(found[name])<MAX_KEYS_PER_KIND:
                         found[name].append(site)
+                # The FIRST MOVT for this register consumes this MOVW.
+                # A later MOVT belongs to another instruction pair and
+                # cannot be counted again as a reference by this site.
+                break
     return dict(found)
 
 
