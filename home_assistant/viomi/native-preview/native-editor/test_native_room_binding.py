@@ -107,7 +107,7 @@ class BindingTest(unittest.TestCase):
             replace(original,two_fields_raw=u("2I",1,22)),
             replace(original,two_fields_raw=u("2I",0,11)),
             replace(original,anchor_pose=pose(.7,.5)),
-            replace(original,pose_groups=((pose(.4,.4),),(),())),
+            replace(original,pose_groups=((pose(.3,.3),),(),())),
             replace(original,packed_cells=u("hhb",3,3,1)),
             replace(original,packed_cells=b""),
         ]
