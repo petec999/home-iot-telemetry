@@ -921,3 +921,35 @@ must remain unchanged. This is a conservative readback policy, NOT
 proof of the firmware's plan-name propagation semantics, persistence,
 or permission to write. Synthetic fixtures cover active and inactive
 maps, stale identity and unrelated mutations.
+
+## 9 December — original stock V8 rename parser audit completed
+
+The individually approved, SHA-verified offline audit of the saved
+official 3.5.3_0017 firmware completed with returncode 0. No firmware
+execution or robot access occurred.
+
+The independently matched dispatcher candidates bound rename_room at
+0x38b810 and the next set_newmap entry at 0x38bc94 (1156-byte
+candidate interval, not a proven exact function extent). Forty call
+sites were found without truncation. No whitelisted named room-edit
+key references occurred in this interval. At offsets +0x24 and +0x3c
+there are direct BL calls to 0x245690, the previously observed
+arrange_room common key-accessor candidate. At +0x50 and +0x64,
+direct calls to 0x245628 have nearby unconditional MOV r1,#0 and
+MOV r1,#1 respectively. This helper is called five times in the
+interval. At +0x90 a call to 0x1f4364 has a nearby r1=2, which
+must not be conflated with an array-index call to 0x245628.
+No usable jump-slot import relocation evidence was available.
+
+These findings are consistent with a positional array parser but
+do not establish the argument container, complete array length,
+index-to-field mapping, numeric/string value types, or reachable
+runtime behavior. The interval may contain adjacent compiler code.
+The next targeted static task is to inspect the shared 0x245628
+helper and trace its returned values into the rename-specific
+calls, particularly 0x38d180, without inferring semantics from
+addresses alone. The stock V8 RPC, map ID equivalence, name
+propagation and persistence remain unqualified. The separate
+native rename readback guard and all device write interlocks remain
+unchanged. No private room data, map files or HA configuration
+were changed or exported.
