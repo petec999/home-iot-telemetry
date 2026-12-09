@@ -190,7 +190,7 @@ def public_summary(value:PrivateRasterEvidence)->dict:
     name_ids=set(value.name_table_segment_ids)
     return {
         "format":"viomi-3irobotix-segment-raster-reference-v1",
-        "pixel_count":value.width_pixels*value.height_pixels,
+        "all_source_pixels_accounted_for":True,
         "raster_segment_count":len(value.segment_records),
         "segment_name_table_count":len(name_ids),
         "raster_segments_with_name_record_count":
@@ -199,8 +199,8 @@ def public_summary(value:PrivateRasterEvidence)->dict:
             len(named_raster_ids-name_ids),
         "name_records_without_raster_pixels_count":
             len(name_ids-named_raster_ids),
-        "active_flagged_segment_pixel_count":
-            sum(r.active_pixel_count for r in value.segment_records),
+        "source_valetudo_active_flag_observed":
+            any(r.active_pixel_count>0 for r in value.segment_records),
         "source_valetudo_pixel_interpretation_only":True,
         "stock_v8_room_raster_semantics_verified":False,
         "native_mrpt_room_identity_verified":False,
