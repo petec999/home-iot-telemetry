@@ -1108,3 +1108,58 @@ analysis independently rechecks both dispatch targets, records the
 bounded 0x21d780..0x21d9e8 span and four additional fixed helper/branch
 windows. These are not verified complete functions or an executed
 control-flow trace. Real factory data analysis is still pending.
+
+## 9 December — corrected two-component storage search completed
+
+The individually approved, SHA-verified offline job completed with
+returncode 0. Both RobotApp and everest-server were inspected across
+all file-backed PT_LOAD segments, including RX. The original source
+image was reverified at completion. No firmware execution, native
+map writes, robot commands or HA configuration changes occurred.
+
+RobotApp contained one occurrence each of carto_slam.data and
+resume_data.info, with candidate MOVW/MOVT sites at 0x2102a0 and
+0x210308. It contained none of the six tested native class-name
+fragments, customer_map_list_path or scheme_data.info.
+
+In contrast, everest-server contained:
+
+| Fixed fragment | Raw hits | Candidate A32 MOVW/MOVT sites |
+|---|---:|---|
+| CCustomerMapList | 53 | 0x2b6d28, 0x2b6e94 |
+| CCustomerPlan | 47 | 0x2b6048, 0x2b61b4 |
+| CCleanRoom | 38 | 0x2b6380, 0x2b64ec |
+| CRoomCleanPlan | 43 | 0x2b66b8, 0x2b6824 |
+| CSchemeData | 39 | 0x2e979c, 0x2e97d8, 0x2e982c, 0x606910, 0x606a30, 0x606a88 |
+| CAreaGeneration | >=64 (cap reached) | none in bounded enclosing-string scan |
+| customer_map_list_path | 1 | 0x24cf40 |
+| scheme_data.info | 3 | 0x24eba0, 0x255b54 |
+| carto_slam.data | 2 | 0x22795c, 0x227dc4, 0x32c598, 0x4e28e8, 0x4e43f8, 0x4e4508 |
+| resume_data.info | 1 | 0x227a48, 0x334718, 0x335c80 |
+
+All listed fragment hits occurred in RX. These are string hits and
+candidate address constructions, not established function calls or
+proven file-write operations. The contrast is strong evidence for
+prioritizing everest-server in native catalogue/serialization
+research instead of continuing to search RobotApp alone.
+
+The RobotApp 0x21d780..0x21d9e8 bounded handler span includes nested
+iteration, per-record helper calls and cleanup paths, and an ARM return
+candidate at 0x21d9e4. Its calls include 0x250748, 0x25056c and
+0x2221d0; these are not independently identified as map mutations.
+The second branch's shared block at 0x225f78 is MOV r0,r3 followed by
+stack restoration and return at 0x225f80, consistent with returning
+the mapped constant 0x1ce rather than performing a map write there.
+Adjacent functions beyond that return are excluded from this conclusion.
+The envelope helper at 0x1f9804 ends at return 0x1f9848 and clears a
+field at +0x18 after optional cleanup; its later neighboring function
+must not be treated as part of the same entry.
+
+Next prioritize everest-server: independently qualify the known
+catalogue and scheme string reference sites, inspect relevant
+defined-symbol and RTTI evidence (fixed class names only), and
+correlate its command/message dispatch with the verified RobotApp
+request. The component containing the relevant literals is now
+located; actual write call flow, map/room identity, accepted request
+semantics and persistence are still unverified. All write/navigation
+interlocks remain false.
