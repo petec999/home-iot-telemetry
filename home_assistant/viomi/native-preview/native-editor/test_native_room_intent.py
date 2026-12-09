@@ -81,6 +81,17 @@ class NativeRoomIntentTest(unittest.TestCase):
             intent.preview(files,self.mrpt,forged,111,10,
                            (5.0,5.0),(25.0,-5.0),identity)
 
+    def test_inconsistent_calibration_metadata_refused_by_intent(self):
+        files,identity,registration=self.fixture()
+        for forged in (replace(registration,witness_count=3),
+                       replace(registration,held_out_count=99),
+                       replace(registration,max_error_cells=float("nan")),
+                       replace(registration,scale_a=float("inf"))):
+            with self.subTest(forged=forged):
+                with self.assertRaises((ValueError,TypeError)):
+                    intent.preview(files,self.mrpt,forged,111,10,
+                                   (5.,5.),(25.,-5.),identity)
+
     def test_ambiguous_duplicate_native_boundary_pose_refused(self):
         files,identity,registration=self.fixture()
         blob=files["log/scheme_data.info111"]
