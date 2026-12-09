@@ -40,7 +40,11 @@ def sha(data):
 
 
 def main():
-    source = Path(__file__).resolve().with_name("export_native_masks.py")
+    # The bridge stages approved Python companions next to the entry point;
+    # GitHub keeps this entry in visual-editor/ and the exporter one level up.
+    # Both locations still require exactly the same pinned SHA-256.
+    nearby = Path(__file__).resolve().with_name("export_native_masks.py")
+    source = nearby if nearby.is_file() else nearby.parent.parent/"export_native_masks.py"
     require(source.is_file() and not source.is_symlink() and
             source.stat().st_nlink == 1 and
             sha(source.read_bytes()) == EXPORT_SHA,
