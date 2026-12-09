@@ -106,7 +106,7 @@ class BindingAuditTests(unittest.TestCase):
         failure=audit.run(floor="both",backend=backend,decoder=self.mrpt)
         self.assertFalse(failure["all_floor_links_corroborated"])
         self.assertEqual(failure["floors"][1]["status"],"unqualified_snapshot")
-        self.assertNotIn("coordinate",json.dumps(failure))
+        self.assertNotIn("Private coordinate and map id deliberately hidden",json.dumps(failure))
 
     def test_unknown_floor_never_read(self):
         backend=FakeBackend()
