@@ -102,6 +102,8 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_inspect_lovelace_viomi.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_plan_viomi_sidebar.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_publish_parter_native_mask.py' -v
+          python -m py_compile home_assistant/viomi/native-preview/visual-editor/private_native_split_store.py
+          python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_private_native_split_store.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_live_tracking_v4.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v3.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_native_decoder_roundtrip.py' -v
