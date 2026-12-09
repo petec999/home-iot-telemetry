@@ -106,11 +106,12 @@ async function runtime(){
     customElements:{get:k=>registry[k],define:(k,v)=>registry[k]=v},
     document:{},
     location:{origin:"http://ha.test"},
-    URL,Blob,console
+    URL,Blob,console,atob
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname,"visual_editor_engine.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"native_k_split.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"native_plan_media.js"),"utf8"),context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"dual_split_viewer.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"visual_editor_ui.js"),"utf8"),context);
   const cls=registry["viomi-visual-editor"];
   assert.equal(typeof cls,"function");
@@ -153,5 +154,39 @@ async function runtime(){
   v._attempted=false;v.hass={};
   assert.equal(loadCalls,1);
   console.log("PASS failed loads require an explicit retry, not each HA update");
+  const elements={"dual-grid":{hidden:true},"dual-file":{value:""},"dual-status":{textContent:""}};
+  let draws=0;
+  for(const name of ["dual-native","dual-cloud"]){
+    elements[name]={width:1,height:1,getContext:()=>({
+      createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+      putImageData:()=>{draws++;}
+    })};
+  }
+  v.$=key=>elements[key];
+  const cells=Uint8Array.from([...Array(8).fill(1),...Array(8).fill(2),...Array(5).fill(3),0,0,0]);
+  const image={width:6,height:4,sha256:E.sha256(cells),cells_base64:Buffer.from(cells).toString("base64")};
+  const doc={format:"viomi-private-dual-mask-display-v1",preview_only:true,navigation_authorized:false,
+    firmware_map_write_authorized:false,source_fingerprints:Array(4).fill(HEX),native:image,cloud:image};
+  const json=JSON.stringify(doc);
+  await v.importDual({size:json.length,text:async()=>json});
+  assert.equal(draws,2);
+  assert.equal(elements["dual-grid"].hidden,false);
+  assert.equal(fetches,1,"Local import must never fetch data");
+  v.clearDual();
+  assert.equal(elements["dual-grid"].hidden,true);
+  assert.equal(elements["dual-native"].width,1);
+  const tampered=JSON.stringify({...doc,navigation_authorized:true});
+  await v.importDual({size:tampered.length,text:async()=>tampered});
+  assert.equal(elements["dual-grid"].hidden,true);
+  assert.equal(draws,2);
+  let resolve;
+  const slow=new Promise(r=>resolve=r);
+  const importPending=v.importDual({size:json.length,text:()=>slow});
+  v.clearDual();
+  resolve(json);
+  await importPending;
+  assert.equal(elements["dual-grid"].hidden,true);
+  assert.equal(draws,2);
+  console.log("PASS private dual-mask import, clear, stale async read and no network");
 }
-runtime().then(()=>console.log("TOTAL",count+2,"visual-only editor tests passed")).catch(e=>{console.error(e);process.exitCode=1;});
+runtime().then(()=>console.log("TOTAL",count+3,"visual-only editor tests passed")).catch(e=>{console.error(e);process.exitCode=1;});
