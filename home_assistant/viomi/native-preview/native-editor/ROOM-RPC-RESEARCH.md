@@ -537,6 +537,35 @@ same-session, source-verified* 3i map image/header and independent
 landmarks for the exact native map checkpoint, while keeping native
 Floor Control locked until map identity is independently verified.
 
+## 09.12.2026 — isolated 3i image block header reader (inert)
+
+`threeirobotix_frame_reference.frame_from_image_block()` adds a
+**read-only bytes-in / metadata-out** reader for an already isolated
+3i uploaded-map *image block* (NOT the entire zlib-compressed upload).
+
+The public Valetudo `PARSE_IMAGE_BLOCK_HEADER()` code supplies the
+40-byte binary layout: a map ID field at offset 4, `valid` at 8,
+unsigned width/height at 12/16, floating min/max bounds at 20–32,
+and floating resolution at 36. Pixel bytes follow at offset 40.
+The new reader requires an expected SHA-256 of the entire private
+image block, byte-exact `40 + width×height` length, bounded sizes,
+finite bounds, positive resolution, and positive image-block map ID.
+It reproduces the public JS positive `Math.round(resolution*100)`
+when computing the Valetudo image pixel-size reference.
+
+The `valid` field has no proven meaning for stock V8 room edits.
+The image block's map ID is NOT automatically the upload's
+`uniqueMapId`, Valetudo `vendorMapId`, or the native customer-map ID.
+The returned metadata still requires independent capture and
+identity/landmark provenance qualification. Tests use synthetic image
+blocks only and reject stale/changed bytes, malformed headers, wrong
+dimensions and invalid resolution. **No private image bytes are
+persisted or displayed by the module.**
+
+This improves readiness for a future *authorized read-only*
+3i-map capture; it does not claim that such a real capture has
+occurred, nor does it permit firmware writes or `arrange_room`.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
