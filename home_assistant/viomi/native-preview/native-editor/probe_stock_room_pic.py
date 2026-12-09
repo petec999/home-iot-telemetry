@@ -139,11 +139,22 @@ def inspect_bytes(data:bytes,role:str):
                    phase_report["point_and_room_arrays_common_initial_call_count"],
                 "shared_point_room_call_targets":
                    phase_report["point_and_room_arrays_common_initial_call_targets"],
+                "array_call_trace_comparison_complete":
+                   phase_report["array_call_trace_comparison_complete"],
+                "candidate_cross_phase_branches":
+                   phase_report["direct_cross_phase_branch_candidates"][:24],
+                "cross_phase_branch_candidate_scan_complete":
+                   phase_report["cross_phase_branch_candidate_scan_complete"],
+                "type_value_to_route_dataflow_verified":False,
                 "scalar_and_array_phase_summaries":{
                     name:{
                         "start":phase["start_from_parser"],
                         "end":phase["end_from_parser"],
                         "direct_call_count_capped":phase["direct_call_count_capped"],
+                        "direct_call_count_total":phase["direct_call_count_total"],
+                        "direct_calls_truncated":phase["direct_calls_truncated"],
+                        "compares_truncated":phase["compares_truncated"],
+                        "branches_truncated":phase["branches_truncated"],
                         "first_direct_call_targets":phase["direct_call_targets"][:12],
                         "immediate_comparisons":
                            phase["immediate_comparisons"][:12],
