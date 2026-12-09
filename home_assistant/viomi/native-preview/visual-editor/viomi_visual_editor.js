@@ -847,6 +847,9 @@ class ViomiVisualEditor extends HTMLElement {
   }
   cancelNative(){
     const floor=this._floor;
+    if(!this._ready||!this._data.floors?.[floor]){
+      this.nativeStatus("Najpierw wczytaj mapę",true);return;
+    }
     this._nativePlans[floor]=null;this._nativePreview[floor]=null;
     this._nativeCut=[];this._tool="select";
     localStorage.removeItem(this.nativeKey(floor));
