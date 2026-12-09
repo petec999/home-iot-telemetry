@@ -30,6 +30,8 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/export_native_masks.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/customer_map_codec.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/native_map_catalogue.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_frame_registration.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_frame_registration.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/native_room_binding.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/probe_stock_room_rpc.py
           python -m py_compile home_assistant/viomi/native-preview/native-editor/trace_stock_room_dispatch.py
@@ -178,6 +180,7 @@ jobs:
           echo 'ffc26d41902164a9f82d713d990aa61273b67dc8bef82cad11bfb80bc02464b4  /tmp/viomi-native-mrpt-pinned.py' | sha256sum -c -
           python /tmp/viomi-native-mrpt-pinned.py --self-test
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_map_catalogue.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_frame_registration.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_binding.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_probe_stock_room_rpc.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_trace_stock_room_dispatch.py' -v
