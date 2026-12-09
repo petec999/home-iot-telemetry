@@ -504,6 +504,39 @@ the 3i and immutable native MRPT maps, evidence for the 3i
 There is no reason to guess a frame based on similarly shaped maps.
 **No robot RPC or native map file was altered or authorized.**
 
+## 09.12.2026 — double-source 3i ↔ MRPT geometric fit candidate
+
+Added `native_3i_cross_frame.py` and
+`test_native_3i_cross_frame.py`, both **strictly offline**.
+
+The module keeps the 3i uploaded-map image SHA and the native MRPT map
+SHA **separate**. A set of >=4 pairwise distinct, non-collinear landmark
+pairs must each reference both expected source identities. It fits
+`3i image units → native MRPT grid cells` with uniform scale and
+translation, optional rotation/reflection, and independent residual
+checks. A tested inverse permits a *private, reference-only* line
+expressed in the 3i uploaded-image coordinate system; that line then
+passes through the pinned Valetudo reference transform above.
+
+Test cases cover rectangular images, normal and vertically mirrored
+geometry, wrong snapshot hashes, repeated or inconsistent landmarks,
+out-of-bounds endpoints, and forged authority flags.
+
+**Very important:** the geometric fit tests only numerical agreement
+of input pairs. It CANNOT authenticate that the supplied landmarks
+were collected independently from a real uploaded 3i snapshot and
+a byte-verified native MRPT checkpoint. All such provenance flags
+remain FALSE. It does NOT prove that the 3i vendor ID is the same
+as the native customer ID, nor does it prove the stock V8 `pointArr`
+contract or write/reload persistence. No robot command or firmware
+map changes are possible through the new module. Neither a plausible
+transform nor a visible room boundary can authorize `arrange_room`.
+
+The remaining practical evidence gate is to obtain a *read-only,
+same-session, source-verified* 3i map image/header and independent
+landmarks for the exact native map checkpoint, while keeping native
+Floor Control locked until map identity is independently verified.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
