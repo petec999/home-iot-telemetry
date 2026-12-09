@@ -76,6 +76,20 @@ class RoomParserPhasesTests(unittest.TestCase):
         self.assertTrue(report["shared_array_parsing_helpers_observed"])
         self.assertFalse(report["room_edit_firmware_supported"])
 
+    def test_capped_array_trace_must_not_claim_full_comparison(self):
+        original=phases.MAX_REPORT_CALLS
+        try:
+            phases.MAX_REPORT_CALLS=2
+            report=phases.analyze(ELF32ARM(fixture_phases(change_last=True)))
+            self.assertTrue(report["shared_array_parsing_helpers_observed"])
+            self.assertFalse(report["array_call_trace_comparison_complete"])
+            self.assertTrue(report["array_call_trace_prefix_only"])
+            self.assertTrue(report["phases"]["pointArr"]["direct_calls_truncated"])
+            self.assertGreater(report["phases"]["pointArr"]["direct_call_count_total"],2)
+            self.assertFalse(report["room_edit_firmware_supported"])
+        finally:
+            phases.MAX_REPORT_CALLS=original
+
     def test_invalid_key_layout_or_unknown_dispatch_refused(self):
         malformed=bytearray(fixture_phases())
         # Corrupt native roomArr key text, preserving original code shape.
