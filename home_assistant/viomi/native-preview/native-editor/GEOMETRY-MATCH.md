@@ -232,3 +232,20 @@ Next useful work: classify preview refusal reasons without exposing
 room IDs or geometry; then integrate source-bound private previews into
 the existing visual editor. Independently continue static verification
 of stock V8 type/pointArr semantics before any proposed native edit.
+
+## 9 December — fixed refusal codes for the dual-mask preview
+
+The preview retains its existing safety/geometry thresholds and does not
+change any of the historical eligibility rules. Refusals now distinguish
+invalid/diagonal lines, crossing another room, endpoints inside the
+selected mask, disconnected source regions, cut size, component counts,
+4/8-connectivity disagreement, too-small children, cross-source child
+overlap and threshold instability. Cloud and native failures have
+separate codes where meaningful. The new `public_refusal()` reports
+only whitelisted constant codes; arbitrary exception text is suppressed.
+
+These codes are the diagnostic/UI interface for a future generic
+historical preview. The current HA visual editor still uses the separate
+K11 candidate mask workflow; no UI deployment or firmware changes are
+made here. The next approved local audit will count rejection reasons
+and compare the old ten-line search with a wider, bounded search.

@@ -71,6 +71,39 @@ class DualPreviewTests(unittest.TestCase):
             with self.subTest(a=a,b=b),self.assertRaises(ValueError):
                 preview._preview(pair,18,a,b)
 
+    def test_fixed_refusal_categories_and_privacy(self):
+        blobs,decoder,sha=source()
+        pair=preview._prepare(*blobs,decoder,sha)
+        for rid,a,b,reason in (
+            (19,(9,0),(9,9),"room_not_eligible"),
+            (18,(9,0),(10,9),"non_axis_aligned"),
+            (18,(9,0),(9,10),"invalid_line"),
+            (18,(9,1),(9,9),"cloud_endpoint_inside"),
+            (18,(0,0),(0,9),"cloud_cut_size"),
+        ):
+            with self.subTest(reason=reason):
+                with self.assertRaises(preview.PreviewRefusal) as e:
+                    preview._preview(pair,rid,a,b)
+                report=preview.public_refusal(e.exception)
+                self.assertEqual(report["reason"],reason)
+                self.assertFalse(report["firmware_map_write_authorized"])
+                self.assertNotIn(sha[0],repr(report))
+        report=preview.public_refusal(ValueError("private string"))
+        self.assertEqual(report["reason"],"unqualified_input")
+        self.assertNotIn("private string",repr(report))
+
+    def test_disconnected_source_and_small_children_classified(self):
+        line=frozenset((9,y) for y in range(10))
+        room=frozenset((x,y) for x in range(2,18) for y in range(1,9))
+        # Isolated cloud pixel cannot be silently merged into a component.
+        for points,cut,ends,reason in (
+            (room|{(19,9)},line,((9,0),(9,9)),"cloud_disconnected_source"),
+            (room,frozenset((3,y) for y in range(10)),((3,0),(3,9)),"cloud_small_child"),
+        ):
+            with self.assertRaises(preview.PreviewRefusal) as e:
+                preview._split(points,cut,*ends,source="cloud")
+            self.assertEqual(e.exception.reason,reason)
+
     def test_non_target_region_crossing_refused(self):
         from dataclasses import replace
         blobs,decoder,sha=source()

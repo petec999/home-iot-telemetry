@@ -31,9 +31,31 @@ MIN_CHILD_FRACTION=.10
 MAX_CUT_FRACTION=.20
 
 
-def need(ok):
+REFUSAL_REASONS=frozenset((
+    "unqualified_input","invalid_line","non_axis_aligned",
+    "room_not_eligible","outside_cloud_frame","crosses_other_cloud_room",
+    "crosses_other_native_room","cloud_room_too_small","native_room_too_small",
+    "cloud_endpoint_inside","native_endpoint_inside",
+    "cloud_disconnected_source","native_disconnected_source",
+    "cloud_cut_size","native_cut_size","cloud_component_count",
+    "native_component_count","cloud_small_child","native_small_child",
+    "cloud_connectivity_disagrees","native_connectivity_disagrees",
+    "child_overlap","child_threshold_instability","component_limit",
+    "mask_integrity",
+))
+
+
+class PreviewRefusal(ValueError):
+    def __init__(self,reason):
+        if reason not in REFUSAL_REASONS:
+            reason="unqualified_input"
+        self.reason=reason
+        super().__init__(reason)
+
+
+def need(ok,reason="unqualified_input"):
     if not ok:
-        raise ValueError("Unqualified historical split preview")
+        raise PreviewRefusal(reason)
 
 
 @dataclass(frozen=True,slots=True,repr=False)
@@ -138,21 +160,22 @@ def _prepare(compressed,finished,catalog,scheme_blob,mrpt,expected):
 def _line(a,b,w,h):
     need(all(type(p) is tuple and len(p)==2 and
              all(type(n) is int for n in p) and 0<=p[0]<w and 0<=p[1]<h
-             for p in (a,b)))
-    need(a!=b and (a[0]==b[0] or a[1]==b[1]))
+             for p in (a,b)),"invalid_line")
+    need(a!=b,"invalid_line")
+    need(a[0]==b[0] or a[1]==b[1],"non_axis_aligned")
     if a[0]==b[0]:
         return frozenset((a[0],y) for y in range(min(a[1],b[1]),max(a[1],b[1])+1))
     return frozenset((x,a[1]) for x in range(min(a[0],b[0]),max(a[0],b[0])+1))
 
 
-def _components(points,eight=False):
+def _components(points,eight=False,*,overflow="component_limit"):
     remaining=set(points)
-    need(len(remaining)<=geometry.MAX_POINTS)
+    need(len(remaining)<=geometry.MAX_POINTS,"component_limit")
     groups=[]
     deltas=tuple((dx,dy) for dx in (-1,0,1) for dy in (-1,0,1)
                  if (dx or dy) and (eight or abs(dx)+abs(dy)==1))
     while remaining:
-        need(len(groups)<3)
+        need(len(groups)<3,overflow)
         seed=remaining.pop()
         pending=deque([seed])
         group={seed}
@@ -168,17 +191,22 @@ def _components(points,eight=False):
     return tuple(sorted(groups,key=min))
 
 
-def _split(mask,line,a,b):
-    need(len(mask)>=2*MIN_CHILD_CELLS+MIN_CUT_CELLS and
-         a not in mask and b not in mask and len(_components(mask))==1)
+def _split(mask,line,a,b,*,source="native"):
+    need(source in ("native","cloud"))
+    need(len(mask)>=2*MIN_CHILD_CELLS+MIN_CUT_CELLS,source+"_room_too_small")
+    need(a not in mask and b not in mask,source+"_endpoint_inside")
+    need(len(_components(mask,overflow=source+"_disconnected_source"))==1,
+         source+"_disconnected_source")
     removed=mask&line
-    need(MIN_CUT_CELLS<=len(removed)<=MAX_CUT_FRACTION*len(mask))
+    need(MIN_CUT_CELLS<=len(removed)<=MAX_CUT_FRACTION*len(mask),source+"_cut_size")
     retained=mask-removed
-    four=_components(retained)
-    eight=_components(retained,True)
-    need(len(four)==len(eight)==2 and four==eight and
-         min(map(len,four))>=max(MIN_CHILD_CELLS,math.ceil(MIN_CHILD_FRACTION*len(mask))))
-    need(sum(map(len,four))+len(removed)==len(mask))
+    four=_components(retained,overflow=source+"_component_count")
+    eight=_components(retained,True,overflow=source+"_component_count")
+    need(len(four)==len(eight)==2,source+"_component_count")
+    need(four==eight,source+"_connectivity_disagrees")
+    need(min(map(len,four))>=max(MIN_CHILD_CELLS,math.ceil(MIN_CHILD_FRACTION*len(mask))),
+         source+"_small_child")
+    need(sum(map(len,four))+len(removed)==len(mask),"mask_integrity")
     return four,removed
 
 
@@ -196,7 +224,7 @@ def _align_children(native,cloud):
                for n,a,b in zip(intersections,native,p)):
             ious=tuple(n/(len(a)+len(b)-n) for n,a,b in zip(intersections,native,p))
             candidates.append((p,ious))
-    need(len(candidates)==1)
+    need(len(candidates)==1,"child_overlap")
     return candidates[0]
 
 
@@ -213,22 +241,23 @@ def _mask_bytes(groups,removed,w,h,convert=None):
 def _preview(pair,native_room_id,a,b):
     need(type(pair) is _Pair and type(native_room_id) is int)
     cid=next((cid for rid,cid in pair.eligible if rid==native_room_id),None)
-    need(cid is not None)
+    need(cid is not None,"room_not_eligible")
     label=pair.native_ids.index(native_room_id)+1
     w,h=pair.width,pair.height
     cw,ch=pair.cloud_width,pair.cloud_height
     line=_line(a,b,w,h)
     for p in line:
         x,y=anchor._inverse(pair.fit,p)
-        need(0<=x<cw and 0<=y<ch)
+        need(0<=x<cw and 0<=y<ch,"outside_cloud_frame")
         v=pair.raw_cloud[y*cw+x]
         if 10<=v<=109:
-            need((v-50 if v>=60 else v)==cid)
-        need(all(mask[p[1]*w+p[0]] in (0,label) for mask in pair.native_masks))
+            need((v-50 if v>=60 else v)==cid,"crosses_other_cloud_room")
+        need(all(mask[p[1]*w+p[0]] in (0,label) for mask in pair.native_masks),
+             "crosses_other_native_room")
     cloud=frozenset(_forward(pair.fit,(i%cw,i//cw))
                     for i,v in enumerate(pair.raw_cloud)
                     if 10<=v<=109 and (v-50 if v>=60 else v)==cid)
-    cg,cr=_split(cloud,line,a,b)
+    cg,cr=_split(cloud,line,a,b,source="cloud")
     native_results=[]
     for mask in pair.native_masks:
         points=frozenset((i%w,i//w) for i,v in enumerate(mask) if v==label)
@@ -240,7 +269,7 @@ def _preview(pair,native_room_id,a,b):
         native_results.append((ng,nr,ious))
     weak,strong=native_results
     need(all(s<=m and len(s)/len(m)>=MIN_CHILD_STABILITY
-             for m,s in zip(weak[0],strong[0])))
+             for m,s in zip(weak[0],strong[0])),"child_threshold_instability")
     return PrivatePreview(pair.fingerprints,native_room_id,cid,(a,b),w,h,cw,ch,
         _mask_bytes(strong[0],strong[1],w,h),
         _mask_bytes(cg,cr,cw,ch,lambda p:anchor._inverse(pair.fit,p)),
@@ -252,6 +281,17 @@ def preview(compressed,finished,catalog,scheme,mrpt,*,expected_source_sha256,
     """Rebuild from exact original bytes; never load a persisted transform."""
     return _preview(_prepare(compressed,finished,catalog,scheme,mrpt,
                             expected_source_sha256),native_room_id,start,end)
+
+
+def public_refusal(error):
+    """Fixed vocabulary only; never exception text, coordinates or room IDs."""
+    reason=(error.reason if type(error) is PreviewRefusal else "unqualified_input")
+    if type(reason) is not str or reason not in REFUSAL_REASONS:
+        reason="unqualified_input"
+    return {"format":"viomi-historical-split-refusal-v1",
+            "status":"refused","reason":reason,
+            "firmware_map_write_authorized":False,
+            "navigation_authorized":False,"robot_commands":0}
 
 
 def public_summary(value):
