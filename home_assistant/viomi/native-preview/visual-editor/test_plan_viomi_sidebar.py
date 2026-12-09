@@ -107,8 +107,8 @@ class MenuPlanTests(unittest.TestCase):
             self.assertNotIn(keyword,ui)
         self.assertIn("image.salon_mi_robot_vacuum_mop_p_live_map",ui)
         self.assertIn("saved-pietro-named.png",ui)
-        self.assertIn("snapshot",str(plan["dashboard"]).lower() if False else
-                      "snapshot") # No actual map-selection state is imported.
+        self.assertIn("To kopie parteru i piętra",ui)
+        self.assertNotIn('"navigation_actions_allowed": true',ui)
 
     def test_no_runtime_integration_or_filesystem_writes(self):
         source=Path(p.__file__).read_text()
