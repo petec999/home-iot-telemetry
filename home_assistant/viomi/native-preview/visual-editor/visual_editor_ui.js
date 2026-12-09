@@ -21,6 +21,7 @@ const css=`
          color:inherit;background:var(--card-background-color,#fff);border-radius:8px}
   button.active{border:2px solid var(--primary-color,#1473e6)}
   button:disabled{opacity:.5;cursor:default}
+  button[hidden]{display:none}
   .layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:14px}
   @media(max-width:760px){.layout{grid-template-columns:1fr}}
   .imagebox{position:relative;max-width:100%;user-select:none;touch-action:pan-y;
@@ -51,6 +52,7 @@ const markup=`<style>${css}</style>
   <header><h3>Viomi — wizualny edytor map</h3><span class="help">Tylko kopie archiwalne</span></header>
   <div class="warning" role="note">Poprawki są wyłącznie wizualne. Nie zmieniają map SLAM, ścian robota, sprzątania pokoi ani potwierdzenia aktualnego piętra.</div>
   <div class="status" id="status" role="status">Otwieranie prywatnych map…</div>
+  <button id="retry" hidden>Ponów odczyt map</button>
   <div class="tabs"><button data-floor="parter">Parter</button><button data-floor="pietro">Piętro</button></div>
   <div class="tools">
     <button data-tool="select">Wybierz</button>
@@ -104,7 +106,7 @@ class ViomiVisualEditor extends HTMLElement {
   constructor(){
     super();this.attachShadow({mode:"open"});this.shadowRoot.innerHTML=markup;
     this.$=id=>q(this.shadowRoot,id);
-    this._ready=false;this._pending=false;this._generation=0;
+    this._ready=false;this._pending=false;this._attempted=false;this._generation=0;
     this._floor="parter";this._doc=null;this._data={};this._imageUrls={};
     this._tool="select";this._chosen=null;this._points=[];this._splitPoints=[];
     this._history={parter:[],pietro:[]};this._future={parter:[],pietro:[]};
@@ -116,87 +118,89 @@ class ViomiVisualEditor extends HTMLElement {
   }
   set hass(value){
     this._hass=value;
-    if(this.isConnected&&!this._ready&&!this._pending)this.load();
+    if(this.isConnected&&!this._ready&&!this._pending&&!this._attempted)this.load();
   }
   getCardSize(){return 10;}
-  connectedCallback(){if(this._hass&&!this._ready&&!this._pending)this.load();}
+  connectedCallback(){if(this._hass&&!this._ready&&!this._pending&&!this._attempted)this.load();}
   disconnectedCallback(){
     ++this._generation;
     for(const url of Object.values(this._imageUrls))URL.revokeObjectURL(url);
-    this._imageUrls={};this._ready=false;
+    this._imageUrls={};this._ready=false;this._attempted=false;
   }
   status(text,error=false){
     const e=this.$("status");e.textContent=text;e.className="status "+(error?"error":"");
   }
-  async readMedia(filename,kind,expectedHash){
-    if(!this._hass||typeof filename!=="string"||!/^saved-(?:parter|pietro)-named\.png$|^saved-map-gallery-v1\.json$/.test(filename))
-      throw Error("Nieznane źródło prywatnej mapy");
+  // Home Assistant deliberately serves image/video/audio from /media/local,
+  // not JSON manifests. Bind each visual edit to SHA-256 of the PNG bytes
+  // actually displayed; this does not assert a native grid or active floor.
+  async readMedia(filename){
+    if(!this._hass||typeof filename!=="string"||
+       !/^saved-(?:parter|pietro)-named\.png$/.test(filename))
+      throw Error("Nieznany prywatny obraz mapy");
     const id=SOURCE+filename, path=MEDIA+filename;
-    const resolved=await this._hass.callWS({type:"media_source/resolve_media",media_content_id:id});
+    const resolved=await this._hass.callWS({
+      type:"media_source/resolve_media",media_content_id:id
+    });
     const url=new URL(resolved.url,location.origin);
-    if(url.origin!==location.origin||url.pathname!==path||url.username||url.password)
-      throw Error("Nieprawidłowy adres uwierzytelnionych Mediów HA");
+    if(url.origin!==location.origin||url.pathname!==path||
+       url.username||url.password)
+      throw Error("Niewłaściwy adres Mediów HA");
     const options={cache:"no-store",credentials:"same-origin",redirect:"error"};
     const response=typeof this._hass.fetchWithAuth==="function"?
       await this._hass.fetchWithAuth(url.pathname+url.search,options):
       await fetch(url.href,options);
     if(!response.ok||Number(response.headers.get("content-length"))>8*1024*1024)
-      throw Error("Prywatny obraz lub indeks jest niedostępny");
+      throw Error("Nie można pobrać obrazu "+filename+" (HTTP "+String(response.status||"?")+")");
     const blob=await response.blob();
-    if(blob.size<1||blob.size>8*1024*1024)throw Error("Nieprawidłowy rozmiar danych");
-    if(kind==="json")return blob.text();
+    if(blob.size<1||blob.size>8*1024*1024)
+      throw Error("Obraz ma niedozwolony rozmiar");
     const bytes=new Uint8Array(await blob.arrayBuffer());
     if(bytes.slice(0,8).join(",")!=="137,80,78,71,13,10,26,10")
-      throw Error("Nieprawidłowy format obrazu");
-    if(typeof expectedHash!=="string"||!/(?:^[a-f0-9]{64}$)/.test(expectedHash)||
-       Engine.sha256(bytes)!==expectedHash)
-      throw Error("Obraz mapy nie zgadza się z prywatnym manifestem");
-    return URL.createObjectURL(blob);
-  }
-  validateManifest(data){
-    if(!data||data.format!=="viomi-saved-map-gallery-v1"||data.snapshot_only!==true||
-       data.navigation_actions_allowed!==false||data.robot_current_floor_verified!==false||
-       !data.floors||Object.keys(data.floors).sort().join()!=="parter,pietro")
-      throw Error("Niezweryfikowany indeks archiwalnych map");
-    for(const floor of FLOORS){
-      const x=data.floors[floor];
-      Engine.identity(floor,x?.map_id,x?.grid_sha256);
-      if(x?.label_count<0||x?.label_count>88||
-         typeof x?.image_sha256!=="string"||!/^[a-f0-9]{64}$/.test(x.image_sha256))
-        throw Error("Błędna tożsamość prywatnego PNG");
-    }
-    return data;
+      throw Error("To nie jest prawidłowy nagłówek PNG");
+    return {url:URL.createObjectURL(blob),sha256:Engine.sha256(bytes)};
   }
   async load(){
-    if(this._pending)return;
-    const generation=++this._generation;this._pending=true;
-    this.status("Ładowanie uwierzytelnionych map archiwalnych…");
-    let fetched={};
+    // Never retry on every hass state update: it caused the red loading blink.
+    if(this._pending||this._attempted)return;
+    const generation=++this._generation;
+    this._pending=true;this._attempted=true;
+    this.$("retry").hidden=true;
+    this.status("Otwieranie dwóch prywatnych map PNG…");
+    const fetched={};
     try{
-      const data=this.validateManifest(JSON.parse(await this.readMedia("saved-map-gallery-v1.json","json")));
-      fetched.parter=await this.readMedia("saved-parter-named.png","png",data.floors.parter.image_sha256);
-      fetched.pietro=await this.readMedia("saved-pietro-named.png","png",data.floors.pietro.image_sha256);
-      if(generation!==this._generation){Object.values(fetched).forEach(u=>URL.revokeObjectURL(u));return;}
-      this._data=data;
+      fetched.parter=await this.readMedia("saved-parter-named.png");
+      fetched.pietro=await this.readMedia("saved-pietro-named.png");
+      if(generation!==this._generation){
+        Object.values(fetched).forEach(item=>URL.revokeObjectURL(item.url));
+        return;
+      }
+      const data={floors:{
+        parter:{image_sha256:fetched.parter.sha256},
+        pietro:{image_sha256:fetched.pietro.sha256}
+      }};
       for(const old of Object.values(this._imageUrls))URL.revokeObjectURL(old);
-      this._imageUrls=fetched;
+      this._data=data;
+      this._imageUrls={parter:fetched.parter.url,pietro:fetched.pietro.url};
       this._ready=true;
       this.chooseFloor(this._floor);
     }catch(err){
-      Object.values(fetched).forEach(u=>URL.revokeObjectURL(u));
-      if(generation===this._generation)this.status("Nie udało się otworzyć galerii: "+err.message,true);
+      Object.values(fetched).forEach(item=>URL.revokeObjectURL(item.url));
+      if(generation===this._generation){
+        this.status("Nie udało się otworzyć obrazów: "+err.message,true);
+        this.$("retry").hidden=false;
+      }
     }finally{this._pending=false;}
   }
   storageKey(floor){
     const item=this._data.floors[floor];
-    return "viomi-visual-editor-v1:"+floor+":"+item.map_id+":"+item.grid_sha256;
+    return "viomi-visual-editor-v2:"+floor+":"+item.image_sha256;
   }
   chooseFloor(floor){
     if(!this._ready||!FLOORS.includes(floor))return;
     this._floor=floor;this._chosen=null;this._points=[];this._splitPoints=[];this._tool="select";
-    const item=this._data.floors[floor],expected=Engine.identity(floor,item.map_id,item.grid_sha256);
+    const item=this._data.floors[floor],expected=Engine.identity(floor,item.image_sha256);
     if(!this._data["local_"+floor]){
-      let doc=Engine.fresh(floor,item.map_id,item.grid_sha256);
+      let doc=Engine.fresh(floor,item.image_sha256);
       try{
         const saved=localStorage.getItem(this.storageKey(floor));
         if(saved)doc=Engine.importText(saved,expected);
@@ -207,14 +211,14 @@ class ViomiVisualEditor extends HTMLElement {
     this.$("image").src=this._imageUrls[floor];
     this.$("image").alt="Prywatna archiwalna mapa "+(floor==="parter"?"parteru":"piętra");
     this.$("identity").textContent="Archiwalny obraz — "+(floor==="parter"?"parter":"piętro")+
-      " · "+item.label_count+" etykiet w prywatnym obrazie · niepotwierdzona aktualna mapa";
-    this.status("Mapa archiwalna gotowa. Zmiany pozostają tylko wizualne.");
+      " · poprawki przypisane do SHA obrazu · niepotwierdzona aktualna mapa";
+    this.status("Mapy PNG wczytane. Poprawki są wyłącznie wizualne.");
     this.render();
   }
   operation(edit){
     try{
       const next=edit(this._doc);
-      Engine.valid(next,Engine.identity(this._doc.floor,this._doc.map_id,this._doc.grid_sha256));
+      Engine.valid(next,Engine.identity(this._doc.floor,this._doc.image_sha256));
       this._history[this._floor].push(this._doc);
       if(this._history[this._floor].length>40)this._history[this._floor].shift();
       this._future[this._floor]=[];this._doc=next;this._data["local_"+this._floor]=next;
@@ -303,7 +307,7 @@ class ViomiVisualEditor extends HTMLElement {
   async import(file){
     if(!file||file.size>120000){this.status("Plik jest za duży",true);return;}
     try{
-      const expected=Engine.identity(this._doc.floor,this._doc.map_id,this._doc.grid_sha256);
+      const expected=Engine.identity(this._doc.floor,this._doc.image_sha256);
       const doc=Engine.importText(await file.text(),expected);
       this.operation(()=>doc);
       this._chosen=null;this._points=[];this._splitPoints=[];this.render();
@@ -312,6 +316,7 @@ class ViomiVisualEditor extends HTMLElement {
   }
   _installHandlers(){
     const root=this.shadowRoot;
+    this.$("retry").onclick=()=>{this._attempted=false;this.load();};
     root.querySelectorAll("[data-floor]").forEach(b=>b.addEventListener("click",()=>this.chooseFloor(b.dataset.floor)));
     root.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>this.setTool(b.dataset.tool)));
     this.$("overlay").addEventListener("click",e=>this.onMap(e));
