@@ -1016,3 +1016,43 @@ two exact whitelisted outer-key literals, correlate the message
 0x1107 consumer with independently established handler code and
 check storage behavior before considering a separately approved
 supervised test.
+
+## 9 December — original rename envelope and message dispatch candidates
+
+The individually approved, SHA-verified offline job completed with
+returncode 0. Both exact outer JSON key literals were independently
+matched: 0x431738 is "id" and 0x431b18 is "params". In conjunction with
+the preceding indexed-accessor and pair-counter analysis, this supports
+a provisional MiIO rename request with params [mapID, count, roomID,
+name, ...]. It does not establish the numeric map/room identity namespace
+or accepted text encoding. No request was sent.
+
+The bounded executable-segment scan found four A32 MOVW loads of
+0x1107, three with nearby register comparisons. The instruction windows
+show two direct equality branch candidates:
+- 0x21b820 MOVW r2,#0x1107; 0x21b824 CMP r3,r2;
+  0x21b828 BEQ 0x21b90c.
+- 0x225984 MOVW r2,#0x1107; 0x225988 CMP r3,r2;
+  0x22598c BEQ 0x225e58. A second load at 0x225990 and comparison
+  at 0x225994 lead to a BHI at 0x225998, consistent with a dispatch
+  decision tree, not a third equality handler.
+- The known producer at 0x38ba1c loads and stores the message constant.
+
+These are candidate dispatch branch targets, not independently
+established function entries or confirmed runtime consumers. The
+reported MOVW/PC-literal patterns were not truncated, but are not an
+exhaustive search for all possible instruction encodings or switch tables.
+The two envelope helper windows call 0x1f9240 and 0x1f9364, with r2
+set to 0 at the call in 0x1f3de8 and 2 in 0x1f3da0. Their semantics
+are not proven.
+
+The exact NUL-delimited catalogue/scheme filename search found zero
+matches for the four tested spellings. This is not evidence that the
+firmware never persists maps: formatted paths, embedded suffixes,
+other binaries and indirect file operations were not covered.
+
+Next inspect the two dispatch branch targets, their surrounding
+control-flow and direct callees, and the shared envelope helper.
+Keep caller/consumer identity and persistence hypotheses distinct.
+All firmware/map-write and navigation gates remain false. No robot
+commands, firmware execution, native map or HA configuration changes.
