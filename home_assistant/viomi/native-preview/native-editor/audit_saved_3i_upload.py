@@ -161,7 +161,7 @@ def main(args=None)->int:
             "filesystem_writes":0,
             "private_source_details_omitted":True,
         }
-        sys.stdout.write(json.dumps(report,sort_keys=True)+"\\n")
+        sys.stdout.write(json.dumps(report,sort_keys=True)+"\n")
         return 2
     sys.stdout.write(json.dumps(report,sort_keys=True)+"\n")
     return 0
