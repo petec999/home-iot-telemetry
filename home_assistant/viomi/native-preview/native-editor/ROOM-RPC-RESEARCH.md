@@ -44,6 +44,41 @@ Sources read as research; none has been called on the owner's V8:
    constraints), not a captured V8 JSON wire request:
    https://miuipolska.pl/forum/topic/46920-styj02ym-nowy-robot-mija-2019/page/17
 
+## Additional V8-specific corroboration (still no live split command)
+
+A historical openHAB thread explicitly discussing viomi.vacuum.v8 lists
+both arrange_room and rename_room among model-related MiIO method names:
+https://community.openhab.org/t/xiaomi-robot-vacuum-binding/31317?page=84
+**It is a command list, not a confirmed response from stock V8 firmware
+3.5.3_0017.** The same thread warns that unsupported property calls
+can silently omit responses.
+
+An older German FHEM thread includes a genuine V8 3.5.3_0017 transcript
+for set_mode_withroom (room cleaning), not arrange_room (room editing):
+https://forum.fhem.de/index.php?topic=118170.0
+It corroborates the *presence of native room IDs* on that firmware,
+but must not be misinterpreted as a successful split command.
+
+The documented V7 payload casing and current Valetudo payload casing
+differ; the owner V8's exact request schema must be established by
+offline stock firmware inspection or original Mi Home plugin traces,
+NOT by sending guessed writes to the robot.
+
+An additional read-only firmware signature scanner was implemented:
+probe_stock_room_rpc.py (with synthetic tests in GitHub CI).
+It reads only previously recovered stock SquashFS images from the
+offline firmware directory and checks exact string occurrences in
+RobotApp/everest-server using unsquashfs -ls/-cat. Results, if run,
+would be *name-presence evidence only*; they cannot prove parameters,
+reachable handlers, map edits, or safe persistence. No read has yet
+been executed on the owner's stored stock ELF in this stage.
+
+A private HA bridge job has been **prepared** at plan
+dcc08d59ed4f442f97c82107e1de4ed2,
+approval EXECUTE:c5d9cfc4fd82b742;
+running it requires separate explicit owner authorization.
+No robot, HA configuration, or saved map files are touched.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
