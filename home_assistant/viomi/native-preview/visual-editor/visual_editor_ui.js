@@ -6,7 +6,8 @@
 "use strict";
 const Engine=globalThis.ViomiVisualEngine;
 const Native=globalThis.ViomiNativeSplit;
-if(!Engine||!Native)throw new Error("Viomi visual/native geometry engine not loaded");
+const PlanMedia=globalThis.ViomiPrivatePlanMedia;
+if(!Engine||!Native||!PlanMedia)throw new Error("Viomi visual/native geometry engine not loaded");
 const MEDIA="/media/local/viomi-native-preview/";
 const SOURCE="media-source://media_source/local/viomi-native-preview/";
 const FLOORS=["parter","pietro"];
@@ -69,9 +70,10 @@ const markup=`<style>${css}</style>
     <input id="native-name" maxlength="60" value="Kuchnia" />
     <div class="row"><button id="native-save" disabled>Zapisz podział lokalnie</button>
       <button id="native-export" disabled>Eksportuj prywatny podział</button>
-      <button id="native-cancel">Cofnij podział</button></div>
+      <button id="native-cancel">Cofnij podział</button>
+      <button id="native-load-shared" disabled>Wczytaj zapis HA</button></div>
     <div class="help">To podział oryginalnej maski diagnostycznej, a NIE pokój nawigacyjny robota.
-       Zapis przeglądarkowy; oryginalne archiwum i rejestr K/U zostają nietknięte.</div>
+       Zapis lokalny i opcjonalnie odczyt prywatnego projektu z HA; oryginalne archiwum i rejestr K/U pozostają nietknięte.</div>
   </section>
   <div class="tools">
     <button data-tool="select">Wybierz</button>
@@ -133,6 +135,7 @@ class ViomiVisualEditor extends HTMLElement {
     this._dirty={parter:false,pietro:false};this._drag=null;
     this._native={};this._nativeCode=null;this._nativeCut=[];
     this._nativePreview={parter:null,pietro:null};this._nativePlans={};
+    this._nativeShared={parter:null,pietro:null};
     this._installHandlers();
   }
   setConfig(config){
@@ -157,7 +160,7 @@ class ViomiVisualEditor extends HTMLElement {
   // actually displayed; this does not assert a native grid or active floor.
   async readMedia(filename){
     if(!this._hass||typeof filename!=="string"||
-       !/^saved-(?:parter|pietro)-(?:named|native-mask-[a-f0-9]{16})\.png$/.test(filename))
+       !/^saved-(?:parter|pietro)-(?:named|native-(?:mask|plan)-[a-f0-9]{16})\.png$/.test(filename))
       throw Error("Nieznany prywatny obraz mapy");
     const id=SOURCE+filename, path=MEDIA+filename;
     const resolved=await this._hass.callWS({
@@ -439,6 +442,7 @@ class ViomiVisualEditor extends HTMLElement {
     this.$("native-line").disabled=!available||!this._nativeCode;
     this.$("native-save").disabled=!Boolean(doc);
     this.$("native-export").disabled=!Boolean(doc);
+    this.$("native-load-shared").disabled=!Boolean(this._nativeShared[this._floor]);
     const ctx=preview.getContext("2d");
     if(!ctx)return;
     if(!mask){ctx.clearRect(0,0,preview.width,preview.height);return;}
@@ -601,6 +605,7 @@ class ViomiVisualEditor extends HTMLElement {
     this.$("native-save").onclick=()=>this.saveNative();
     this.$("native-export").onclick=()=>this.exportNative();
     this.$("native-cancel").onclick=()=>this.cancelNative();
+    this.$("native-load-shared").onclick=()=>this.adoptNativeShared();
     root.querySelectorAll("[data-floor]").forEach(b=>b.addEventListener("click",()=>this.chooseFloor(b.dataset.floor)));
     root.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>this.setTool(b.dataset.tool)));
     this.$("overlay").addEventListener("click",e=>this.onMap(e));
