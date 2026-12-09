@@ -77,3 +77,29 @@ remain in force.
 CI validates the parser with synthetic zlib uploads, private room
 names, malformed sources, symlinks, invalid SHA values, and
 byte-for-byte privacy tests. No real household map is committed.
+
+## 09.12.2026 — historical V8 data and a second exact room-table layout
+
+An authorized read-only run on the two checksum-verified private historical
+Viomi V8 cloud exports (28 November and 5 December) reached the
+`segment_evidence` refusal stage on both. This means the compressed stream
+and candidate block inventory passed; it does not identify a corrupt map
+or the exact reason for the room-table refusal.
+
+The independent [PiotrMachowski parser](https://github.com/PiotrMachowski/Python-package-vacuum-map-parser-viomi/blob/master/src/vacuum_map_parser_viomi/map_data_parser.py)
+implements a chain of length-prefixed map names, each followed by U32
+`map_arg`, stopping when the argument is <= 1, then room records and
+six opaque trailing bytes. The earlier strict single-name profile did
+not recognize that layout. The offline parser now tries both explicit
+profiles and requires exactly one full-consumption match. The chain is
+bounded to 32 names, 255 room records and exactly six trailer bytes.
+Duplicate room IDs, arbitrary leftover bytes and ambiguous profiles
+are refused. The contents and meaning of the six bytes are not asserted.
+Output only adds the fixed profile label and a count of map name records.
+No names, IDs, positions, bytes or source hashes are published.
+
+This is a candidate correction based on independently published parsing
+logic and the previous local audit implementation. Synthetic tests do
+not establish which layout the two real exports use: an individually
+authorized repeat audit is still necessary. All map identity and stock
+firmware write/coordinate safeguards remain unchanged.

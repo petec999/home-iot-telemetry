@@ -4,7 +4,12 @@
 
 The pinned public Valetudo ThreeIRobotixMapParser's segment-name reader
 skips a byte-length map name, four unknown bytes, then reads a U32 room
-count and room records. Each record contains segmentId U8, nameLength U8,
+count and room records. A second published Viomi parser (PiotrMachowski)
+recognizes a chain of length-prefixed map names with U32 arguments
+ending at an argument <= 1, plus exactly six opaque trailing bytes.
+The two exact-consumption profiles are tested independently; ambiguous
+or unmatched structures are refused, not repaired or truncated.
+Each record contains segmentId U8, nameLength U8,
 private name bytes, one unknown byte, and eight unknown label-position
 bytes. This implementation deliberately DOES NOT decode or store names
 or coordinates. It only records candidate segment IDs in private memory.
@@ -27,6 +32,9 @@ import threeirobotix_upload_inventory as inventory
 
 MAX_SEGMENTS=255
 MAX_SEGMENT_BLOCK_BYTES=256*1024
+MAX_MAP_NAMES=32
+PROFILE_SINGLE="valetudo_single_name_exact"
+PROFILE_CHAIN="viomi_name_chain_six_byte_trailer"
 
 
 class UnqualifiedSegments(ValueError):
@@ -48,6 +56,42 @@ class PrivateSegmentEvidence:
     actual_native_map_identity_verified:bool=False
     stock_v8_arrange_room_verified:bool=False
     firmware_map_write_authorized:bool=False
+    layout_profile:str=PROFILE_SINGLE
+    map_name_record_count:int=1
+
+
+def _parse_block(block:bytes,*,chain:bool)->tuple[tuple[int,...],int]:
+    position=4
+    name_count=0
+    while True:
+        need(position<len(block),"Truncated map name record")
+        size=block[position]
+        position+=1+size
+        need(position+4<=len(block),"Truncated map name argument")
+        argument=struct.unpack_from("<I",block,position)[0]
+        position+=4
+        name_count+=1
+        if not chain or argument<=1:
+            break
+        need(name_count<MAX_MAP_NAMES,"Excessive map name records")
+    need(position+4<=len(block),"Truncated segment count")
+    count=struct.unpack_from("<I",block,position)[0]
+    position+=4
+    trailer=6 if chain else 0
+    end=len(block)-trailer
+    need(count<=MAX_SEGMENTS and position+count*11<=end,
+         "Unsupported or truncated segment records")
+    ids=[]
+    for _ in range(count):
+        need(position+2<=end,"Truncated segment record header")
+        room_id=block[position]
+        size=block[position+1]
+        position+=2+size+9
+        need(position<=end,"Truncated segment record payload")
+        ids.append(room_id)
+    need(position==end and len(ids)==len(set(ids)),
+         "Unexpected segment trailers or duplicate candidate room IDs")
+    return tuple(ids),name_count
 
 
 def inspect(decoded:bytes,index:inventory.PrivateInventory
@@ -68,30 +112,19 @@ def inspect(decoded:bytes,index:inventory.PrivateInventory
     need(hashlib.sha256(block).hexdigest()==record.sha256 and
          block[:4]==struct.pack("<I",index.prefix.uploaded_unique_map_id),
          "Mismatch between 3i indexed segment block and upload")
-    position=4
-    map_name_size=block[position]
-    position+=1+map_name_size
-    # Public reference skips FOUR unknown bytes, then U32 count.
-    need(position+8<=len(block),"Truncated 3i map-name prefix")
-    position+=4
-    count=struct.unpack_from("<I",block,position)[0]
-    position+=4
-    need(count<=MAX_SEGMENTS,"Unsupported 3i segment count")
-    ids=[]
-    for _ in range(count):
-        need(position+2<=len(block),"Truncated 3i segment record header")
-        room_id=block[position]
-        name_size=block[position+1]
-        position+=2
-        # The single unknown suffix byte and eight label bytes are present.
-        need(position+name_size+1+8<=len(block),
-             "Truncated 3i private segment label/coordinates")
-        position+=name_size+1+8
-        ids.append(room_id)
-    need(position==len(block) and len(ids)==len(set(ids)),
-         "Unexpected segment trailers or duplicate candidate room IDs")
+    candidates=[]
+    for profile,chain in ((PROFILE_SINGLE,False),(PROFILE_CHAIN,True)):
+        try:
+            ids,name_count=_parse_block(block,chain=chain)
+        except UnqualifiedSegments:
+            continue
+        candidates.append((profile,ids,name_count))
+    need(len(candidates)==1,"No unique exact-consumption segment layout")
+    profile,ids,name_count=candidates[0]
     return PrivateSegmentEvidence(
-        index.inflated_source_sha256,record.sha256,tuple(ids))
+        index.inflated_source_sha256,record.sha256,ids,
+        layout_profile=profile,map_name_record_count=name_count)
+
 
 
 def public_summary(value:PrivateSegmentEvidence)->dict:
@@ -101,6 +134,12 @@ def public_summary(value:PrivateSegmentEvidence)->dict:
          value.actual_native_map_identity_verified is False and
          value.stock_v8_arrange_room_verified is False and
          value.firmware_map_write_authorized is False and
+         type(value.layout_profile) is str and
+         value.layout_profile in (PROFILE_SINGLE,PROFILE_CHAIN) and
+         type(value.map_name_record_count) is int and
+         1<=value.map_name_record_count<=MAX_MAP_NAMES and
+         (value.layout_profile!=PROFILE_SINGLE or
+          value.map_name_record_count==1) and
          type(value.source_inflated_sha256) is str and
          inventory.upload.image.SHA256.fullmatch(
              value.source_inflated_sha256) is not None and
@@ -117,6 +156,8 @@ def public_summary(value:PrivateSegmentEvidence)->dict:
     return {
         "format":"viomi-3irobotix-segment-name-structure-v1",
         "candidate_segment_count":len(value.candidate_segment_ids),
+        "layout_profile":value.layout_profile,
+        "map_name_record_count":value.map_name_record_count,
         "private_room_names_and_ids_omitted":True,
         "native_mrpt_room_id_correspondence_verified":False,
         "native_map_identity_verified":False,

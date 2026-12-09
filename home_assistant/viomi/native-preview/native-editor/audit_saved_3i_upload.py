@@ -147,6 +147,8 @@ def summarize_saved_zlib(compressed:bytes,expected_sha256:str)->dict:
         result["segment_raster_audited"]=True
         result["segments"]={
             "candidate_segment_count":seg["candidate_segment_count"],
+            "layout_profile":seg["layout_profile"],
+            "map_name_record_count":seg["map_name_record_count"],
             "candidate_raster_component_count":
                 topo["candidate_connected_component_count"],
             "fragmented_candidate_segment_count":

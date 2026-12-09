@@ -18,7 +18,7 @@ import zlib
 
 import audit_saved_3i_upload as audit
 from test_threeirobotix_upload_probe import synthetic_upload
-from test_threeirobotix_segment_evidence import fixture
+from test_threeirobotix_segment_evidence import fixture,chain_fixture
 
 
 def digest(data):
@@ -66,6 +66,17 @@ class SavedThreeIFileAuditTests(unittest.TestCase):
         self.assertNotIn("image_bbox",repr(summary))
         self.assertNotIn("roomID",repr(summary))
         self.assertFalse(summary["stock_v8_arrange_room_verified"])
+
+    def test_chain_profile_reaches_raster_and_privacy_safe_summary(self):
+        raw=zlib.compress(chain_fixture())
+        result=audit.summarize_saved_zlib(raw,digest(raw))
+        self.assertTrue(result["segment_raster_audited"])
+        self.assertEqual(result["segments"]["layout_profile"],
+                         audit.segments.PROFILE_CHAIN)
+        self.assertEqual(result["segments"]["map_name_record_count"],2)
+        self.assertFalse(result["firmware_map_write_authorized"])
+        self.assertNotIn("private-first",repr(result))
+        self.assertNotIn("abcdef",repr(result))
 
     def test_wrong_sha_or_malformed_zlib_emits_constant_refusal(self):
         blob=zlib.compress(synthetic_upload())
