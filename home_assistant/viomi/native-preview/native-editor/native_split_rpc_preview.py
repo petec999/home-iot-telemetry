@@ -5,8 +5,11 @@
 Based on:
 * captured viomi-v7 arrange_room from Valetudo #570 (2020);
 * current Valetudo ViomiMapSegmentEditCapability arrange_room implementation.
-On the owner's Viomi V8 3.5.3_0017, the method, key casing, conversion
-and accept/reload semantics are NOT YET hardware-qualified.
+On the owner's Viomi V8 3.5.3_0017, static RobotApp ARM disassembly
+CONFIRMS the parser reads mapID, roomID, type, lang, pointArr and roomArr,
+with dispatch following the map_plan comparison pattern. However runtime
+accept/reload, vendor map ID equivalence, split semantics and coordinate
+conversion are NOT YET hardware-qualified.
 
 This module accepts no raw PNG coordinates and no physical floor labels.
 Caller identifies ANY map by native ID + immutable SHA and ANY existing
@@ -31,9 +34,10 @@ import native_room_binding as binding
 import native_scheme_container as schemes
 import native_map_catalogue as catalogue
 
+WIRE_V8_STATIC="viomi_v8_0017_native_parser_keys_statically_correlated_only"
 WIRE_V7="viomi_v7_capture_2020_unverified_on_v8"
 WIRE_VALETUDO="valetudo_viomi_source_unverified_on_v8"
-WIRES=(WIRE_V7,WIRE_VALETUDO)
+WIRES=(WIRE_V8_STATIC,WIRE_V7,WIRE_VALETUDO)
 LANGS=frozenset(("en","de","pl"))
 CUT_POINTS_REQUIRED=2
 
@@ -84,7 +88,7 @@ class PrivatePreview:
 
 def preview(files:Mapping[str,bytes],native_map_id:int,room_id:int,
             boundary_index_a:int,boundary_index_b:int,
-            expected_map_identity:str,mrpt,*,wire_profile:str=WIRE_VALETUDO,
+            expected_map_identity:str,mrpt,*,wire_profile:str=WIRE_V8_STATIC,
             language:str="en")->PrivatePreview:
     """Construct **ONLY** the proposed wire shape using native boundary poses.
 
@@ -138,7 +142,7 @@ def preview(files:Mapping[str,bytes],native_map_id:int,room_id:int,
     # Independent geometry proofs are still missing: one boundary edge to
     # another does not guarantee a legal cut into two coherent regions.
     joined=[1,_wire_coord(metric[0]),_wire_coord(metric[1])]
-    if wire_profile==WIRE_V7:
+    if wire_profile in (WIRE_V8_STATIC,WIRE_V7):
         payload={
             "lang":language,
             "mapID":native_map_id,
@@ -154,8 +158,9 @@ def preview(files:Mapping[str,bytes],native_map_id:int,room_id:int,
             "roomId":room_id,
             "type":1,
         }
-    # Intentionally NO send()/execute()/write(); V8 RPC key casing and
-    # mapID coordinate transform have not been independently proven.
+    # Intentionally NO send()/execute()/write(); V8 request KEY NAMES
+    # are corroborated statically, but value types, vendor map ID equality,
+    # command semantics, coordinate transforms and persistence are unproven.
     return PrivatePreview(
         map_id=native_map_id,
         source_room_id=room_id,
@@ -180,6 +185,8 @@ def public_report(value:PrivatePreview)->dict:
         "selected_endpoints_from_existing_native_boundary":True,
         "private_rpc_payload_omitted":True,
         "vendor_command_family_observed_on_other_viomi_versions":True,
+        "v8_parser_field_names_statically_correlated":(
+            value.sample_wire_profile==WIRE_V8_STATIC),
         "rpc_confirmed_on_v8":False,
         "vendor_map_id_correspondence_confirmed":False,
         "preview_png_to_native_coordinate_registration_confirmed":False,
