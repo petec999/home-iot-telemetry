@@ -371,3 +371,40 @@ native-only preview cuts on both native archives independently of the
 historical cloud export comparisons. The bounded sample search is
 not proof that every possible split is valid. Synthetic checks only
 at this stage; real-data execution is separately approved.
+
+## 9 December — real native-first demonstration and occupancy audit completed
+
+The individually approved, SHA-pinned read-only audit returned 0.
+Both native archives passed the independent native-only preview
+demonstration, with no requirement for cloud export geometry:
+
+| Native archive | Candidate rooms | Rooms with passing native-only preview | Attempted sample lines | Lowest successful child stability |
+|---|---:|---:|---:|---:|
+| Ground floor | 3 | 3 | 3 | 1.000000 |
+| Upper floor | 5 | 5 | 7 | 0.999173 |
+
+The two refused upper-floor lines had the native_component_count
+reason. All eight rooms had at least one passing bounded sample
+line; this is not a guarantee of arbitrary cut validity.
+
+For unassigned secondary cloud pixels only, the November export
+had 100% strongly occupied native cells (signed value < -32) and
+66.6667% on packed boundaries. In December the signed occupancy
+breakdown was: strongly free (>32) 95.6998%, weakly free (1..16)
+0.0843%, weakly occupied (-16..-1) 0.0843%, moderately occupied
+(-32..-17) 0.0843%, strongly occupied (<-32) 4.0472%; other bins
+zero. Packed boundary overlap was 8.1788%, an independent measure
+that can overlap the occupancy bins. Native free space not assigned
+to a reconstructed room is not evidence that the region is a
+removable artifact, an authorized navigation region, or correctly
+assigned to the cloud room. The earlier fragmented-source refusal
+in strict dual-mask mode remains unchanged.
+
+No map writes, configuration changes, robot commands, SSH connections,
+or private geometry exports occurred. Native candidate interiors are
+still inferred from saved boundaries and seeds, and the proposed
+split is an offline mask operation only. Next implementation priority:
+a source-bound private native-only visual-editor import/preview that
+works on both archived floors; separately resolve native serialization,
+room-edit RPC semantics, current-map validation and rollback before
+considering an actual device write.
