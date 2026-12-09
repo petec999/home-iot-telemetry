@@ -267,3 +267,26 @@ provenance by the browser. Closing/clearing discards the views. The
 existing K/U editor, saved-map gallery and navigation restrictions
 are unchanged. Deployment and creating actual private local bundles
 remain separate from this source/CI milestone.
+
+## 9 December — real refusal audit and fragmentation follow-up
+
+The approved wider demonstration completed with returncode 0.
+Across the two ground-floor historical comparisons, 81 attempted
+lines produced three passing previews and 78 refusals. Of the
+refusals, 69 were `cloud_disconnected_source` and nine were
+`crosses_other_cloud_room`. The expanded search found no new passing
+rooms. These are counts of attempts, not 69 separate damaged rooms.
+Three private display bundles were validated in memory; no files
+were published or created. Both upper-floor pairs remained unqualified.
+
+The next diagnostic (`native_3i_fragment_audit.py`) analyzes each
+eligible room once, distinguishing 4- and 8-connectivity, dominant
+component share, ties and secondary components of at most four pixels.
+For secondary pixels it measures the fraction overlapping the same
+native room at both occupancy thresholds, only the weaker threshold,
+another native candidate room, unassigned cells or the outside grid.
+Tied largest components are excluded from secondary classification.
+No fragments are removed, joined or classified as noise. The four-pixel
+bin is descriptive only, and the previous split refusal remains active.
+Actual fragment semantics require real-data audit; no firmware or GUI
+deployment is implied.
