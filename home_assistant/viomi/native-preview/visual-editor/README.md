@@ -116,6 +116,17 @@ autoryzacji oraz osobnej kwalifikacji danych nawigacyjnych.
 **Ważne:** bez nowego pliku PNG maski tryb pozostaje niedostępny.
 To nie jest błąd ładowania istniejących dwóch archiwalnych map.
 
+### Wdrażanie ręczne po zablokowaniu zdalnego zapisu (09.12.2026)
+
+Zatwierdzony przez właściciela zapis prywatnej maski został zablokowany przez kontrolę bezpieczeństwa narzędzia HA, zanim skrypt się uruchomił. Drugi krok (podmiana JS edytora) **nie został wykonany**, zgodnie z zależnością „najpierw weryfikacja maski”. Nie ponawiamy zablokanej operacji z innego automatu.
+
+Zamiast tego przygotowano skrypt administracyjny
+`owner_install_k11.sh` do **samodzielnego, świadomego uruchomienia przez właściciela w Advanced SSH & Web Terminal HA**. Skrypt nie jest wykonywany przez asystenta. Wymaga opcji `--apply`. Jego kod i wszystkie zależności pochodzą z przypiętych commitów i są weryfikowane SHA-256 przed użyciem. Przed zapisem kontroluje dotychczasowe SHA edytora i V4; sprawdza ponownie natywny ZIP i prywatną mapę PNG, tworzy wyłącznie nową maskę w Media, weryfikuje bajty odczytane z dysku, a **dopiero potem** atomowo wymienia osobny plik JS edytora. Nie modyfikuje oryginalnego V4, archiwalnych map, Floor Control ani stanu robota.
+
+Ostateczne sprawdzenie interfejsu Lovelace i ręczne ustawienie wersji zasobu na
+`/local/viomi/viomi-visual-editor.js?v=visual-editor-1006cd1328297385`
+pozostają oddzielnym etapem. Otrzymanie `PASS` z wykonania skryptu właściciela jest konieczne przed ogłoszeniem instalacji zakończonej; samo zielone GitHub Actions nie wystarcza.
+
 ## Weryfikacja offline
 
 Z katalogu głównego repo:
