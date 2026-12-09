@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Synthetic end-to-end source binding and dual mask preview."""
+import unittest
+import struct
+import zlib
+from pathlib import Path
+import native_3i_dual_split_preview as preview
+import native_3i_geometry_match as geometry
+from test_threeirobotix_segment_evidence import fixture
+
+W,H=20,10
+
+
+def source():
+    floor={(x,y) for x in range(2,18) for y in range(1,9)}
+    walls={(x,0) for x in range(2,18)}|{(1,y) for y in range(1,5)}|{(19,8)}
+    cloud=bytes(10 if (i%W,i//W) in floor else 255 if
+                (i%W,i//W) in walls else 0 for i in range(W*H))
+    raw=bytearray(fixture(names=((10,b"synthetic"),)))
+    raw[92:92+W*H]=cloud
+    compressed=zlib.compress(raw)
+    cells=bytes(90 if (i%W,i//W) in floor else 166 if
+                (i%W,i//W) in walls else 0 for i in range(W*H))
+    grid={"width":W,"height":H,"bounds_and_resolution_raw":[0,1,0,.5,.05],
+          "cells_sha256":geometry.sha(cells),"bits_per_cell":8,
+          "complete_grid_object_validated":True}
+    plan={"map_id":73,"rooms":[{"field_4":18,"two_floats":[.175,.175]}]}
+    listing={"current":plan,"maps":[plan],"map_ids":[73],"warnings":[]}
+    packed=struct.pack("<hhb",1,1,7)
+    area={"two_uints":[0,18],"pose":[.175,.175,0],
+          "packed_cells":{"raw":packed,"count":1,"sha256":geometry.sha(packed)},
+          "pose_lists":[[[.075,.075,0]],[],[]]}
+    scheme={"grid":grid,"areas":[area],"all_bytes_consumed":True}
+    class Decoder:
+        def grid_cells(self,_): return grid,cells
+        def grid_file(self,_): return grid
+        def map_list(self,_): return listing
+        def scheme_file(self,_,**kwargs): return scheme
+    blobs=(compressed,b"synthetic-finished",b"synthetic-catalog",b"synthetic-scheme")
+    return blobs,Decoder(),tuple(geometry.sha(x) for x in blobs)
+
+
+class DualPreviewTests(unittest.TestCase):
+    def test_generic_source_bound_preview_and_renumbering(self):
+        blobs,decoder,sha=source()
+        result=preview.preview(*blobs,decoder,expected_source_sha256=sha,
+                               native_room_id=18,start=(9,0),end=(9,9))
+        self.assertEqual(result.cloud_label,10)
+        self.assertEqual(result.native_preview,result.cloud_preview)
+        self.assertEqual(sum(v!=0 for v in result.native_preview),128)
+        self.assertEqual(result.minimum_child_iou,1.)
+        report=preview.public_summary(result)
+        self.assertFalse(report["firmware_map_write_authorized"])
+        self.assertFalse(report["navigation_authorized"])
+        self.assertFalse(report["physical_same_map_verified"])
+        self.assertNotIn(sha[0],repr(report))
+        self.assertNotIn("native_room_id",repr(report))
+
+    def test_wrong_source_and_wrong_room_refused(self):
+        blobs,decoder,sha=source()
+        for args,rid in ((blobs,19),((blobs[0],b"changed",*blobs[2:]),18)):
+            with self.assertRaises(ValueError):
+                preview.preview(*args,decoder,expected_source_sha256=sha,
+                                native_room_id=rid,start=(9,0),end=(9,9))
+
+    def test_incomplete_diagonal_and_interior_endpoint_refused(self):
+        blobs,decoder,sha=source()
+        pair=preview._prepare(*blobs,decoder,sha)
+        for a,b in (((9,1),(9,9)),((9,0),(10,9)),((0,0),(0,9)),
+                    ((2,0),(2,9)),((9,0),(9,10))):
+            with self.subTest(a=a,b=b),self.assertRaises(ValueError):
+                preview._preview(pair,18,a,b)
+
+    def test_non_target_region_crossing_refused(self):
+        from dataclasses import replace
+        blobs,decoder,sha=source()
+        pair=preview._prepare(*blobs,decoder,sha)
+        altered=bytearray(pair.native_masks[0])
+        altered[9]=2
+        pair=replace(pair,native_masks=(bytes(altered),pair.native_masks[1]))
+        with self.assertRaises(ValueError):
+            preview._preview(pair,18,(9,0),(9,9))
+
+    def test_connected_children_not_just_matching_sizes(self):
+        a=frozenset((x,y) for x in range(4) for y in range(4))
+        b=frozenset((x,y) for x in range(4,8) for y in range(4))
+        cloud=(frozenset((x,y) for x in range(8) for y in range(2)),
+               frozenset((x,y) for x in range(8) for y in range(2,4)))
+        with self.assertRaises(ValueError):
+            preview._align_children((a,b),cloud)
+        self.assertEqual(preview._align_children((a,b),(b,a))[1],(1.,1.))
+
+    def test_no_device_or_file_actions(self):
+        code=Path(preview.__file__).read_text()
+        for bad in ("import subprocess","import socket","urllib.request",
+                    "write_bytes(","write_text(","sendCommand(","raw_command("):
+            self.assertNotIn(bad,code)
+
+
+if __name__=="__main__":
+    unittest.main()

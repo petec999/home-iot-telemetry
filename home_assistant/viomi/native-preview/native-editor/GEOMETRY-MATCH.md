@@ -171,3 +171,32 @@ offline preview contract that refuses ambiguous room relationships, and
 validate the stock V8 room-edit coordinate/argument contract separately.
 Do not promote archived room IDs into live navigation targets or
 relax the original gate simply because these historical scores are high.
+
+## 9 December — integrated historical split preview
+
+`native_3i_dual_split_preview.py` combines the verified input archive
+bytes, occupancy-only integer poses, named 3x3 anchor patches, and
+reciprocal full-region overlaps. The caller must supply independently
+verified SHA-256 values for the compressed cloud source, native
+finished grid, catalogue and scheme. The same integer pose must hold
+at both thresholds; the selected room must match uniquely by anchor
+and area, without substantial competing labels. Bidirectional wall
+coverage within two cells must be at least 75% for the separate
+preview-only policy. This is an experimental criterion selected after
+reviewing historical diagnostics; it does not change the original
+exact-wall gate or establish current-map identity.
+
+One horizontal/vertical cut in native storage-cell coordinates is
+checked against both source masks, with no clipping of cloud geometry.
+The line may not cross another candidate native room or a different
+cloud room label. Both masks must start connected, and both must
+produce two nontrivial identical 4/8-connected components. The
+corresponding children require reciprocal coverage and stability
+between the native thresholds. In-memory preview bytes mark child
+1, child 2 and a temporary cut strip; they retain every original
+selected-room pixel. No IDs are allocated, no vendor RPC is generated,
+and no map file or configuration is changed. The public summary omits
+all private IDs, geometry, masks and hashes. The preview is not a
+verified native room edit, calibrated navigation or a stock pointArr
+contract. Synthetic tests exercise the pipeline; historical local
+execution remains a separate approved diagnostic.
