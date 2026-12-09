@@ -155,6 +155,8 @@ jobs:
           node --check home_assistant/viomi/native-preview/visual-editor/native_k_split.js
           node home_assistant/viomi/native-preview/visual-editor/test_native_k_split.cjs
           node home_assistant/viomi/native-preview/visual-editor/test_native_bundle.cjs
+          node --check home_assistant/viomi/native-preview/visual-editor/native_plan_media.js
+          node home_assistant/viomi/native-preview/visual-editor/test_native_plan_media.cjs
       - name: Validate saved-map gallery browser JavaScript
         run: |
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_saved_gallery_card import SUFFIX; pathlib.Path('/tmp/viomi-saved-gallery.js').write_text(SUFFIX,encoding='utf-8')"
