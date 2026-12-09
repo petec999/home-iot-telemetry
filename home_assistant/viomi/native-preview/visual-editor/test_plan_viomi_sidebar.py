@@ -23,6 +23,8 @@ class MenuPlanTests(unittest.TestCase):
             "source_views":{
                 "archive":{"dashboard":"lovelace","view":"viomi-archiwum"},
                 "cleaning":{"dashboard":"lovelace","view":"odkurzacz"}},
+            "dashboard_views":{"lovelace":["viomi-archiwum","odkurzacz"],
+                               "energy-summary":["energia"]},
             "robot_floor_unverified":True
         }
 
@@ -88,6 +90,11 @@ class MenuPlanTests(unittest.TestCase):
         self.data["dashboards"].append(
             {"path":"lovelace","title":"Duplikat","sidebar":False})
         with self.assertRaisesRegex(ValueError,"Duplicate dashboard"):
+            p.plan(self.data)
+
+    def test_refuses_unconfirmed_view_path_even_if_slug_is_well_formed(self):
+        self.data["source_views"]["cleaning"]["view"]="odkurzacz-nieistniejacy"
+        with self.assertRaisesRegex(ValueError,"source view"):
             p.plan(self.data)
 
     def test_floor_review_change_forces_manual_review(self):
