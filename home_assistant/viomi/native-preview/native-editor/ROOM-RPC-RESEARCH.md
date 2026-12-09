@@ -1334,3 +1334,29 @@ existing readback guard. No robot command, firmware execution,
 native map write, or HA configuration change occurred. Write
 and navigation interlocks remain false. Actual rename behavior,
 ID namespace equivalence and persistence are unverified.
+
+## 9 December — relocation-backed native storage callsite inventory
+
+Added `arm_everest_storage_calls.py` to avoid further treating
+generic string helpers as save routines. It classifies only named
+relocation-backed PLT imports for file I/O, filesystem operations,
+MRPT object/stream serialization and C++ file streams. It does not
+assume an open mode or execute any library function.
+
+The optional PT_ARM_EXIDX reader validates file-backed EHABI entries
+and signed PREL31 addressing. These intervals are independent
+address evidence, NOT exact function boundaries: compilers/linkers
+can coalesce adjacent entries. Missing or unqualified index data
+keeps valid import counts but suppresses interval correlations.
+The direct A32 BL scan correlates eight already observed anchors
+with I/O candidates in the same interval or at most two direct
+interval edges away, with explicit worklist/sample caps. These
+are structural word matches, not a proven runtime call graph.
+
+The audit also captures only the bounded scheme-related system()
+argument setup and preceding helper window, without outputting an
+unknown command string or executing it. Synthetic sectionless
+fixtures test the import relocations, unwind boundaries, path
+correlation, refusal of malformed indices and no-index fallback.
+The real-data run is separately authorized. Persistence,
+map/room ID identity and native write/navigation remain unqualified.
