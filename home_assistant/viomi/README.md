@@ -21,6 +21,15 @@ python3 preview-core-freshness.py /config/custom_components/xiaomi_viomi/coordin
 
 Skrypt generuje diff do przeglądu, nie instaluje plików, nie restartuje HA i nie komunikuje się z robotem. Test syntetyczny przeszedł; zgodność z dokładnym zainstalowanym źródłem, rzeczywiste czasy odczytów oraz obciążenie i historia wymagają weryfikacji przed wdrożeniem.
 
+## Natywna edycja pokoi na dowolnej obsługiwanej mapie
+
+Docelowy edytor ma zmieniać pokoje bezpośrednio w natywnych mapach urządzenia,
+bez ograniczenia do parteru/K11 i bez zastępowania tej funkcji strefami HA.
+Po wczytaniu nowej zgodnej mapy ma sam rozpoznać jej identyfikator i pokoje.
+**Natywny zapis zmian nie jest jeszcze wdrożony ani zweryfikowany.**
+Bramki odczytu, serializacji, bezpieczeństwa zapisu i testów opisano w
+[natywnej specyfikacji edytora](native-preview/NATIVE-ROOM-EDITOR-ROADMAP.md).
+
 ## Moduły
 
 | Moduł | Plik |
