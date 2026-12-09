@@ -106,6 +106,18 @@ class ThreeIRobotixBlockInventoryTests(unittest.TestCase):
             replace(value,candidate_blocks=(
                 value.candidate_blocks[0],
                 replace(value.candidate_blocks[1],sha256="0"*64))),
+            replace(value,candidate_blocks=(
+                replace(value.candidate_blocks[0],length=49),
+                value.candidate_blocks[1])),
+            replace(value,candidate_blocks=(
+                value.candidate_blocks[0],
+                replace(value.candidate_blocks[1],offset=53))),
+            replace(value,candidate_blocks=(
+                value.candidate_blocks[0],
+                replace(value.candidate_blocks[1],length=239))),
+            replace(value,candidate_blocks=(
+                replace(value.candidate_blocks[0],block_type="MAP_IMAGE"),
+                value.candidate_blocks[1])),
             replace(value,prefix=replace(
                 value.prefix,firmware_map_write_authorized=True)),
         )
