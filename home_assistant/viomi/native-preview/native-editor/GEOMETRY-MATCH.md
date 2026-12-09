@@ -433,3 +433,23 @@ unchanged. A synthetic Python-to-JavaScript fixture checks the actual
 serialized PNG and exact retained split mask parity. Publication of
 private workspace PNGs and deployment of the new JS are separate
 owner-approved operations. No production files were changed here.
+
+## 9 December — private native workspace deployment completed
+
+The individually approved installation of the tested visual editor
+asset at commit 45a87b24eb5827b4aceb24210cc3f9be54bc5643 returned 0.
+Both private HA Media workspace PNGs were created and independently
+validated against the pinned native archives (three ground-floor
+and five upper-floor candidate rooms). The exact prior editor asset
+was backed up privately, and the replacement editor and both workspace
+files passed final byte-for-byte readback. No existing workspace or
+archive file was overwritten; no robot commands, HA Core restart,
+Lovelace configuration writes, or native archive writes occurred.
+
+Deployment is file-verified. Interactive acceptance in the actual
+HA browser remains pending: reload the editor, load each floor
+workspace, select an ordinal room, and preview a valid two-click
+axis-aligned cut. The earlier synthetic Python/JS parity and real
+native-only preview tests are not a substitute for this browser
+acceptance. All map-write/navigation gates remain false. Private
+room geometry, workspace contents and archive hashes stay local.
