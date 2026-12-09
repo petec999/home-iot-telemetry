@@ -110,6 +110,7 @@ async function runtime(){
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname,"visual_editor_engine.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"native_k_split.js"),"utf8"),context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"native_plan_media.js"),"utf8"),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"visual_editor_ui.js"),"utf8"),context);
   const cls=registry["viomi-visual-editor"];
   assert.equal(typeof cls,"function");
