@@ -149,6 +149,45 @@ i testy serializacji **zmodyfikowanego** zestawu na kopiach, bez
 kontaktu z robotem. Nie uruchamiać zapisu map do robota do czasu
 osobnej kwalifikacji i zgody.
 
+## Postęp: korelacja pokoju i obszaru + kontrola zmiany wybranej mapy
+
+Przygotowano nowe moduły w natywnym, **map-agnostic** backendzie,
+bez hardcode K11/parter/piętro:
+
+- native_room_binding.py: mapuje CCleanRoom.field_4 na drugie pole
+  CAreaGeneration.two_uints (pierwsze pole jest obserwowanym indeksem
+  obszaru), ale TYLKO jeśli wszystkie identyfikatory są unikalne, środki
+  pokoi odpowiadają natywnym anchor poses z tolerancją 0.1 rozdzielczości
+  siatki, a punkty kandydujących granic mają potwierdzenie w 5-bajtowych
+  rekordach packed cells. Sprawdza też, czy plany czyszczenia odwołują się
+  wyłącznie do znanych IDs — nie zakłada ich pełnej semantyki.
+- audit_saved_room_binding.py: prywatny, wyłącznie read-only audyt
+  powyższych relacji na archiwalnych mapach. Zwraca wyłącznie wyniki
+  i sumaryczne liczby, bez nazw/koordynatów/natywnych room/map IDs.
+- native_delta_guard.py: **symulacyjna** walidacja proponowanego podziału
+  na dowolnej wybranej mapie. Sprawdza, że zmieniły się TYLKO katalog
+  klienta i schemat wskazanej mapy. Wszystkie inne mapy są niezmienne
+  bajtowo, grid SLAM, drzwi i restrykcje pozostają takie same, dwa
+  docelowe pomieszczenia zachowują łącznie oryginalne rekordy graniczne,
+  a każda jednostka ma spójne powiązanie room↔area i unikalny indeks.
+  Odrzuca nieuprawnione zmiany w innym pokoju, zagubione komórki,
+  kolizję ID i niespójny aktywny katalog. Nie konstruuje podziału,
+  nie pisze plików, nie łączy się z robotem i NIE ogłasza urządzeniowego
+  wsparcia dla nowego pokoju.
+
+Testy na sztucznych mapach z różnymi liczbami pokojów oraz z celem
+aktywnym i nieaktywnym przeszły w CI. Nie ustanawia to jeszcze semantyki
+nowych pokoi w firmware i nie sprawdza skutecznego robotowego zapisu.
+
+**Następna bramka z realnymi archiwami**: zatwierdzony przez właściciela
+nowy odczyt read-only, przygotowany w bridge HA jako
+execution  eb9d92b85f2f44efb79cc6c901160ef4
+(approval  EXECUTE:33ed7108b6906d92).
+Plan PRZYGOTOWANY, nie wykonany. Sprawdzi korelację wszystkich natywnych
+pokojów, kotwic i granic na istniejącym parterze i piętrze.
+Bez tej kontroli nie uprawniamy do generowania zmienionych binariów
+na podstawie inferowanych K/U z PNG.
+
 ## Bramy jakościowe
 
 - [x] Odczyt i kwalifikacja podstawowych natywnych snapshotów.
