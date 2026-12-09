@@ -27,6 +27,8 @@ jobs:
           python -m py_compile home_assistant/viomi/native-preview/manual_area_names.py
           python -m py_compile home_assistant/viomi/native-preview/private_named_preview.py
           python home_assistant/viomi/native-preview/private_named_preview.py --self-test
+          python -m py_compile home_assistant/viomi/native-preview/export_native_masks.py
+          python home_assistant/viomi/native-preview/export_native_masks.py --self-test
           python -m py_compile home_assistant/viomi/native-preview/private_named_hook.py
           python -m py_compile home_assistant/viomi/native-preview/patch_private_backend.py
           python -m py_compile home_assistant/viomi/native-preview/install_private_named_preview.py
@@ -145,6 +147,8 @@ jobs:
           node --check home_assistant/viomi/native-preview/visual-editor/visual_editor_ui.js
           node --check home_assistant/viomi/native-preview/visual-editor/viomi_visual_editor.js
           node home_assistant/viomi/native-preview/visual-editor/test_visual_editor.cjs
+          node --check home_assistant/viomi/native-preview/visual-editor/native_k_split.js
+          node home_assistant/viomi/native-preview/visual-editor/test_native_k_split.cjs
       - name: Validate saved-map gallery browser JavaScript
         run: |
           python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_saved_gallery_card import SUFFIX; pathlib.Path('/tmp/viomi-saved-gallery.js').write_text(SUFFIX,encoding='utf-8')"
