@@ -35,6 +35,17 @@ FORMAT="viomi-saved-3i-offline-file-audit-v1"
 MAX_FILE_BYTES=upload.MAX_COMPRESSED_BYTES
 
 
+class RefusedAuditStage(ValueError):
+    """Fixed public stage label; never retain raw exception data."""
+
+    def __init__(self,stage:str):
+        if stage not in ("compressed_stream","threei_block_index",
+                         "segment_evidence"):
+            raise ValueError("Invalid public audit stage")
+        self.stage=stage
+        super().__init__("Offline map evidence refused")
+
+
 def _read_pinned_regular_file(filename:str,expected_sha256:str)->bytes:
     """Open one explicit local regular file, without following a final symlink."""
     if type(filename) is not str or not filename.startswith("/") or (
@@ -73,12 +84,18 @@ def _read_pinned_regular_file(filename:str,expected_sha256:str)->bytes:
 
 def summarize_saved_zlib(compressed:bytes,expected_sha256:str)->dict:
     """All parsing is in memory; return privacy-safe descriptive metadata."""
-    inflated=upload._decompress(compressed,expected_sha256)
+    try:
+        inflated=upload._decompress(compressed,expected_sha256)
+    except Exception:
+        raise RefusedAuditStage("compressed_stream") from None
     inflated_sha=hashlib.sha256(inflated).hexdigest()
-    parsed=inventory.inventory(
-        inflated,expected_inflated_sha256=inflated_sha,
-        compressed_source_sha256=expected_sha256)
-    basic=inventory.public_summary(parsed)
+    try:
+        parsed=inventory.inventory(
+            inflated,expected_inflated_sha256=inflated_sha,
+            compressed_source_sha256=expected_sha256)
+        basic=inventory.public_summary(parsed)
+    except Exception:
+        raise RefusedAuditStage("threei_block_index") from None
     result={
         "format":FORMAT,
         "mode":"offline_source_file_only",
@@ -101,10 +118,13 @@ def summarize_saved_zlib(compressed:bytes,expected_sha256:str)->dict:
         "private_source_paths_hashes_ids_names_and_geometry_omitted":True,
     }
     if any(b.block_type=="SEGMENT_NAMES" for b in parsed.candidate_blocks):
-        room=segments.inspect(inflated,parsed)
-        seg=segments.public_summary(room)
-        raster=topology.inspect(inflated,parsed)
-        topo=topology.public_summary(raster)
+        try:
+            room=segments.inspect(inflated,parsed)
+            seg=segments.public_summary(room)
+            raster=topology.inspect(inflated,parsed)
+            topo=topology.public_summary(raster)
+        except Exception:
+            raise RefusedAuditStage("segment_evidence") from None
         result["segment_table_present"]=True
         result["segment_raster_audited"]=True
         result["segments"]={
@@ -124,20 +144,24 @@ def main(args=None)->int:
     cli.add_argument("--sha256",required=True,
                      help="independently recorded SHA-256 of that exact file")
     options=cli.parse_args(args)
+    stage="local_file"
     try:
         payload=_read_pinned_regular_file(options.input,options.sha256)
         report=summarize_saved_zlib(payload,options.sha256)
-    except Exception:
-        # Never echo exception messages, paths, room IDs or private bytes.
+    except Exception as error:
+        # Only a fixed, non-private stage label is exposed. Source path,
+        # parser exception messages, IDs, SHA values and bytes are omitted.
+        phase=(error.stage if type(error) is RefusedAuditStage else stage)
         report={
             "format":FORMAT,
             "status":"source_refused",
+            "refusal_phase":phase,
             "firmware_map_write_authorized":False,
             "robot_commands":0,
             "filesystem_writes":0,
             "private_source_details_omitted":True,
         }
-        sys.stdout.write(json.dumps(report,sort_keys=True)+"\n")
+        sys.stdout.write(json.dumps(report,sort_keys=True)+"\\n")
         return 2
     sys.stdout.write(json.dumps(report,sort_keys=True)+"\n")
     return 0
