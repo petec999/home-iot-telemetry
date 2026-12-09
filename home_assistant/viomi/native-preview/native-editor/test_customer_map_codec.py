@@ -152,11 +152,11 @@ class CustomerCodecTest(unittest.TestCase):
         duplicate=replace(doc,maps=(doc.maps[0],doc.maps[0]))
         report=native.catalogue(native.encode(duplicate))
         self.assertIn("duplicate_map_id",report["integrity_flags"])
-        self.assertFalse(report["map_editor_compatible"])
+        self.assertFalse(report["catalogue_consistent"])
         missing=replace(doc,current=replace(doc.current,map_id=999999))
         report=native.catalogue(native.encode(missing))
         self.assertIn("current_missing_from_catalogue",report["integrity_flags"])
-        self.assertFalse(report["map_editor_compatible"])
+        self.assertFalse(report["catalogue_consistent"])
 
     def test_reject_oversized_names_counts_and_types_without_writing(self):
         with self.assertRaises(native.InvalidMap):
