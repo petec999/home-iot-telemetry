@@ -313,6 +313,10 @@ Po zrealizowaniu wcześniejszych read-only analiz w oficjalnym stock
   0x38a8e0..0x38b810: po jednym użyciu nazw mapID (+0x48),
   type (+0x60), roomID (+0x78), lang (+0x90),
   pointArr (+0x4e8), roomArr (+0x92c).
+- Wszystkie sześć kluczy jest następnie odczytywanych przez **ten
+  sam BL do 0x245690**, co niezależnie potwierdzono nowym audytem ARM.
+  Jest to wspólna ścieżka dostępu do pól JSON, nie jeszcze dowód
+  typów ich wartości lub działania polecenia.
 - Ten sam ELF nie zawierał w rozpatrywanym schemacie
   wariantów mapId/roomId. Nie należy jednak uogólniać tego na
   inne wersje firmware.
