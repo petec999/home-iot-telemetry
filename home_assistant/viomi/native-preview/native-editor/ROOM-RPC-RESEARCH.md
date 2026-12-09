@@ -689,6 +689,41 @@ native MRPT checkpoint. Source-ID correspondence can then be
 investigated by separately verified map geometry/landmarks, rather
 than by a coincidental room number.
 
+## 09.12.2026 — read-only 3i pixel raster versus segment-name evidence
+
+Added `threeirobotix_segment_raster.py` and synthetic regression tests.
+The module verifies the previously indexed image bytes and SHA against
+the same uploaded-map source that supplied the independent
+`SEGMENT_NAMES` record. It uses the **public Valetudo** reference pixel
+interpretation from the pinned 3iRobotix source only:
+
+- `0` = not floor, `1` = unsegmented floor, `255` = wall.
+- Other pixel values are possible segment labels; `>=60` is
+  interpreted as a displayed active label with `id = value - 50`,
+  consistent with the currently reviewed Valetudo implementation.
+- Image rows are inverted to the public Valetudo image coordinate
+  orientation for **private** bounding-box candidates. Neither the
+  source nor the bounding boxes establish an MRPT transform.
+
+The private diagnostic tracks candidate room-label pixel counts,
+active-marker counts and bounded image-pixel extents, then compares
+their numeric IDs with the separately verified 3i name-table IDs.
+It distinguishes labels with no name record and name records with
+no corresponding raster pixels. A bounded pixel scan prevents an
+oversized source from consuming unbounded resources.
+
+The privacy-safe public report contains only *aggregate segment counts*,
+pixel-accounting success and the presence of the source-specific active
+marker. It does NOT include raw pixels, map IDs, private room names,
+image dimensions, per-room pixel counts, exact bounding boxes, or
+source hashes.
+
+**Critical qualification boundary:** this validates the numerical
+reference raster and name-table consistency of one uploaded source,
+not a proven stock V8 raster grammar, physical floor, native MRPT
+room identity, or a valid `arrange_room` request. No hardware writes,
+robot commands, or real 3i captures were performed in these tests.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
