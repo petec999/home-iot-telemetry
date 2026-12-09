@@ -267,10 +267,18 @@ MOVW/MOVT-to-C-string code reference:
 | roomArr | +0x92c |
 
 This confirms the **parser's field-name casing** in stock V8, aligned
-with the historic Viomi V7 capture. It does NOT, by itself, prove
-Json value types, field optionality, the legal enumeration of type,
-which mapID is expected (native catalogue vs cloud frame),
-allowed point ranges, internal message type, or resulting persistence.
+with the historic Viomi V7 capture. A further read-only ARM audit
+showed that **all six keys** are followed by A32 BL instructions to
+the **same ELF function 0x245690**, with call offsets respectively
++0x54, +0x6c, +0x84, +0x9c, +0x4f4 and +0x938 from the
+arrange_room parser entry. This independently corroborates a common
+JSON field-lookup path rather than merely unused constant strings.
+The common routine's precise C++ identity is still only a hypothesis.
+
+It does NOT, by itself, prove JSON value types, field optionality,
+the legal enumeration of type, which mapID is expected
+(native catalogue vs cloud frame), allowed point ranges,
+internal message type, or resulting persistence.
 
 ### Consequent, safe code change
 
