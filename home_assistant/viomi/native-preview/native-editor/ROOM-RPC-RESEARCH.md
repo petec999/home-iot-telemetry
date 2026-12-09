@@ -1056,3 +1056,40 @@ control-flow and direct callees, and the shared envelope helper.
 Keep caller/consumer identity and persistence hypotheses distinct.
 All firmware/map-write and navigation gates remain false. No robot
 commands, firmware execution, native map or HA configuration changes.
+
+## 9 December — original rename dispatch target windows
+
+The individually approved, SHA-verified offline job completed with
+returncode 0. Both equality branches were reverified.
+
+- Entry into branch A at 0x21b90c loads two stack-local arguments,
+  calls 0x21d780 at 0x21b914, and branches unconditionally to the
+  shared exit at 0x21b95c. The sequentially adjacent calls at
+  0x21b924 and 0x21b934 (to 0x21d9e8 and 0x21dd80) belong to
+  other branch blocks, not to the observed direct rename path.
+  At the beginning of 0x21d780 the bounded window observes calls
+  to 0x30b868, 0x3dc060, 0x21eba8 and 0x1f4364. Their complete
+  semantics and the resulting actions remain unknown.
+- Branch B at 0x225e58 loads MOVW r3,#0x1ce and branches to
+  0x225f78. The target beyond this branch was not included in the
+  bounded read. It is not evidence that a room was written.
+- The envelope object helper at 0x1f9240 shows conditional
+  initialization-like calls; the selector at 0x1f9364 checks
+  results of shared helper lookups, with paths to 0x1f9804 and
+  0x1f9314. No end-to-end envelope consumer was verified.
+
+The ten storage/class substring probes returned zero matches in
+non-executable PT_LOAD segments. IMPORTANT LIMITATION: this scan
+excluded executable PT_LOAD segments, which can contain read-only
+data (including native C++ type names and path strings). It also
+examined RobotApp alone. The negative result therefore cannot rule
+out the literals in RobotApp or another factory binary. A subsequent
+storage scan must cover all mapped file-backed segments, including
+RX, and both RobotApp and everest-server, with separately bounded
+cross-reference reporting. No need to search live household data.
+
+Next prioritize the actual branch A callee and the shared branch B
+target; distinguish adjacent code from reached paths and identify
+the process/component responsible for the saved native catalogue.
+No device access, firmware execution, native map or HA configuration
+changes occurred. All device-write and navigation gates remain false.
