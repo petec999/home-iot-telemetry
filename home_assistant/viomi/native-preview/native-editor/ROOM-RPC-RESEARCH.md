@@ -650,6 +650,45 @@ files, firmware, HA configuration, or robot commands were changed.
 Reference upstream:
 [`ThreeIRobotixMapParser.js`](https://github.com/Hypfer/Valetudo/blob/08162e53081682d56c9e1b053a2df6e579851f9e/backend/lib/robots/3irobotix/ThreeIRobotixMapParser.js).
 
+## 09.12.2026 — independent native-vs-3i segment-ID correlation (offline)
+
+Added `native_3i_segment_correspondence.py` and an isolated synthetic
+regression suite. This is a source-bound, **purely diagnostic** join of two
+existing read-only parsers, not a room mapping for the physical robot.
+
+- The native side selects an immutable map SHA from
+  `native_map_catalogue.decoded_catalogue`, decodes its byte-exact
+  `CCustomerMapList` and `CSchemeData` and corroborates the exact
+  `CCleanRoom`↔`CAreaGeneration` relationship, including original
+  native boundary/grid evidence. The target map must be
+  `qualified_read_only`.
+- The 3i side requires the previously captured, independently SHA-bound
+  inflated uploaded-map stream, its checked candidate block index,
+  and a complete unique `SEGMENT_NAMES` record table. It retains
+  private candidate 3i segment IDs without decoding household names.
+- The resulting private comparison reports sorted numerical-ID
+  intersection, native-only IDs, uploaded-only IDs, and map-ID **numeric
+  equality as an observation only**. All IDs, hashes, names, actual
+  geometry and label coordinates are omitted from public reports.
+- Full coincidence of every ID, or even equality of the *numbers*
+  `native_map_id == uploaded_uniqueMapId`, **does not establish**:
+  a common physical map, independent source provenance, live floor,
+  the 3i↔MRPT coordinate transform, corresponding physical rooms,
+  or a working stock V8 room-edit RPC. Every such qualification remains
+  explicitly `false`; this comparison has no commands/write paths.
+
+The synthetic tests intentionally include perfect numeric matches
+for *different* native/upload map IDs, partial overlap, zero overlap,
+equal numeric map IDs with missing provenance, outdated snapshots,
+wrong scheme, altered 3i upload bytes, malformed hashes, duplicate
+IDs, and forged proof flags.
+
+The practical next evidence gate is still a genuine, unmodified 3i
+uploaded-map capture with independent provenance for the **same**
+native MRPT checkpoint. Source-ID correspondence can then be
+investigated by separately verified map geometry/landmarks, rather
+than by a coincidental room number.
+
 ## Critical distinctions; do not infer missing contracts
 
 - The captured Viomi V7 and current Valetudo RPC objects differ in key
