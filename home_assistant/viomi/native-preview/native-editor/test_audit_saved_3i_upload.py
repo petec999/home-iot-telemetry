@@ -68,6 +68,7 @@ class SavedThreeIFileAuditTests(unittest.TestCase):
             code,result=self._invoke(file,"0"*64)
             self.assertEqual(code,2)
             self.assertEqual(result["status"],"source_refused")
+            self.assertEqual(result["refusal_phase"],"local_file")
             self.assertNotIn("secret",repr(result))
             self.assertNotIn("source-private",repr(result))
             self.assertNotIn(str(file),repr(result))
@@ -76,8 +77,27 @@ class SavedThreeIFileAuditTests(unittest.TestCase):
             code,result=self._invoke(file,digest(b"not-a-zlib-stream"))
             self.assertEqual(code,2)
             self.assertEqual(result["status"],"source_refused")
+            self.assertEqual(result["refusal_phase"],"compressed_stream")
             self.assertFalse(result["firmware_map_write_authorized"])
             self.assertEqual(result["robot_commands"],0)
+
+    def test_3i_invalid_structure_and_segment_table_use_fixed_stages(self):
+        bad_sources=(
+            (zlib.compress(synthetic_upload(flags=1)),"threei_block_index"),
+            (zlib.compress(fixture()[:-1]),"segment_evidence"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            file=Path(tmp)/"private-invalid-upload.zlib"
+            for blob,phase in bad_sources:
+                with self.subTest(phase=phase):
+                    file.write_bytes(blob)
+                    code,report=self._invoke(file,digest(blob))
+                    self.assertEqual(code,2)
+                    self.assertEqual(report["status"],"source_refused")
+                    self.assertEqual(report["refusal_phase"],phase)
+                    self.assertFalse(report["firmware_map_write_authorized"])
+                    self.assertNotIn("private-invalid",repr(report))
+                    self.assertNotIn(digest(blob),repr(report))
 
     def test_refuse_symlink_directory_nonabsolute_and_oversized_file(self):
         blob=zlib.compress(synthetic_upload())
@@ -93,6 +113,7 @@ class SavedThreeIFileAuditTests(unittest.TestCase):
                     status,out=self._invoke(path,sha)
                     self.assertEqual(status,2)
                     self.assertEqual(out["status"],"source_refused")
+                    self.assertEqual(out["refusal_phase"],"local_file")
             with patch.object(audit,"MAX_FILE_BYTES",len(blob)-1):
                 status,out=self._invoke(file,digest(blob))
                 self.assertEqual(status,2)
