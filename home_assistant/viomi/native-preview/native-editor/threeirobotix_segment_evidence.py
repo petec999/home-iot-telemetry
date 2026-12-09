@@ -61,7 +61,7 @@ def inspect(decoded:bytes,index:inventory.PrivateInventory
              if b.block_type=="SEGMENT_NAMES"]
     need(len(matches)==1,"No unique uploaded 3i segment-name block")
     record=matches[0]
-    need(14<=record.length<=MAX_SEGMENT_BLOCK_BYTES and
+    need(13<=record.length<=MAX_SEGMENT_BLOCK_BYTES and
          record.offset+record.length<=len(decoded),
          "Unsupported 3i segment-name block size")
     block=decoded[record.offset:record.offset+record.length]
