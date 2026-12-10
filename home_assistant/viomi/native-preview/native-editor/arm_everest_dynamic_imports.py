@@ -14,8 +14,6 @@ import re
 from collections import Counter
 
 import arm_relative_room_xrefs as relative
-import arm_room_rename_consumer as consumer
-import arm_everest_case_trace as cases
 from trace_stock_room_dispatch import ELF32ARM, SAFE_NAME
 
 PT_DYNAMIC=2
@@ -167,6 +165,7 @@ def resolve(elf,pc,slots):
 
 
 def bounded_prefix(elf,pc,size=160):
+    import arm_room_rename_consumer as consumer
     need(0<size<=MAX_SPAN and size%4==0)
     return consumer.span(elf,pc,pc+size)
 
@@ -183,6 +182,8 @@ def relevant_symbols(elf):
 
 
 def analyze(elf):
+    import arm_room_rename_consumer as consumer
+    import arm_everest_case_trace as cases
     need(type(elf) is ELF32ARM)
     storage=consumer.storage_evidence(elf)
     dyn,slots=import_slots(elf)
