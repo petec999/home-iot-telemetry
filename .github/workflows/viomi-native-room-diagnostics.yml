@@ -272,7 +272,8 @@ jobs:
           node home_assistant/viomi/native-preview/visual-editor/test_native_bundle.cjs
           node home_assistant/viomi/native-preview/visual-editor/test_dual_split_viewer.cjs
           python home_assistant/viomi/native-preview/native-editor/synthetic_native_workspace_fixture.py /tmp/viomi-workspace-synthetic.png /tmp/viomi-workspace-synthetic.json
-          node home_assistant/viomi/native-preview/visual-editor/test_native_workspace.cjs /tmp/viomi-workspace-synthetic.png /tmp/viomi-workspace-synthetic.json
+          node home_assistant/viomi/native-preview/visual-editor/test_native_workspace.cjs /tmp/viomi-workspace-synthetic.png /tmp/viomi-workspace-synthetic.json /tmp/viomi-rename-intent-synthetic.json
+          python -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview/native-editor'); import native_workspace_rename_intent as i; p=pathlib.Path('/tmp/viomi-workspace-synthetic.png').read_bytes(); v=i.parse_intent(pathlib.Path('/tmp/viomi-rename-intent-synthetic.json').read_bytes()); m=i.workspace_metadata(p,expected_sha=i.sha(p)); assert v['workspace_png_sha256']==i.sha(p) and all(v[k]==m[k] for k in ('archive_label','archive_sha256','source_fingerprints','pixels_sha256','room_count')); assert v['room_ordinal']==1 and v['update_exact_plan_name_mirrors'] is True and v['native_delta_verified'] is False; print('PASS: Python workspace and browser intent contract')"
           node --check home_assistant/viomi/native-preview/visual-editor/native_plan_media.js
           node home_assistant/viomi/native-preview/visual-editor/test_native_plan_media.cjs
       - name: Validate saved-map gallery browser JavaScript
