@@ -1857,3 +1857,96 @@ robot access or commands occurred. Runtime RPC acceptance,
 room-ID equivalence, room-name-only readback and persistence
 after reload remain unverified. All write/navigation interlocks
 remain false.
+
+## 10 December — matching wire fields and native room-ID/name update
+
+The individually approved, SHA-verified offline job returned 0.
+Both factory ELFs were inspected. The dynamic relocation parsers
+qualified 316 RobotApp and 727 Everest named jump slots.
+Everest DeviceRoomInfo was independently recovered from RTTI
+with vptr 0x91f26c. All three known vptr/type pairs were
+reverified, and the complete 4100-byte receiver interval
+0x2e0e2c..0x2e1e30 returned (130 direct BL/selected B edges).
+
+LLVM A32 disassembly of the returned exact instruction words
+establishes the following matched field-number sequences.
+RobotApp's DeviceMapPlanParams serializer 0x30c894..0x30ca04
+passes field numbers 1,2 to shared helper 0x3d9eec, 3,4
+to 0x3da49c, repeated field 5 and optional field 6 to
+0x3da77c. The analogous Everest serializer actually ends
+at 0x2c5684 (subsequent words in the bounded window belong to
+adjacent routines). The relocation-qualified Everest calls are:
+
+| Field | Everest kind | Object field / callsite |
+|---|---|---|
+| 1 | UInt32 | +4 / 0x2c5678 |
+| 2 | UInt32 | +8 / 0x2c5660 |
+| 3 | string | +0xc / 0x2c5648 |
+| 4 | string | +0x10 / 0x2c5634 |
+| 5 | repeated message | pointer array +0x14, count +0x18 / 0x2c55e0 |
+| 6 | optional message | +0x34 / 0x2c5620 tail call |
+
+RobotApp DeviceRoomInfo serializer 0x30dd60..0x30de70
+uses the same three helper families for fields 1/2/4, 3 and
+5 respectively. Everest DeviceRoomInfo serializer actually
+ends at 0x2c533c, before neighboring code in the bounded
+window. Its five fields are UInt32 (+4), UInt32 (+8),
+string (+0xc), UInt32 (+0x14), and optional message (+0x10).
+The corresponding qualified calls/tail call occur at
+0x2c52d4, 0x2c52f0, 0x2c530c, 0x2c5328 and 0x2c52c4.
+RobotApp helper import identities were not resolved by the
+classic PLT scan; the field numbers and helper grouping match,
+but full byte-for-byte wire compatibility is not proven.
+
+The receiver copies each incoming field-5 message through
+0x2ce32c at 0x2e0f88 into a local DeviceRoomInfo at sp+0x1d8.
+At 0x2e0fb0..0x2e0ffc it iterates a temporary native-room
+vector in 32-byte increments, compares its byte at record+4
+to incoming UInt32 at sp+0x1dc (message+4, field 1), and
+branches on equality to 0x2e12f0 or 0x2e12f4. The equality
+path reads message+0xc at sp+0x1e4 (field 3 string), constructs
+a byte-range string via 0x2d8b4c at 0x2e1310, and calls
+0x2b917c with the matched room pointer and new string at
+0x2e131c. It then rejoins the incoming-record loop.
+These instructions identify the individual native-room name
+update candidate much more specifically than the earlier
+whole-map-name handler. The final body of 0x2b917c remains
+to be independently qualified. The native CCleanRoom
+in-memory +4 byte ID correlates with the offline codec's
+field_4, but external/cloud ID equivalence still requires
+a qualified current map/room identity.
+
+The plan wrapper call at 0x2e17dc -> 0x2556d4 passes the
+parent and temporary plan at sp+0x25c. The receiver tests
+field-2 presence at 0x2e17a8 and nonzero field-2 value
+at 0x2e17b4 before a branch to 0x2e19a0. That branch
+iterates 60-byte plan records and compares record+4 against
+field 2 at 0x2e19dc / 0x2e1a14, constructs/updates plan
+records, invokes 0x2b79ec, and rejoins the path toward
+0x2e17bc and the writer. Thus the literal 1 supplied by
+the RobotApp JSON parser must NOT simply be described as a
+rename opcode: its downstream use looks plan-ID-related.
+The receiver performs additional plan/vector bookkeeping,
+including setting local response-state values. This is
+a material warning for the strict name-only readback guard;
+do not allow additional semantic changes merely because a
+stock handler appears to perform them.
+
+At 0x2e1838 the receiver constructs the previously qualified
+DevicecChangeNameParamsResult, serializes it at 0x2e1870,
+and stores the reply-envelope selector candidate 0x1cf at
+0x2e188c/90. Together with the earlier RobotApp 0x1107
+-> 0x1ce mapping and matching request types, this supports
+a focused request/reply correlation. It does not independently
+prove the incoming virtual-dispatch selector or successful
+durable execution.
+
+Next qualify the exact bounded 0x2b917c implementation,
+the meaning of field 2 / current-plan bookkeeping, and the
+incoming 0x1ce dispatch slot. Do not repeat the broad storage
+scans. Preserve native_rename_guard.py unchanged until any
+non-name changes have been understood. No robot access,
+firmware execution, native-map or HA configuration writes
+occurred. Runtime RPC acceptance, selected map/room identity,
+readback delta and persistence after reload remain
+unverified; write/navigation interlocks remain false.
