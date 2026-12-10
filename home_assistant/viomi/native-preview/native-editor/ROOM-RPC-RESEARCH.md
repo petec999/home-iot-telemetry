@@ -2540,3 +2540,31 @@ and counts. Determine whether the differing equal-length suffix is
 limited to dynamic pose fields or includes room geometry. A separate
 approved live capture is required; do not modify the qualification gate
 or promote an old catalogue candidate to an installation.
+
+
+### 2026-12-10 — fresh native scheme semantics audit V3 prepared
+
+At commit 2f3eba0316da26ef3c578740ff93fb89997df6ca, the V2 collector
+accepts an optional offline section-comparison callback after verified
+two-pass capture and archive-pin checks. The new entry point
+audit_fresh_scheme_semantics.py uses the separately pinned public
+native_mrpt.py and the existing full-grammar semantic cross-check.
+
+The new reader records ten exact contiguous serialized sections
+(header, grid, two individual top-level poses, pose list, areas, walls,
+doors, extra pose list, footer) and verifies full byte reconstruction.
+It reports only section equality, bounded counts and changed-section
+labels. Raw byte equality catches even differences that numeric decoded
+comparison may hide. An archival association requires same scheme member,
+byte-identical catalogue and identical static serialized sections; it is
+NOT physical-floor confirmation or proof of the pose runtime semantics.
+No authorization gate has been relaxed.
+
+All four new synthetic tests using the actual pinned decoder passed
+(push diagnostic run 48522508350); all eight push/PR workflows succeeded.
+The immutable six-file job was prepared and SHA-verified in Maintenance
+Bridge v4, plan 727ce1280a1d4c129fb34982d6944195. Execution awaits
+specific authorization. No new live capture or runtime V3 result yet.
+Next: determine which serialized sections differ and whether the two
+top-level pose records alone account for the differences. No map write,
+restore, robot command or HA configuration change is authorized.
