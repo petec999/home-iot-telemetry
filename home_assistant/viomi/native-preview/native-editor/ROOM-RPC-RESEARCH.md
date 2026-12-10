@@ -3337,3 +3337,71 @@ NEXT: obtain the runtime-specific semantic references and actual
 import candidates. Prioritize a small number of matching diagnostic
 call paths and storage targets rather than transferring stock
 function addresses or repeating stock scans.
+
+
+### 2026-12-10 — runtime checkpoint discovery completed; focused binding audit prepared
+
+The specifically approved plan bd9cc4c05cd047aeafe75b58ac0ae1c9
+completed with returncode 0, empty stderr and no truncation.
+The two active executable samples had identical bytes, boot and
+process identity (gap 12.81 seconds); both fresh docked guards
+passed. The independently pinned stock image was unchanged.
+As previously observed, the running ARM32 ELF differs from stock
+and none of the five stock windows match at their original addresses.
+
+All six known diagnostic strings were independently discovered with
+one A32 reference candidate each. The actual dynamic relocations
+and classic PLT stubs qualified all eight selected import roles.
+The aligned-word scan identified 14 output-open candidates,
+84 WriteObject candidates, 18 output-close candidates and eleven
+bounded nearby open/write/close triples. These are static candidate
+counts, not eleven proven writers or evidence of executed code.
+
+The diagnostic contexts identify these candidate direct calls:
+- finished load 0x29d6a0 -> 0x4f2a94;
+- finished save 0x29d7cc -> 0x4f3184;
+- unfinished load 0x29d9a4 -> 0x4f2b90;
+- unfinished save 0x29d7ac -> 0x4f3280;
+- scheme load 0x29d9c4 -> 0x4ede10;
+- finished delete 0x29d78c -> 0x4edc2c.
+These were discovered from the runtime diagnostic references,
+not translated from assumed stock addresses. The nearby context
+does not by itself establish the full dispatcher control flow.
+
+The four wrapper entry candidates differ from their independently
+qualified stock counterparts by exactly +0xb3d8. The runtime
+stream triple 0x4f306c/0x4f308c/0x4f3094 has the same displacement
+from the stock common writer stream calls, while the two runtime
+grid filename references 0x4ef7b8 and 0x4ef8c8 differ from their
+stock counterparts by +0xb3c0. This supports a focused local
+structural hypothesis rather than uniform relocation of the whole
+executable. The catalogue filename reference is 0x228f1c and the
+candidate stream triple 0x22eee0/0x22ef00/0x22ef08; the latter
+is not yet identified as the catalogue writer.
+
+Added observe_runtime_checkpoint_binding.py with 64 explicit
+anchors across six groups: diagnostic reference/direct call,
+wrapper pointer/length/flag, common read/write edges, checkpoint
+filename/path fields, grid writer imports/operands and candidate
+catalogue path/object/imports. The hypothesized shifted instruction
+words and semantic ADD operands must be checked against the
+actual stable active ELF; each mismatch is reported separately.
+All selected import callsites require actual relocation-backed
+identity. A bounded unconditional direct BL inventory tests for
+a direct edge from the common writer candidate to the catalogue
+candidate. No assertion about indirect effects or full dataflow.
+The report emits only counts, fixed labels and booleans. The
+existing reader and all strict write/navigation guards are unchanged.
+
+Five new synthetic tests and all eight CI workflows passed at
+4b294ff30ef2c4c2db91cdb7526d9372b62c3006
+(push diagnostic 48564935184). The eleven-file bundle was
+SHA-verified and prepared in Maintenance Bridge, plan
+e95c7827026749a49b686bb5a7d44470. It has NOT executed.
+Separate specific approval is required for two read-only executable
+reads and fresh docked HA checks. No process memory, secrets,
+native maps, service changes, reboot or binary export.
+NEXT: obtain the matched/failed anchor groups; distinguish
+runtime-specific static storage evidence from actual writer
+isolation, persistence and physical-floor confirmation. Keep
+the successful Shadow result separate from live qualification.
