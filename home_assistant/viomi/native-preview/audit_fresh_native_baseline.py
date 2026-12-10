@@ -14,10 +14,12 @@ import json
 from pathlib import Path
 import re
 import stat
+import struct
 import sys
 import tempfile
 
 import compare_current_saved_floor as existing
+import audit_scheme_grid_consistency as grid_audit
 
 ROOT = "mnt/UDISK/"
 MEMBER = re.compile(
@@ -72,6 +74,126 @@ def relation(observed, archived):
             archived["log/customer_map_list_path.plan"]),
     }
 
+
+
+# Fixed categories, never emit native filenames with map IDs.
+CATEGORIES = ("catalogue", "finished_slam", "finished_resume", "unfinished_slam",
+              "unfinished_resume", "scheme", "config_marker")
+FIXED = {
+    "log/customer_map_list_path.plan": "catalogue",
+    "log/carto_slam.data": "finished_slam",
+    "log/resume_data.info": "finished_resume",
+    "log/unfinished_carto_slam.data": "unfinished_slam",
+    "log/unfinished_data.info": "unfinished_resume",
+    "config/memory_map_specail.ini": "config_marker",
+}
+SCHEME = re.compile(r"log/scheme_data\\.info[1-9][0-9]{0,9}\\Z")
+
+
+def member_category(name):
+    if name in FIXED:
+        return FIXED[name]
+    need(SCHEME.fullmatch(name) is not None)
+    return "scheme"
+
+
+def member_changes(observed, archived):
+    out = {k: {"equal": 0, "changed": 0, "additional": 0, "missing": 0}
+           for k in CATEGORIES}
+    for key in set(observed) | set(archived):
+        row = out[member_category(key)]
+        state = ("missing" if key not in observed else
+                 "additional" if key not in archived else
+                 "equal" if observed[key] == archived[key] else "changed")
+        row[state] += 1
+    return out
+
+
+def qualification_details(manifest, files):
+    """Explain every condition in the existing observational gate.
+
+    Cross-check against the unmodified reference gate; refuse inconsistency.
+    Do not export arbitrary decoder values, flags, map IDs or hashes.
+    """
+    st = existing.status(manifest)
+    ev = existing.finished_candidate_evidence(manifest, files, st)
+    mid = st["finished_map_id"]
+    digest = st["finished_grid_sha256"]
+    checks = {
+        "valid_native_map_id": type(mid) is int and 0 < mid <= 0xffffffff,
+        "finished_members_present": ev["finished_files_present"] is True,
+        "unfinished_pair_not_partial": ev["unfinished_pair_state"] != "partial_pair",
+        "no_unexpected_log_members": ev["unexpected_log_files_count"] == 0,
+        "inventory_consistent": ev["inventory_consistent"] is True,
+        "decoder_candidate_parsed": st["decoder"] == "candidate_parsed",
+        "expected_storage_root": st["chosen_root"] == "mnt/UDISK",
+        "scheme_matches_finished_grid": st["scheme_matches_finished_grid"] is True,
+        "simulation_eligible": st["simulation_eligible"] is True,
+        "no_simulation_review_flags": st["simulation_review_flags_count"] == 0,
+        "finished_grid_digest_valid": type(digest) is str and SHA.fullmatch(digest) is not None,
+    }
+    # The reference gate's scheme-presence condition already implies a valid ID.
+    need(all(checks.values()) == ev["finished_candidate_evidence_qualified"])
+    count = st["simulation_review_flags_count"]
+    return {
+        "checks": checks,
+        "failed_checks": [k for k, v in checks.items() if not v],
+        "review_flag_count": count if type(count) is int and 0 <= count <= 10000 else None,
+        "all_reference_conditions_pass": all(checks.values()),
+    }
+
+
+def unique_scheme(files):
+    keys = [k for k in files if SCHEME.fullmatch(k)]
+    return files[keys[0]] if len(keys) == 1 else None
+
+
+def parse_grid(raw, scheme=False):
+    if raw is None:
+        return None
+    try:
+        return grid_audit.grid_prefix(raw, scheme=scheme)
+    except (ValueError, TypeError, struct.error):
+        return None
+
+
+def grid_delta(a, b):
+    """Aggregate prefix-only evidence. Never publish raster, frame or transitions."""
+    if a is None or b is None:
+        return {"comparable": False, "reason": "missing_or_unparsed_prefix"}
+    if (a["size"], a["metric_frame"]) != (b["size"], b["metric_frame"]):
+        return {"comparable": False, "reason": "different_metric_frame"}
+    x, y = a["cells"], b["cells"]
+    need(len(x) == len(y) and len(x) > 0)
+    changed = sum(u != v for u, v in zip(x, y))
+    return {"comparable": True, "same_metric_frame": True,
+            "same_cells": changed == 0, "changed_cells": changed,
+            "cell_count": len(x), "changed_fraction": round(changed / len(x), 6)}
+
+
+def grid_evidence(observed, archived):
+    o_scheme = unique_scheme(observed)
+    a_scheme = unique_scheme(archived)
+    of = parse_grid(observed.get("log/carto_slam.data"))
+    ou = parse_grid(observed.get("log/unfinished_carto_slam.data"))
+    os = parse_grid(o_scheme, scheme=True)
+    af = parse_grid(archived.get("log/carto_slam.data"))
+    ass = parse_grid(a_scheme, scheme=True)
+    if os is not None and ass is not None:
+        sections = grid_audit.compare_scheme_sections(o_scheme, a_scheme)
+    else:
+        sections = {"comparable": False, "reason": "missing_or_unparsed_prefix"}
+    return {
+        "current_finished_vs_archive_finished": grid_delta(of, af),
+        "current_unfinished_vs_archive_finished": grid_delta(ou, af),
+        "current_scheme_vs_archive_scheme": grid_delta(os, ass),
+        "current_scheme_vs_current_finished": grid_delta(os, of),
+        "current_scheme_vs_current_unfinished": grid_delta(os, ou),
+        "current_finished_vs_current_unfinished": grid_delta(of, ou),
+        "scheme_file_sections": sections,
+        "unique_scheme_selection_is_not_identity_proof": True,
+        "prefix_only_not_full_scheme_validation": True,
+    }
 
 def pairs(items):
     result = {}
@@ -147,19 +269,25 @@ def main():
             need(manifest.get("transport") == "authorized-ssh")
             observed = verified_members(manifest, files)
             evidence = existing.finished_candidate_evidence(manifest, files, existing.status(manifest))
-            comparisons = {label: relation(observed, saved[label]) for label in LABELS}
+            details = qualification_details(manifest, files)
+            comparisons = {label: {
+                **relation(observed, saved[label]),
+                "member_changes": member_changes(observed, saved[label]),
+                "grid_evidence": grid_evidence(observed, saved[label]),
+            } for label in LABELS}
             need(read_fixed(pin_path, 4096, private=True) == pin_read and
                  all(read_fixed(floors / (label + ".zip"), 10 * 1024 * 1024) ==
                      saved_raw[label] for label in LABELS) and
                  not (floors / "pending.json").exists())
     print(json.dumps({
-        "format": "viomi-fresh-native-baseline-audit-v1",
+        "format": "viomi-fresh-native-baseline-audit-v2",
         "stable_two_pass_capture": True,
         "owner_pinned_archives_unchanged": True,
         "capture_member_count": len(observed),
         "finished_candidate_evidence_qualified": evidence["finished_candidate_evidence_qualified"],
         "unfinished_pair_state": evidence["unfinished_pair_state"],
         "inventory_consistent": evidence["inventory_consistent"],
+        "qualification_details": details,
         "comparisons": comparisons,
         "unique_exact_archive_match": sum(v["exact_all_member_match"] for v in comparisons.values()) == 1,
         "physical_floor_verified": False,
