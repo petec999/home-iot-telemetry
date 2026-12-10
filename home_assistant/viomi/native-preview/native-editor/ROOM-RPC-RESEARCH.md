@@ -1360,3 +1360,56 @@ fixtures test the import relocations, unwind boundaries, path
 correlation, refusal of malformed indices and no-index fallback.
 The real-data run is separately authorized. Persistence,
 map/room ID identity and native write/navigation remain unqualified.
+
+## 10 December — relocation-backed native storage audit completed
+
+The individually approved, SHA-verified offline job returned 0.
+All 727 named dynamic jump slots were correlated with classic A32
+PLT entries. The valid PT_ARM_EXIDX contained 11648 entries,
+including 1952 cantunwind entries and zero Thumb entry markers.
+The scan found 32873 direct interval edges without hitting its
+global edge limit. Unwind intervals can combine functions; these
+numbers are not a complete or runtime-verified call graph.
+
+The I/O inventory selected 55 imported names/PLT entries.
+It counted 84 direct BL word matches for
+mrpt::utils::CStream::WriteObject(const CSerializable*),
+118 for the two ReadObject overloads, 84 for file-output-stream
+imports (including constructors/destructors/close) and 32 for
+file-input-stream imports. These are counts of static call words,
+not observed file operations or numbers of unique functions.
+
+The strongest specific storage correlation is the scheme-path
+anchor 0x255b54, in unwind interval 0x255880..0x255d3c, with
+direct callsite 0x255c74 to interval start 0x252e18. This interval
+contains CFileOutputStream construction at 0x252e3c, open at
+0x252e58 and close at 0x252e80. The import inventory independently
+reports CStream::WriteObject at 0x252e78, between open and close.
+This is strong static evidence of a native MRPT object file-output
+routine. Its actual object class, pathname, open mode, success/error
+paths and callers require qualification. It is not yet a verified
+CCustomerMapList writer. The scheme caller anchor 0x2dbdc4 connects
+to 0x255880 and then the same file-output interval.
+
+The CCustomerMapList class-check interval 0x2b6ce0..0x2b7018 calls
+CStream::ReadObject() at 0x2b6cf8; the CCleanRoom class-check interval
+0x2b6338..0x2b6670 calls that same overload at 0x2b6350. This
+independently corroborates the preceding runtime class-check evidence.
+The catalogue-path anchor belongs to 0x24cd2c..0x24d0b8, correcting
+the earlier nearby-prologue candidate 0x24cd34. No selected I/O
+import route was reported within the bounded two-hop scan from
+that interval. Absence of a reported route is not proof of no write:
+coalesced intervals, virtual dispatch, indirect calls and depth
+limits remain. The 0x1ce object-case interval also had no selected
+I/O correlation. Scheme-related system() argument remains unknown;
+no command was executed or exported.
+
+Next prioritize the complete bounded routine at 0x252e18, its
+direct callers, argument provenance and the source of the object
+passed to WriteObject. Also qualify the analogous input routine
+near 0x255d80..0x255dcc and examine callers of the corrected
+catalogue-path interval. Distinguish scheme output from catalogue
+output and ordinary serialization from a reachable rename commit.
+No firmware execution, native map or HA configuration changes,
+robot access or commands occurred. Persistence, native map/room
+ID equivalence and write/navigation authority remain unverified.
