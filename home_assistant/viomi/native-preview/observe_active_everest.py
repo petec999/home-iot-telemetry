@@ -166,7 +166,10 @@ def compare(first,second,factory,gap):
     return result
 
 
-def run():
+def run(*, inspector=None):
+    # Optional local-only, reviewed static inspector. The default comparison
+    # remains unchanged. Never pass private binary bytes into a report.
+    need(inspector is None or callable(inspector), "invalid_local_inspector")
     tool=shutil.which("unsquashfs")
     need(tool is not None,"unsquashfs_unavailable")
     evidence={"images_seen":0,"images_with_elf_member":0,
@@ -197,6 +200,14 @@ def run():
             control.docked(wrapper);wrapper.docked()
             need(not (floors/"pending.json").exists(),"pending_floor_transaction")
             result=compare(first,second,factory,gap)
+            if inspector is not None:
+                need(result["same_boot_and_process_identity"] and
+                     result["same_runtime_binary_bytes"] and
+                     result["runtime_arm32_elf_recognized"],
+                     "stable_runtime_elf_required_for_inspection")
+                evidence_result = inspector(first[1])
+                need(type(evidence_result) is dict, "invalid_local_inspection_result")
+                result["runtime_specific_static_evidence"] = evidence_result
     need(stock_source.inventory(stock.ROOT)==sorted(identities) and
          all(stock_source.image_identity(p)==s for p,s in identities.items()),
          "factory_source_changed")
