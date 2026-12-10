@@ -2922,3 +2922,66 @@ but NOT executed. A separate specific approval is required.
 NEXT: resolve filename-to-field dataflow, and caller conditions.
 No robot access, firmware execution, native/HA configuration writes
 or permission changes. Existing navigation/write gates stay false.
+
+
+### 2026-12-10 — V4 complete: distinct checkpoint dispatch cases
+
+Specifically approved plan 4ca95ca9a30e4d5e87783ac09a4164a8 completed
+with returncode 0, empty stderr and no truncation. One unchanged
+saved SquashFS image and its one exact SHA-pinned everest-server
+member were verified. All eight selected filename reference pairs,
+seven direct calls and twelve exact wrapper words were reverified.
+The five fixed instruction windows were returned.
+
+Local LLVM A32 disassembly of the returned grid-path window
+(0x4e4380..0x4e45e0) and dispatcher window (0x23dc80..0x23e0c0)
+provides the following more specific static evidence:
+
+- At 0x4e43f8..0x4e4408, r1 is the verified finished-grid literal
+  0x90731c, r2=15, r0 a temporary string, followed by BL 0x206080.
+  Its constructed temporary is passed to 0x205bb8 at 0x4e4468
+  with destination r5. The assignment of r5 before this window
+  remains to be qualified.
+- At 0x4e4490, ADD r11,r4,#0x84 explicitly establishes the
+  second object destination. The verified unfinished-grid literal
+  0x9073a8, length 26, is passed to the same 0x206080 at 0x4e4518;
+  the constructed temporary is passed to 0x205bb8 at 0x4e4574
+  with r0=r11 (0x4e4550). This strongly associates the second
+  field group with the unfinished path; the imported helper
+  identities and complete alternative branches remain unqualified.
+- Dispatcher CMP r3,#36 (0x23dce8) / BNE guard selects the
+  0x23dd08 call to 0x4e76bc. CMP r3,#37 (0x23dcdc) /
+  BEQ 0x23de1c selects the 0x23de34 call to 0x4e7dac.
+  CMP r3,#62 (0x23dd10) / BEQ 0x23ddfc selects the newly
+  identified 0x23de14 call to the second writer at 0x4e7ea8.
+  These separate handlers each branch to common completion
+  0x23ddc8, rather than forming one consecutive write sequence.
+- The second loader 0x4e77b8 is called at 0x23e00c, in a
+  less-than-62 branch starting at 0x23dff4; its exact selector
+  depends on dispatch constraints outside the returned window.
+  The scheme-related candidate 0x4e2a40 is separately called
+  at 0x23e02c and also returns to common completion. Do not assign
+  a public RPC or exact incoming selector to it without evidence.
+- The separate resume-data literal references remain distinct.
+  No conclusion about matched grid/resume write atomicity or
+  persistence follows from these static paths.
+
+The selector constants are internal comparisons, NOT public
+control commands or proof of a runtime event. These findings
+make independent checkpoint evolution plausible, not evidence
+that the present 9965-cell discrepancy is harmless for navigation.
+No change to Floor Control, native writes, or safety interlocks.
+
+V5 arm_checkpoint_dispatch.py rechecks the preceding exact words
+and adds eight known direct edges, six fixed factory diagnostic
+string references, and four missing constructor/dispatcher windows.
+The factory literals are bounded ASCII, not runtime device logs.
+All three new synthetic test methods and all eight CI workflows
+passed at 9bac635945dd1a8880f3a93ff71cbfa4cf693c89. The eight-file
+bundle was prepared and SHA-verified by Maintenance Bridge, plan
+1658af1dcb654e0ea5130751e7dcda6c, no Supervisor API access.
+It has NOT executed. Specific approval is required.
+NEXT: resolve r5 initialization and the actual factory diagnostic
+labels, then qualify the common string/I/O helpers and the relation
+between scheme and independent checkpoint writes. No robot access,
+firmware execution, native map or HA configuration writes occurred.
