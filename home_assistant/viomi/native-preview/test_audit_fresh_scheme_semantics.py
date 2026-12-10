@@ -3,7 +3,22 @@
 import struct
 import unittest
 import audit_fresh_scheme_semantics as audit
-from test_native_area_codec import load_pinned
+import hashlib
+import importlib.util
+import os
+from pathlib import Path
+
+
+def load_pinned():
+    path = Path(os.environ["VIOMI_NATIVE_MRPT_PATH"])
+    if hashlib.sha256(path.read_bytes()).hexdigest() != (
+        "ffc26d41902164a9f82d713d990aa61273b67dc8bef82cad11bfb80bc02464b4"):
+        raise ValueError("Unexpected pinned MRPT decoder")
+    spec = importlib.util.spec_from_file_location("viomi_fresh_scheme_mrpt", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 
 P = lambda fmt, *values: struct.pack("<" + fmt, *values)
 
