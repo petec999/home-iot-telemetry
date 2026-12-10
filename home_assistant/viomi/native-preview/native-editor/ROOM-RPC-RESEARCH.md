@@ -2763,3 +2763,35 @@ NEXT: separately authorize one bounded invocation of the fixed installed
 CLI with the required local Supervisor environment, verify its fresh
 advisory MQTT readback and unchanged interlocks. Do not start a scheduler
 or enable a dashboard execution endpoint. Keep native map writes blocked.
+
+
+### 2026-12-10 — installed owner refresh functional acceptance PASS
+
+The specifically approved plan 0a0f15a805254b95a48a9893e03a11fa
+ran the installed fixed CLI (Python isolated mode, no bytecode output).
+Maintenance Bridge returned done, returncode 0, no truncation and empty
+stderr. The CLI completed a new read-only observation, identified the
+ground-floor archival candidate, found the same 9965 changed SLAM cells,
+and published one expiring local MQTT advisory with TTL 180 seconds.
+The checkpoint reference gate remains false.
+
+Independent HA template readback at observation age 10.3 seconds
+confirmed sensor state obserwacja, the same observation epoch and
+candidate, and 9965 changed cells. The robot remained docked, charging
+on, battery 100%; Floor Control active floor empty, review=1, busy=0,
+pending=0. Physical floor, active-floor confirmation, native writes
+and navigation authorization remain false. The exact existing Markdown
+card template rendered successfully in HA, displaying the candidate
+and 9965-cell discrepancy with the explicit restriction warning.
+Browser rendering was not inspected. No robot-control commands,
+robot map writes, HA configuration changes or Floor Control mutation.
+
+This qualifies the installed owner-triggered refresh end-to-end.
+No new dashboard execution endpoint, scheduler or continuous SSH
+polling was installed. The advisory expires naturally. The finished
+SLAM vs scheme mismatch is unresolved; do not lower existing
+qualification gates. NEXT: prioritize read-only firmware lifecycle
+and checkpoint coherence analysis rather than repeat the same
+successfully validated refresh. Native rename installation still
+requires a fresh qualified source, writer isolation and separate
+rollback/persistence evidence.
