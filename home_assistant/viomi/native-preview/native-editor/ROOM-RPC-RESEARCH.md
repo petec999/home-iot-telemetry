@@ -2018,3 +2018,22 @@ native-map or HA configuration writes occurred. Actual RPC
 acceptance, selected map/room identity, the complete
 side-effect-free delta and persistence after reload remain
 unverified. All write/navigation interlocks remain false.
+
+## 10 December — offline archive preflight for the fixed plan field
+
+Added `native_rename_preflight.py`. It validates the existing capture
+manifest and exact member digests in memory, profiles whether plan
+ID 1 exists and is selected, and compares its room references, names,
+records and wall counts with the native room list. It generates two
+hypothetical name-only catalogue deltas per room (main room only,
+and exact old-name mirrors), strictly checks them through the unchanged
+readback verifier, and verifies that a changed current-plan selection
+is rejected. The result exports aggregate counts only, never native
+names, IDs, paths, geometry, archive bytes or hashes. No file extraction,
+device APIs, live RPCs or write operations. These hypothetical deltas
+are not a model of firmware execution or a proof of side-effect-free
+rename. Existing map qualification is retained; if any map is
+unqualified, no synthetic rename trial is attempted. Synthetic fixture
+tests cover absent and existing plan 1, distinct plan-specific names,
+manifest validation and unqualified-map refusal. Actual archived
+catalogue evidence is pending a separately approved read-only run.
