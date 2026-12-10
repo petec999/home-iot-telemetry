@@ -8,7 +8,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-ADAPTER=Path(__file__).resolve().parents[1]/"ha-native-rename"/"__init__.py"
+ADAPTER=Path(__file__).resolve().parents[1]/"ha-native-rename"/"adapter.py"
 
 class Connection:
     def __init__(self,admin=True):
