@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import archive_refresh_local as refresh
 
@@ -166,6 +167,28 @@ class RefreshLocalTests(unittest.TestCase):
                 bad["publisher_result"][key] = value
                 with self.assertRaises(ValueError):
                     refresh.safe_result(bad)
+
+
+    def test_bounded_subprocess_success_and_refusal(self):
+        # The worker is a tiny synthetic file, never the actual observer.
+        entry = self.source / refresh.ENTRY
+        with patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic-token"}, clear=True):
+            entry.write_text("import json; print(json.dumps({'synthetic': True}))")
+            self.assertEqual(refresh.bounded_job(self.source, timeout=5), {"synthetic": True})
+            entry.write_text("raise SystemExit(4)")
+            with self.assertRaises(ValueError):
+                refresh.bounded_job(self.source, timeout=5)
+            entry.write_text("print('x' * 20000)")
+            with self.assertRaises(ValueError):
+                refresh.bounded_job(self.source, timeout=5)
+            entry.write_text("import time; time.sleep(20)")
+            with self.assertRaises(TimeoutError):
+                refresh.bounded_job(self.source, timeout=0.25)
+
+    def test_worker_requires_existing_supervisor_environment(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(ValueError):
+                refresh.bounded_job(self.source, timeout=1)
 
 if __name__ == "__main__":
     unittest.main()
