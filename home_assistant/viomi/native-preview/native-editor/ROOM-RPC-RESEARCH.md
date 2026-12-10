@@ -2656,3 +2656,34 @@ conditional single local MQTT observation. Next: verify execution
 and read back the existing sensor and unchanged Floor Control state.
 Do not enable periodic execution, native writes or navigation from
 this observation.
+
+
+### 2026-12-10 — exact archival association published and verified in HA
+
+Specifically approved plan e6fe59244676415f93cf13601335e8c3 completed
+with returncode 0 and no truncation. Both fresh docked HA reports
+had age 0.0 s. The exact non-pose section observer recognized the
+unique archived ground-floor candidate, with 9965 differing SLAM
+cells and the existing checkpoint reference gate still false.
+
+One unretained diagnostic observation was published using the
+existing MQTT sensor contract, TTL 180 seconds. Independent HA
+template readback confirmed sensor.viomi_archiwalny_kandydat_mapy
+state obserwacja, candidate parter, matching observation epoch,
+9965 changed cells and complete unfinished pair. Physical-floor
+confirmation, active-floor confirmation and navigation authorization
+remained false. Floor Control busy=0, pending=0, review=1. Robot
+docked, battery 100%. No robot commands, native writes, HA config
+changes or Floor Control mutation.
+
+This is a runtime-verified one-shot diagnostic, not installation of
+an automatic observer or proof of browser rendering. The observation
+expires normally. Do not treat retained historical data or the
+archive association as an active-map confirmation.
+
+NEXT: review the existing dashboard consumption and safe refresh
+design. Prefer a single bounded on-demand observation over an
+unnecessary frequent SSH polling loop. Preserve TTL, independent
+freshness gates, and all navigation and map-write interlocks.
+Separately investigate firmware checkpoint coherence and the
+qualification needed before any actual room-name transaction.
