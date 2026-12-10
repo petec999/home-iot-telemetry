@@ -28,7 +28,7 @@ MEMBER = "usr/sbin/everest-server"
 EXPECTED = "fdcf17c5205c558739743ec7beb84465034226b21da41e54ccf1024ba3ba4d09"
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_BINARY = 48 * 1024 * 1024
-MAX_HITS = 24
+MAX_HITS = 12
 MAX_WINDOW = 3072
 # Candidate starts from the 3 December static firmware study. Adjacent known
 # starts are hard upper bounds only, not proof of actual function endings.
@@ -127,10 +127,15 @@ def scan(elf, windows=WINDOWS, terms=TERMS):
     ref_counts = dict.fromkeys(terms, 0)
     callers = {label: [] for label in windows}
     call_counts = dict.fromkeys(windows, 0)
+    ref_window_counts = {k: dict.fromkeys(windows, 0) for k in terms}
+    call_window_counts = {k: dict.fromkeys(windows, 0) for k in windows}
 
     def reference(pc, target, kind):
         for label in sorted(targets.get(target, ())):
             ref_counts[label] += 1
+            owner = owner_label(elf, pc, windows)
+            if owner is not None:
+                ref_window_counts[label][owner] += 1
             if len(refs[label]) < MAX_HITS:
                 refs[label].append({"site": hex(pc), "kind": kind,
                     "within_candidate_window": owner_label(elf, pc, windows)})
@@ -148,6 +153,9 @@ def scan(elf, windows=WINDOWS, terms=TERMS):
                 if b and b["destination"] in starts:
                     label = starts[b["destination"]]
                     call_counts[label] += 1
+                    owner = owner_label(elf, pc, windows)
+                    if owner is not None:
+                        call_window_counts[label][owner] += 1
                     if len(callers[label]) < MAX_HITS:
                         callers[label].append({"site": hex(pc), "kind": b["kind"],
                             "condition": b["condition"],
@@ -186,9 +194,11 @@ def scan(elf, windows=WINDOWS, terms=TERMS):
     return {
         "literal_evidence": {k: {"exact_literal_count": len(literals[k]),
             "a32_reference_candidates": refs[k], "reference_count": ref_counts[k],
-            "truncated": ref_counts[k] > len(refs[k])} for k in terms},
+            "truncated": ref_counts[k] > len(refs[k]),
+            "candidate_window_counts": ref_window_counts[k]} for k in terms},
         "direct_entry_references": {k: {"count": call_counts[k],
-            "sites": callers[k], "truncated": call_counts[k] > len(callers[k])}
+            "sites": callers[k], "truncated": call_counts[k] > len(callers[k]),
+            "candidate_caller_window_counts": call_window_counts[k]}
             for k in windows},
         "all_indirect_or_thumb_paths_resolved": False,
     }
@@ -212,7 +222,15 @@ def window(elf, start, end):
 def analyze(binary):
     need(sha(binary) == EXPECTED)
     elf = ELF32ARM(binary)
+    names = ("loadSchemeSlamData", "loadSlamData", "loadFinishedSlamData",
+             "saveSlamData", "saveFinishedSlamData")
+    symbol_evidence = {}
+    for (label, (start, _)), name in zip(WINDOWS.items(), names):
+        matches = [s for s in elf.function_symbols if name in s.name]
+        symbol_evidence[label] = {"matching_name_symbol_count": len(matches),
+            "candidate_start_has_matching_defined_symbol": any(s.address == start for s in matches)}
     return {"format": "viomi-stock-checkpoint-callsite-audit-v1",
+            "defined_symbol_evidence": symbol_evidence,
             "factory_binary_sha_verified": True,
             "candidate_windows": {k: window(elf, *v) for k,v in WINDOWS.items()},
             **scan(elf),
