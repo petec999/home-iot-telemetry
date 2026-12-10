@@ -3228,3 +3228,59 @@ a separately reviewed writer-isolation and exact fresh snapshot
 recovery protocol. Do not stop services or deploy any name delta
 based on the shadow result alone. All existing write/navigation
 interlocks stay false.
+
+
+### 2026-12-10 — live normal-mode service diagnostic completed; active ELF comparison prepared
+
+Specifically approved plan 56e6ecfa48a24b52991e252e449684b1
+completed with returncode 0, no truncation and empty stderr.
+Two read-only samples separated by 10.25 seconds showed exactly one
+instance of each known service: Monitor, RobotApp, AuxCtrl,
+everest-server, upgrade and log-server. Normal topology and the
+stock robotManager fingerprint matched in both. The boot identity,
+process identities, inventory and fingerprints of all seven native
+members were unchanged. Both samples included the complete
+unfinished pair. No service changes, robot control commands, map or
+HA configuration writes. Independent HA readback: docked, charging,
+100% battery, no confirmed active floor, review=1, busy=0, pending=0.
+This is stable normal-mode evidence, NOT writer isolation.
+
+Before designing any maintenance transaction, resolve a significant
+qualification gap: the earlier 5 December runtime inspection
+reported a different everest-server build from the stock image.
+All V3-V6 checkpoint routine findings concern the pinned stock ELF,
+not necessarily the executable currently running on the robot.
+Do not assume that stock addresses or persistence behavior transfer
+to another build.
+
+Added observe_active_everest.py as a separate read-only diagnostic.
+It independently verifies the stock SquashFS binary SHA-256, uses
+the established owner SSH transport, fresh docked HA guards and
+shared floor lock, and obtains two bounded copies of the actual
+executable file of the unique running everest-server process.
+It checks boot and process identity around each read, and requires
+the samples to agree before comparison. The script reads only the
+executable file linked by /proc/PID/exe, not process memory,
+environment, command line, credentials, other binaries or maps.
+Because sha256sum was unavailable in the previous device inspection,
+the binary comparison is performed in HA RAM. No binary file is
+persisted or exported. Output contains only aggregate identity,
+executable PT_LOAD byte-equivalence at matching addresses, and
+the number of five stock instruction windows that match. Even an
+exact executable match is not proof of runtime writer semantics,
+loaded library identity, writer isolation or safe installation.
+
+Four synthetic tests and all eight CI workflows passed at
+45676d95df1697b55ee2b681c8915bae40c7b77d
+(push diagnostic 48559366743). The nine-file bundle was SHA-verified
+and prepared in Maintenance Bridge, plan
+f57cdb879220488eaec22e328855be39. It has NOT executed.
+Separate specific approval is required for the two bounded SSH reads
+and fresh HA docked state checks. No change to restore, navigation
+or native write interlocks.
+
+NEXT: obtain the active executable comparison. If it differs,
+qualify runtime-specific static evidence without reusing stock
+addresses as authoritative. If it matches, still require separate
+writer isolation, fresh exact checkpoint qualification, and recovery
+evidence before any proposed native edit.
