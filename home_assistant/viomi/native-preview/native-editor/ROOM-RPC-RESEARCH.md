@@ -3405,3 +3405,56 @@ NEXT: obtain the matched/failed anchor groups; distinguish
 runtime-specific static storage evidence from actual writer
 isolation, persistence and physical-floor confirmation. Keep
 the successful Shadow result separate from live qualification.
+
+
+### 2026-12-10 — Runtime V2 completed, focused V3 gap audit prepared
+
+Specifically approved plan e95c7827026749a49b686bb5a7d44470
+completed with returncode 0, empty stderr and no truncation.
+Both docked guards passed; the two executable reads were identical
+with the same boot/process identity (13.16-second sample gap).
+The factory source was reverified and remained unchanged.
+
+Runtime V2 matched 59/64 anchors:
+- diagnostic references and direct dispatcher calls: 12/12;
+- separate checkpoint wrapper fields and flags: 12/12;
+- common reader/writer edges: 2/4 (both writer edges matched);
+- checkpoint path literals and fields: 10/12;
+- common grid writer stream calls and operands: 12/12;
+- candidate catalogue writer: 11/12.
+
+The five unmatched hypotheses are the two common-loader target
+addresses, two constructor field-initialization instructions and
+one catalogue append call. They are NOT reclassified as passed.
+The bounded common-writer window contained 22 unconditional
+direct BL sites, none directly targeting the hypothesized catalogue
+writer entry. This does not exclude other paths or indirect writes.
+The current running executable has strong static evidence of the
+same general checkpoint writer architecture as stock; neither
+full dataflow nor runtime persistence/writer isolation is established.
+
+Extended observe_runtime_checkpoint_binding.py (Runtime V3) while
+retaining all original 64 checks. New bounded diagnostics directly
+decode both actual loader targets, compare their equality, inspect
+allowlisted input-stream imports in the shared preceding interval
+when qualified, decode unconditional immediate STR candidates
+for fields +0x6c and +0x84 in the fixed constructor interval, and
+identify the catalogue helper's actual relocation-backed import
+role and nearby relevant calls. Unknown or absent imports are
+explicitly reported. No raw executable bytes, private hashes,
+process identifiers or arbitrary strings are exported.
+
+All eight RuntimeCheckpointBindingTests passed in PR diagnostic
+48588700562 at 6894aeab1a2728771627e6257201ce361fed6072.
+Seven of eight CI workflows had passed at the observation point;
+the push diagnostic was still running. The eleven-file V3 bundle
+was SHA-verified and prepared: plan 92e49d6e9efd47c9a5cec4b1fcc0911c.
+It has NOT executed. Specific approval is required for the two
+read-only executable samples and docked HA checks. No service
+changes, reboot, map writes, process-memory or secrets access,
+or binary export. Existing guards remain unchanged.
+
+NEXT: resolve the five specific static uncertainties using V3,
+then reassess the separate writer isolation and fresh checkpoint
+qualification milestones. No percentage of matching anchors is
+an authorization or probability of safe installation.
