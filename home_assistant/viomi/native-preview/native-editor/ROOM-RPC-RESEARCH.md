@@ -2713,3 +2713,33 @@ Prioritize the distinct native-room rename/SLAM coherence research
 rather than repeatedly re-proving the same archival association.
 No persistent observer, scheduler, map edit or navigation unlock
 was installed.
+
+
+### 2026-12-10 — fixed owner archive refresh qualified offline
+
+The existing archive_refresh_local.py now has nine passing isolated
+regression methods, including install idempotence, private permissions,
+tampered source/bundle and symlink refusal, extra-member refusal,
+single-flight lock, 60-second attempt cooldown, clock rollback and
+stale/future report rejection, sanitized result validation, real synthetic
+subprocess timeout and output limits, and absent Supervisor environment.
+The actual fixed observer is not executed by those tests.
+
+All eight push/PR workflow runs passed at commit
+df6fbf934b6b9b3784dbaff37d4d4b1000f431f5 (diagnostic run 48535730534).
+All ten dependency SHA-256 pins were independently checked against the
+exact repository sources, including the public MRPT decoder pinned
+separately. The complete eleven-file installation bundle was prepared
+and hash-verified by Maintenance Bridge v4, plan
+ab608ad0b581405dbc185b08eb5c6a90. This plan has NOT been executed.
+It installs only the fixed owner CLI and its private verified bundle
+under /config/viomi-map-manager/archive-refresh-v1; no observer run,
+configuration change, HA service registration, scheduled execution,
+robot commands or native map changes. Supervisor API access is disabled
+for this installation job. Any first live refresh is a separate action.
+
+NEXT: obtain specific approval for installation, verify its result,
+then separately qualify a single owner-triggered refresh and its
+expiring MQTT observation. No new dashboard execution endpoint or
+generic terminal interface. Retain the existing active-floor and
+navigation interlocks; no periodic SSH polling.
