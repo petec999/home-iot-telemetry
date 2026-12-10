@@ -87,7 +87,7 @@ FIXED = {
     "log/unfinished_data.info": "unfinished_resume",
     "config/memory_map_specail.ini": "config_marker",
 }
-SCHEME = re.compile(r"log/scheme_data\\.info[1-9][0-9]{0,9}\\Z")
+SCHEME = re.compile(r"log/scheme_data\.info[1-9][0-9]{0,9}\Z")
 
 
 def member_category(name):
