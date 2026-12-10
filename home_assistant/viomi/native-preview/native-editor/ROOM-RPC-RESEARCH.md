@@ -2306,3 +2306,43 @@ MRPT deltas; do not claim client-only name changes are validated
 unless the actual source-bound preview has been evaluated.
 All hardware and navigation interlocks remain false. No HA
 configuration, archive or robot map changes occurred.
+
+## 10 December — reversible single-catalogue candidate preparation
+
+The running HA validator is separately qualified for 16 accepted
+and 10 refused hypothetical intents (c3fee6f). That does not
+demonstrate a persisted device edit. Instead of the factory
+rename_room path, which can reconstruct cleaning-plan records,
+prepare a single native catalogue delta with the byte-exact
+codec. The previous same-content replay on 5 December
+(test-same-map-replay.py, V8-map-restore-research.md) provides
+evidence that isolated writers and a normal reboot can preserve
+an unchanged native snapshot. It does NOT prove that modified
+catalogue bytes are accepted or safe to install.
+
+Added native_rename_transaction.py. It shares the reviewed
+snapshot/ordinal resolution and private candidate construction
+with the existing offline preview. Public preview and HA
+validation contracts remain unchanged; neither returns native
+catalogue bytes. The new offline module constructs only one
+modified catalogue in RAM, rechecks that exact byte sequence
+using the strict rename guard, and keeps the original bytes
+plus fingerprints of every captured member. It independently
+rebuilds the candidate from trusted archive/PNG/intent inputs.
+The recovery preview requires the exact proposed snapshot and
+restores the original bytes in memory, not a reverse name
+substitution. This avoids overwriting plan-specific names that
+happen to match the proposed name. Synthetic tests exercise
+both mirror policies, exact field preservation, stale intent,
+forged candidates, and refusal when unrelated files or bytes
+differ. Private candidates have no archive serializer, device
+transport, command generation or file-write API.
+
+Next run the same candidate/recovery checks against both
+independently pinned saved archives. Before designing a live
+single-file transaction, obtain fresh qualified active map,
+writer/lifecycle evidence, immutable original backup and a
+separately approved rollback and reboot protocol. Do not reuse
+the historical same-content replay as an altered-content
+installer. No current device write, backup replacement,
+activation, physical-floor assertion or navigation permission.

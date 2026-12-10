@@ -22,9 +22,9 @@ def need(ok):
         raise ValueError("Unqualified native room-name preview")
 
 
-def preview(files:Mapping[str,bytes],mrpt,*,target_map_id:int,room_id:int,
-            expected_source_identity:str,requested_name:str,
-            update_exact_plan_name_mirrors:bool=False):
+def _evaluate(files:Mapping[str,bytes],mrpt,*,target_map_id:int,room_id:int,
+              expected_source_identity:str,requested_name:str,
+              update_exact_plan_name_mirrors:bool=False):
     """Build and independently verify a hypothetical name-only delta in RAM.
 
     The default preserves every cleaning-plan room verbatim. Explicitly
@@ -85,7 +85,7 @@ def preview(files:Mapping[str,bytes],mrpt,*,target_map_id:int,room_id:int,
          (exact_refs if update_exact_plan_name_mirrors else 0) and
          verified["cleaning_plan_room_name_references"]==exact_refs+custom_refs and
          dict(files)==original)
-    return {
+    report={
         "format":"viomi-native-room-name-preview-v1",
         "preview_only":True,
         "only_target_room_name_changed":True,
@@ -111,3 +111,17 @@ def preview(files:Mapping[str,bytes],mrpt,*,target_map_id:int,room_id:int,
         "robot_commands":0,
         "filesystem_writes":0,
     }
+
+    # Private offline transaction preparation only. The public preview
+    # and the HA WebSocket service still return aggregate reports.
+    return proposed[catalogue.NAME],report
+
+
+def preview(files:Mapping[str,bytes],mrpt,*,target_map_id:int,room_id:int,
+            expected_source_identity:str,requested_name:str,
+            update_exact_plan_name_mirrors:bool=False):
+    """Validate a hypothetical delta; expose no candidate bytes."""
+    _,report=_evaluate(files,mrpt,target_map_id=target_map_id,room_id=room_id,
+        expected_source_identity=expected_source_identity,requested_name=requested_name,
+        update_exact_plan_name_mirrors=update_exact_plan_name_mirrors)
+    return report

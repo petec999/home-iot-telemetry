@@ -141,8 +141,9 @@ def workspace_metadata(raw,*,expected_sha):
     return meta
 
 
-def validate(intent_raw,archive_raw,workspace_png,mrpt,*,archive_label,
+def _resolve(intent_raw,archive_raw,workspace_png,mrpt,*,archive_label,
              expected_archive_sha256,expected_workspace_sha256):
+    """Private immutable-source resolution shared by offline callers."""
     intent=parse_intent(intent_raw)
     need(archive_label in ("parter","pietro") and valid_sha(expected_archive_sha256) and
          valid_sha(expected_workspace_sha256) and
@@ -174,10 +175,18 @@ def validate(intent_raw,archive_raw,workspace_png,mrpt,*,archive_label,
          ordered==tuple(sorted(r.field_4 for r in plan.rooms)) and
          evidence.cleaning_plan_rooms_reference_known_ids)
     rid=ordered[intent["room_ordinal"]-1]
-    result=preview.preview(files,mrpt,target_map_id=plan.map_id,room_id=rid,
+    return files,dict(target_map_id=plan.map_id,room_id=rid,
         expected_source_identity=rows[0]["source_identity_sha256"],
         requested_name=intent["requested_name"],
         update_exact_plan_name_mirrors=intent["update_exact_plan_name_mirrors"])
+
+
+def validate(intent_raw,archive_raw,workspace_png,mrpt,*,archive_label,
+             expected_archive_sha256,expected_workspace_sha256):
+    files,args=_resolve(intent_raw,archive_raw,workspace_png,mrpt,
+        archive_label=archive_label,expected_archive_sha256=expected_archive_sha256,
+        expected_workspace_sha256=expected_workspace_sha256)
+    result=preview.preview(files,mrpt,**args)
     need(result["only_target_room_name_changed"] is True and
          result["all_non_name_room_fields_preserved"] is True and
          result["firmware_map_write_authorized"] is False and
