@@ -237,7 +237,9 @@ def pins(raw):
     return obj["sources"]
 
 
-def main(section_compare=None):
+def main(section_compare=None, *, capture_inspector=None, fresh_docked=False):
+    need(section_compare is None or capture_inspector is None)
+    need(capture_inspector is None or fresh_docked is True)
     existing.safe_code(existing.WRAPPER, existing.EXPECTED_CAPTURES, 250000)
     existing.safe_code(existing.CONTROL, existing.EXPECTED_CONTROL, 60000)
     floors = existing.FLOORS
@@ -256,20 +258,30 @@ def main(section_compare=None):
             trusted = pins(pin_read[0])
             saved_raw = {}
             saved = {}
+            saved_evidence = {}
             for label in LABELS:
                 path = floors / (label + ".zip")
                 saved_raw[label] = read_fixed(path, 10 * 1024 * 1024)
                 need(existing.sha(saved_raw[label][0]) == trusted[label]["archive_sha256"])
                 manifest, files = control.read_saved(reader, floors, label)
                 saved[label] = verified_members(manifest, files)
+                saved_evidence[label] = (manifest, files)
                 need(read_fixed(path, 10 * 1024 * 1024) == saved_raw[label])
+            if fresh_docked:
+                control.docked(wrapper)
             wrapper.docked()
             manifest, files = reader.c.collect(wrapper.ssh_transport(reader), "parter")
+            if fresh_docked:
+                control.docked(wrapper)
             wrapper.docked()
             need(manifest.get("transport") == "authorized-ssh")
             observed = verified_members(manifest, files)
             evidence = existing.finished_candidate_evidence(manifest, files, existing.status(manifest))
             details = qualification_details(manifest, files)
+            inspected = None
+            if capture_inspector is not None:
+                inspected = capture_inspector(manifest, files, saved_evidence)
+                need(type(inspected) is dict)
             comparisons = {label: {
                 **relation(observed, saved[label]),
                 "member_changes": member_changes(observed, saved[label]),
@@ -283,6 +295,9 @@ def main(section_compare=None):
                  all(read_fixed(floors / (label + ".zip"), 10 * 1024 * 1024) ==
                      saved_raw[label] for label in LABELS) and
                  not (floors / "pending.json").exists())
+    if capture_inspector is not None:
+        print(json.dumps(inspected, allow_nan=False))
+        return
     print(json.dumps({
         "format": ("viomi-fresh-native-baseline-audit-v3" if section_compare is not None
                    else "viomi-fresh-native-baseline-audit-v2"),
