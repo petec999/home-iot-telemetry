@@ -2376,3 +2376,40 @@ transaction with immutable original bytes and writer isolation.
 Unexpected post-reboot changes must block automatic replacement.
 No robot commands or archive, workspace or HA configuration writes
 occurred. Native write, persistence and navigation flags remain false.
+
+
+## 10 December — exact capture comparison and continuation checkpoint
+
+Added native_rename_capture_comparison.py and its synthetic regression
+suite. Rebuild the private candidate from independently pinned original
+inputs before classifying a pair of supplied snapshots. Distinguish exact
+original, exact proposed, nonmatching captures, unexpected member inventory,
+unexpected non-catalogue bytes, unexpected catalogue bytes and invalid
+capture. All captured members are compared, not only the finished grid or
+the room list. Neither equality nor classification proves that a capture
+is fresh, authentic or a complete inventory of the actual device. The
+caller must supply independently verified capture provenance and inventory.
+The comparison never authorizes firmware writes, rollback, persistence
+or navigation, and never emits private names, source hashes or bytes.
+
+The two new regression methods (14 classification subcases across
+both mirror policies, plus a forged-candidate rejection) ran successfully
+using the pinned MRPT parser. At commit 74717a6e389be33073e2eb2ec11b0c6c08e6e98f
+all eight push/PR workflow runs completed successfully; push diagnostic
+run 48513226717 contains the actual test output.
+
+A read-only HA state check on 10 December found both vacuum entities
+docked, Floor Control not busy and not pending, but its active floor
+remains unconfirmed (review required). No fresh native file capture,
+device command, configuration change or installation was performed.
+Do not confuse HA docked state with qualified native identity.
+
+NEXT: obtain a separately authorized read-only fresh two-pass capture.
+Review collector provenance and inventory (including unfinished lifecycle
+members), normalize only the verified mnt/UDISK prefix, and compare the
+complete captured native set against each pinned archive without exporting
+private identifiers. If neither exactly matches, do not repurpose an old
+candidate; qualify the fresh baseline and regenerate any preview only
+from that baseline. A live write/rollback or reboot protocol is a separate
+milestone requiring writer isolation, immutable original bytes, fresh
+identity and explicit authorization. All interlocks remain false.
