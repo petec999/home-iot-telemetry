@@ -2074,3 +2074,64 @@ interlocks unchanged. No live map identity, actual RPC
 acceptance, vendor side-effect-free delta, or reload persistence
 has been verified. No robot commands or archive/HA writes
 occurred.
+
+## 10 December — selector registration and exact archive room-field differences
+
+The individually approved, SHA-verified offline job returned 0.
+Both archive manifests and all member digests were independently
+rechecked, and archive file identity and SHA-256 were unchanged
+after the run. Both saved maps still have a single selected
+cleaning plan with ID 1. Comparing the complete decoded room
+records by native ID and order shows exactly one differing field:
+field_20 in all three rooms of the first archive and all five
+rooms of the second. Field_5, name bytes and raw center bits
+match. The private values themselves were not exported.
+No meaning is assigned to field_20 from this comparison alone.
+A whole-room copy would therefore be a material regression even
+on these simple plans. The strict rename guard must keep
+rejecting any alteration of this non-name field.
+
+The complete bounded registration prefix 0x2a8a58..0x2a9214
+and the helper prefix 0x2a9790..0x2a9910 were returned.
+The registration function initializes r4 to 1 (0x2a8a64)
+and r6 to 0x100 (MOV rotated immediate at 0x2a8aac).
+The observed repeated entry construction uses the three-word
+layout at sp+0xc. At 0x2a91dc..0x2a91ec it loads selector
+0x1ce, stores r6 at sp+0x10 and r4 at sp+0x14 and calls
+0x2a9790. Neighboring registered entries use offsets 252
+for 0x1cc and 260 for 0x1d0. This is consistent with the
+ARM C++ virtual member-pointer representation; the
+complete registration lookup/invocation has not been traced.
+
+Twelve independent aligned handler pointer clusters include
+the same neighboring handlers 0x2e0a0c, 0x2e0e2c and
+0x2e1e30. In each, a candidate address point exactly 256 bytes
+before the middle handler pointer has a zero offset-to-top
+word and a nonzero candidate typeinfo pointer. The alternative
+252/260 offsets do not exhibit that same header shape.
+Eleven candidates also begin with five executable-address
+words. This independently corroborates the registered
+0x100 slot offset and the identification of 0x1ce with
+the DeviceMapPlanParams receiver; exact dynamic class identity,
+member-pointer invocation and actual runtime delivery are
+still not verified. Do not equate this static correspondence
+with an observed successful RPC.
+
+The plan helper prefix at 0x2b75f8 contains an ID comparison
+and record/vector copy operations, not just string replacement.
+Its complete effects on field_20 and other persisted plan
+fields remain unqualified. The initial proposed inline script
+exceeded the bridge limit; only the separately approved
+8114-byte version was executed.
+
+Next narrow the remaining practical question to preservation
+of field_20 along the plan-ID-1 branch and the actual
+0x2b75f8 call arguments. If a separate controlled runtime
+experiment is later authorized, bind it to a fresh verified
+active map and room ID, a reversible name, original backups,
+an exact readback comparison (including field_20), and
+persistence after reload. Do not run that experiment or alter
+the existing guard under this static-audit approval.
+No robot access, commands, firmware execution, archive/native
+map or HA configuration writes occurred. Write/navigation
+interlocks remain false.
