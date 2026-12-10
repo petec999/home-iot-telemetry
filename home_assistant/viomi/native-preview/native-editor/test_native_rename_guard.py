@@ -66,5 +66,52 @@ class RenameReadbackTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.verify(source,modified,self.mrpt,**args)
 
+
+    def test_existing_plan_one_preserves_non_name_fields_and_full_room_list(self):
+        # Both archived floor profiles contain plan 1, all rooms in
+        # catalogue order, and plan-specific field_20 values. Recreate
+        # that shape with invented data; do not model vendor execution.
+        source,_=fixture_files()
+        old=customers.decode(source[catalogue.NAME])
+        first=old.current
+        clean=replace(first.plans[0],plan_id=1,
+                      rooms=tuple(replace(r,field_20=7) for r in first.rooms))
+        first=replace(first,current_plan_id=1,plans=(clean,))
+        old=replace(old,current=first,maps=(first,old.maps[1]))
+        source={**source,catalogue.NAME:customers.encode(old)}
+        identity=next(x["source_identity_sha256"] for x in
+            catalogue.decoded_catalogue(source,self.mrpt)["maps"] if x["map_id"]==111)
+        args=dict(target_map_id=111,room_id=11,expected_source_identity=identity,
+                  requested_name="Offline test")
+        name=guard.name_bytes(args["requested_name"])
+        main=tuple(replace(r,name_bytes=name) if r.field_4==11 else r for r in first.rooms)
+        mirror=tuple(replace(r,name_bytes=name) if r.field_4==11 else r for r in clean.rooms)
+        good=replace(first,rooms=main,plans=(replace(clean,rooms=mirror),))
+        def candidate(plan):
+            return {**source,catalogue.NAME:customers.encode(
+                replace(old,current=plan,maps=(plan,old.maps[1])))}
+        verified=guard.verify(source,candidate(good),self.mrpt,**args)
+        self.assertEqual(verified["exact_mirror_name_updates"],1)
+        self.assertFalse(verified["firmware_map_write_authorized"])
+        self.assertFalse(verified["navigation_authorized"])
+        # Explicitly reject plausible collateral changes from reconstructing
+        # a plan from only the incoming name-update records.
+        cases={
+            "replace_plan_with_requested_room_only":(mirror[1],),
+            "copy_full_main_room_records":main,
+            "reset_requested_room_field_20":(mirror[0],replace(mirror[1],field_20=0)),
+            "reset_unrelated_room_field_20":(replace(mirror[0],field_20=0),mirror[1]),
+            "reset_requested_room_center":(mirror[0],replace(mirror[1],center_bits=bytes(8))),
+            "reset_requested_room_field_5":(mirror[0],replace(mirror[1],field_5=0)),
+            "reorder_plan_rooms":tuple(reversed(mirror)),
+        }
+        for label,rooms in cases.items():
+            with self.subTest(label=label),self.assertRaises(ValueError):
+                guard.verify(source,candidate(replace(good,plans=(replace(clean,rooms=rooms),))),
+                             self.mrpt,**args)
+        with self.assertRaises(ValueError):
+            guard.verify(source,candidate(replace(good,plans=(replace(clean,name_bytes=b"" ,rooms=mirror),))),
+                         self.mrpt,**args)
+
 if __name__=="__main__":
     unittest.main()

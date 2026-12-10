@@ -2135,3 +2135,64 @@ the existing guard under this static-audit approval.
 No robot access, commands, firmware execution, archive/native
 map or HA configuration writes occurred. Write/navigation
 interlocks remain false.
+
+## 10 December — existing instruction evidence exposes plan reconstruction risk
+
+This follow-up used already captured, SHA-qualified instruction
+words from the previous approved audits. They were assembled as
+A32 instructions and disassembled locally with LLVM; no new
+firmware read, loading of a vendor binary, or execution occurred.
+
+The DeviceMapPlanParams receiver makes TWO passes over field 5.
+The first copies the main-room vector (0x2e0f5c..0x2e0f64),
+matches each incoming room ID and calls the qualified name setter,
+then copies that vector back at 0x2e1020..0x2e1028.
+
+The second pass starts at 0x2e1248: it copies the incoming
+DeviceRoomInfo, constructs a fresh native room at sp+0x1d8
+(0x2e1268 -> 0x2b596c), writes the incoming ID at
+0x2e1124, calls the name setter at 0x2e1144, and writes the low
+byte of the incoming message field 4 (local message+0x14) to
+native room+0x14 at 0x2e1160..0x2e1168. The inline append
+path copies this byte at 0x2e1200 along with other native fields
+and advances a new vector by 32 bytes. The allocation path
+calls 0x2576a0. At 0x2e1420..0x2e1448 the new vector is passed
+to a helper targeting the temporary cleaning-plan room collection
+and its size is recorded. This is a material risk for a
+rename-only RPC containing one room, especially when field 4
+is absent; an entire plan may be reconstructed rather than
+merely renaming an existing room reference. Constructor defaults,
+complete copy helper behavior and actual resulting persisted delta
+remain to be independently verified.
+
+At 0x2e19d4..0x2e19ec an existing plan record matching field 2
+takes the branch to 0x2e1bcc. The existing-plan path
+0x2e1bd0..0x2e1c18 copies scalar fields and calls helpers for
+name, walls and room-vector-like storage, then rejoins 0x2e1a50.
+The helper 0x2b75f8 checks incoming cleaning-plan ID against
+the parent current-plan field at +0x20, locates a matching
+60-byte record and copies its scalar and vector fields
+(0x2b7690..0x2b76d4). This is not a name-only operation.
+The preceding archive comparison showed that the native main
+and plan room records differ at field_20 for every room.
+Consequently the existing selected plan ID 1 is NOT sufficient
+to demonstrate preservation of the plan.
+
+Added regression coverage for whole-plan room-list replacement,
+copying main records into the plan, resetting field_20 of
+either the target or unrelated room, resetting center bits
+or field_5, changing plan name, and reordering rooms. Only
+the name-only mirror delta passes the unchanged strict guard.
+These are synthetic candidate deltas, not predictions of
+firmware runtime behavior.
+
+Next inspect the complete constructors/vector-copy helpers
+(0x2b596c, 0x2211bc, 0x2576a0), and the RobotApp producer
+to determine whether it supplies the complete plan or only
+the requested room records. Independently inspect the
+already known map_plan parser for an ordinary supported
+name-update path that can omit field 2; do not assume that
+alternative is safe. Do not send rename_room on the device
+while the possible plan replacement remains unresolved.
+All write/navigation interlocks remain false. No map, HA
+configuration or firmware changes or device commands occurred.
