@@ -39,6 +39,31 @@ class CheckpointImportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.direct_call(elf,{},0x1104)
 
+    def test_exact_add_semantics_accept_equivalent_immediate_encodings(self):
+        for word in (0xe2841e2c, 0xe2841d0b):
+            self.assertTrue(audit.add_immediate(word, rd=1, rn=4, offset=0x2c0))
+        for word in (0xe2941e2c, 0x02841e2c, 0xe2842e2c,
+                     0xe2851e2c, 0xe2441e2c, 0xe2841e2d,
+                     0xe0841002, None):
+            with self.subTest(word=word):
+                self.assertFalse(audit.add_immediate(word, rd=1, rn=4, offset=0x2c0))
+
+    def test_fixed_anchor_failure_identifies_address(self):
+        elf = call_fixture()
+        with patch.object(audit, "WORDS", {0x1100: 0}), \
+             patch.object(audit, "CATALOGUE_OBJECT_ADD", 0x1104):
+            with self.assertRaisesRegex(ValueError, "previous_checkpoint_instruction_mismatch_00001100"):
+                audit.verify_anchors(elf)
+        raw = bytearray(elf.raw)
+        struct.pack_into("<I",raw,0x204,0xe2841d0b)
+        elf = audit.audit.ELF32ARM(bytes(raw))
+        with patch.object(audit, "WORDS", {0x1100: audit.relative.u32(elf, 0x1100)}), \
+             patch.object(audit, "CATALOGUE_OBJECT_ADD", 0x1104):
+            result = audit.verify_anchors(elf)
+            self.assertEqual(result["exact_checkpoint_words_verified"], 1)
+            self.assertTrue(result["catalogue_object_add_semantics_verified"])
+            self.assertEqual(result["catalogue_object_add_word"], "0xe2841d0b")
+
     def test_source_pinning_and_no_tool(self):
         with self.assertRaisesRegex(ValueError,"analysis_binary_sha256_mismatch"):
             audit.inspect(call_fixture().raw)
