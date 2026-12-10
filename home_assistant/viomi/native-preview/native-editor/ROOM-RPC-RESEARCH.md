@@ -2687,3 +2687,29 @@ unnecessary frequent SSH polling loop. Preserve TTL, independent
 freshness gates, and all navigation and map-write interlocks.
 Separately investigate firmware checkpoint coherence and the
 qualification needed before any actual room-name transaction.
+
+
+### 2026-12-10 — existing standard HA dashboard template verified
+
+While the specifically approved MQTT observation was still fresh,
+the exact Jinja content from archival-floor-standard-markdown-card.yaml
+was rendered by the actual HA template engine, using current sensor
+attributes and current Floor Control state. The rendered output was
+"Archiwalny kandydat: parter", 9965 differing SLAM cells, and the explicit
+warning that active floor confirmation, room/zone cleaning and restore
+remain blocked. The existing V3 gallery uses this same Markdown card
+contract. No new UI resource or dashboard change is required for this
+diagnostic text. Browser layout and installed view configuration were
+not independently inspected in this turn.
+
+Decision for the next implementation milestone: retain the existing
+180-second, non-retained diagnostic contract and avoid periodic SSH
+polling just to keep the indicator green. A future on-demand refresh
+should have a fixed, reviewed entry point, bounded runtime and a
+single in-flight operation; it must not expose arbitrary shell or
+Python execution through a dashboard card. It requires separate
+installation approval. The existing sensor can naturally expire.
+Prioritize the distinct native-room rename/SLAM coherence research
+rather than repeatedly re-proving the same archival association.
+No persistent observer, scheduler, map edit or navigation unlock
+was installed.
