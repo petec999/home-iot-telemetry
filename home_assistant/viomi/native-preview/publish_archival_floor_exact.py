@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import struct
 import time
 
 import observe_floor_identity_exact as observer
@@ -76,7 +77,7 @@ def run(*, observe=observer.main, publish=channel.publish, clock=time.time):
             "ha_config_writes": 0,
         }
     except (OSError, ValueError, RuntimeError, TypeError, KeyError, ImportError,
-            AttributeError, OverflowError, UnicodeError) as error:
+            AttributeError, OverflowError, UnicodeError, struct.error) as error:
         return {
             "outcome": "refused",
             "error_type": type(error).__name__,
