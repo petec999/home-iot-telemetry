@@ -334,3 +334,31 @@ archiwach pozostają oddzielnymi etapami. Nie ma połączenia
 online z walidatorem z poziomu karty; eksport jest prywatny,
 a wykonanie walidatora wymaga osobnego, zaufanego odczytu.
 Wszystkie blokady zapisu i nawigacji pozostają aktywne.
+
+### 10 grudnia — walidacja propozycji na obu archiwach
+
+Osobno autoryzowany audyt zakończył się kodem 0. Zainstalowany
+zasób JavaScript, obie maski PNG i oba archiwa zweryfikowano
+według wcześniej niezależnie ustalonych sum SHA-256 przed
+testem i po nim. Wszystkie pliki pozostały niezmienione.
+
+Dla trzech pokojów pierwszego archiwum i pięciu drugiego
+przeszło łącznie 16 hipotetycznych zmian nazw (po dwie polityki
+kopiowania nazw na każdy pokój). Wszystkie osiem prób domyślnych
+zachowało nazwy w planach, a osiem prób jawnej aktualizacji
+identycznych kopii starej nazwy zmieniło po jednej takiej kopii.
+Zachowano wszystkie pola niezwiązane z nazwą, kolejność i liczbę
+pokojów oraz inne pliki natywne. Odrzucono wszystkie 22 próby
+z niezgodnym źródłem, nieprawidłowym numerem pokoju, nazwą,
+polityką kopii lub niedozwolonymi flagami uprawnień.
+
+W środowisku wykonawczym HA nie znaleziono Node.js. Propozycje
+w tym audycie wygenerował zgodny z kontraktem Python
+(`python_contract_fallback`), a nie rzeczywiście wykonany
+zainstalowany kod JavaScript. Wcześniejszy test zgodności
+JavaScript–Python na syntetycznej masce w CI pozostaje
+odrębnym dowodem. Nie oznacza to odbioru całej ścieżki
+w rzeczywistej przeglądarce ani automatycznego połączenia
+karty z backendem. Nie wysłano poleceń do odkurzacza,
+nie zmieniono HA, archiwów, masek ani map urządzenia.
+Wszystkie blokady trwałego zapisu i nawigacji pozostają aktywne.
