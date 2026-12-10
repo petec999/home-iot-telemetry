@@ -1543,3 +1543,64 @@ approved 7979-byte version was executed. No firmware execution,
 native map or HA configuration writes, robot access or commands
 occurred. Runtime rename, reload persistence, map/room identity
 and write/navigation authorization remain unverified/false.
+
+## 10 December — bounded catalogue mutation and conditional writer paths
+
+The individually approved, SHA-verified offline job returned 0.
+The two catalogue helper calls and subsequent writer calls were
+reverified in both short wrappers and the longer caller.
+
+LLVM disassembly of the captured factory instruction words
+(without loading or executing factory binaries) establishes:
+- Wrapper 0x2556d4 passes the embedded catalogue at parent+0x2c0
+  and its original second argument to 0x2b7f80. It tests r0
+  against zero at 0x2556ec and returns on zero. The nonzero path
+  constructs a temporary object, calls 0x2b79ec with parent+0x2c8,
+  then calls 0x24f268 and the verified catalogue writer 0x252e18
+  at 0x255720. The log-like call afterwards loads original
+  second argument+8. The 0x255758 wrapper has the same overall
+  structure, using 0x2b7bc0 and writing at 0x2557a4.
+- The 0x2b7f80 helper begins with a vector-like range at catalogue
+  offsets +0x50/+0x54. It reads second argument+8, compares
+  that word with record+8 and iterates with 68-byte stride.
+  Its further code includes field copies and object cleanup.
+  A nonzero return gates the wrapper's writer.
+- The 0x2b7bc0 helper begins with a different vector-like range
+  at catalogue offsets +0x40/+0x44. It compares catalogue+0x28
+  against record+4 with a 60-byte stride, and copies a matching
+  record into a temporary object, including byte+8 and fields
+  at +0xc/+0x18/+0x1c/+0x20/+0x2c/+0x30.
+  The actual semantics of either record key are still unknown.
+  Neither helper is yet identified as specifically rename_room.
+
+The first wrapper has eight direct BL word matches (four in
+similar-looking function neighborhoods plus 0x2dadac,
+0x2dae84, 0x2df988, 0x2e17dc). The second has one at
+0x2e0c58 inside 0x2e0a0c. The long caller 0x25436c has one
+direct BL match at 0x2e39f0 inside 0x2e33f0. Reverse matches
+from 0x2dacb8 and 0x2dae28 converge on 0x2e1e30 and 0x2e219c.
+Several other upstream intervals have no direct BL matches;
+indirect dispatch and merged unwind entries remain possible.
+Single aligned pointer hits for these functions were also
+observed, but are not qualified dispatch tables.
+
+The path helper 0x24b614 calls strlen then 0x24b564 and appears
+to construct/copy a string, not perform a write. The qualified
+catalogue path construction interval 0x24cd2c includes the
+ADD parent+0x78 followed by construction of a string and
+append/move/swap calls near the known customer_map_list_path
+reference. A focused static argument-flow check is still
+needed to prove the exact stored field and final pathname.
+
+Next inspect the fixed log-format references in the short
+wrappers and helpers (only bounded, allowlisted semantic
+keywords; do not dump arbitrary strings), and the unique
+upstream neighborhoods 0x2e0a0c / 0x2e33f0 and converging
+0x2e1e30 / 0x2e219c, for a specific external message selector
+and matching object fields. This is a more direct route to
+the rename trigger than further broad scans. Do not equate
+a conditional catalogue commit with a confirmed room rename.
+The verified factory image, maps and HA configuration were
+unchanged; no robot access or commands, firmware execution,
+or navigation/write authorization. Runtime persistence and
+ID namespace equivalence remain unverified.
