@@ -2453,3 +2453,35 @@ bounded result, and distinguish exact archive match from changed
 members or unqualified capture. Do not prepare a native-file write
 from historical archives. All persistence, write and navigation
 interlocks remain false.
+
+
+## 10 December — fresh baseline audit completed
+
+The specifically approved Maintenance Bridge v4 plan completed with
+returncode 0, no truncation and empty stderr. The report verified two
+matching authorized SSH reads, seven captured native members, unchanged
+owner-pinned archives, a consistent inventory and a complete unfinished
+file pair. Finished candidate evidence was not qualified.
+
+Compared with the archived ground-floor set, the current capture has
+no missing members, two additional members and three differing common
+members. The native room catalogue is byte-identical. Compared with
+the upper-floor archive, one member is missing, three are additional,
+three common members differ and the catalogue differs. Neither archive
+is an exact match. Ground-floor catalogue identity is evidence, not
+physical-floor or active-map proof. The result does not identify which
+three common members changed or which finished-candidate predicate
+failed; further read-only evidence is required.
+
+No robot-control commands, native-file writes or HA configuration
+writes occurred. The existing pinned archives were not modified.
+The completed plan is not reusable. Keep all write, navigation and
+persistence interlocks false.
+
+NEXT: add a bounded, privacy-preserving diagnostic of failed candidate
+qualification predicates and per-member equality categories (no
+private paths, raw data or source hashes). Distinguish scheme/grid
+geometry and lifecycle changes from catalogue changes; do not assume
+that the catalogue match establishes current map identity. Obtain
+separate approval for any new live capture. Do not prepare a native
+write from either historical archive.
