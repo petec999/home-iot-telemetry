@@ -1,0 +1,15 @@
+{
+  "domain": "viomi_native_rename",
+  "name": "Viomi native room-name preview",
+  "version": "0.1.0",
+  "documentation": "https://github.com/petec999/home-iot-telemetry/tree/feature/viomi-native-room-diagnostics-20261207/home_assistant/viomi/native-preview/ha-native-rename",
+  "codeowners": [
+    "@petec999"
+  ],
+  "dependencies": [
+    "websocket_api"
+  ],
+  "iot_class": "local_push",
+  "integration_type": "service",
+  "requirements": []
+}
