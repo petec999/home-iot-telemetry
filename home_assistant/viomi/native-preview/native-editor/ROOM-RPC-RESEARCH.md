@@ -2795,3 +2795,40 @@ and checkpoint coherence analysis rather than repeat the same
 successfully validated refresh. Native rename installation still
 requires a fresh qualified source, writer isolation and separate
 rollback/persistence evidence.
+
+
+### 2026-12-10 — targeted stock checkpoint writer audit prepared
+
+The previously validated installed archival refresh is complete.
+The next unresolved question is the separate lifecycle of the saved
+room scheme and finished/unfinished SLAM checkpoint files. Earlier
+stored timeline evidence and the fresh exact observer consistently
+show a stable room scheme, a changed finished grid and an independent
+unfinished pair. This is not a diagnosis of firmware corruption or
+proof of native navigation safety.
+
+Added arm_checkpoint_calls.py and synthetic ELF/ZIP tests. The new
+static audit uses the previously stored factory 0017 everest-server
+member, with the independent factory SHA-256 pin. It does not extract,
+load or execute the ELF. Five previously investigated address windows
+(loadSchemeSlamData candidate 0x4e2a40, loadSlamData 0x4e6bb0,
+loadFinishedSlamData 0x4e76bc, saveSlamData 0x4e7be4 and
+saveFinishedSlamData 0x4e7dac) are treated as bounded candidate ranges,
+not proven function extents. Exact fixed filename literals, separate
+finished/unfinished references, A32 direct branch candidates and
+per-window counts are reported alongside bounded factory instruction
+words. Stripped/unknown names, indirect branches and Thumb paths
+are not silently assigned semantics. No private device/map data is
+read or emitted.
+
+All three new synthetic test methods and all eight push/PR workflow
+runs passed at cd7d0f2e84b210dd15de82c57970ed3b7eb759bc
+(diagnostic run 48538854018). Maintenance Bridge prepared and
+SHA-verified the five-file bundle, plan
+1ed1b11a21fa49b5a6b4ed61ce0fc430, with no Supervisor API access.
+This exact plan has NOT been executed. It requires its own approval.
+NEXT: collect the bounded result; independently disassemble the
+factory words and qualify paths/callers for finished and unfinished
+writers. If a static premise is unqualified, investigate rather than
+relax the checkpoint, write or navigation gates. No robot access,
+firmware execution, native or HA configuration write is authorized.
