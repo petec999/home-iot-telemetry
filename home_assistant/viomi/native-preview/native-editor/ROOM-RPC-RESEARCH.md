@@ -2196,3 +2196,69 @@ alternative is safe. Do not send rename_room on the device
 while the possible plan replacement remains unresolved.
 All write/navigation interlocks remain false. No map, HA
 configuration or firmware changes or device commands occurred.
+
+## 10 December — native constructor and vector copy confirm collateral-change risk
+
+The individually approved, SHA-verified offline job returned 0.
+The referenced branch callsites were reverified and both stock
+binaries were read without executing firmware. The returned
+instruction words for 0x2b596c, 0x2211bc, 0x38b810 and
+0x389cf4 were independently disassembled locally with LLVM.
+
+The native room constructor 0x2b596c..0x2b59a4 stores zero at
+room+4, +5, +6 and +0x14 (STRB at 0x2b5990..0x2b599c).
+It also clears the name vector pointers and the two words
+at room+0x18/+0x1c. Thus new room objects do not inherit
+the existing room's field_20 or center coordinates.
+
+The room vector assignment helper 0x2211bc uses a 32-byte
+record stride. At 0x221220..0x221260 it copies the ID,
+other byte fields, name vector, field_20 (LDRB/STRB at
+0x22124c/50) and both center words. The similar branches
+at 0x221340..0x221354, 0x2213cc..0x2213e0 and
+0x2214b4..0x2214c8 also copy field_20 and both center
+words. The shrinking branch at 0x221274..0x2212ec
+destroys surplus records and assigns the new vector end.
+This is a full vector assignment, not a name-only merge.
+The 0x2576a0 allocation path likewise copies field_20
+and both center words when appending a native room.
+
+The full RobotApp rename parser reaffirms that it sets
+map field 1 from params[0] and field 2 to literal 1,
+then for each requested pair adds a repeated room message
+and sets its ID via 0x3378fc and name via 0x38d180.
+There are no calls in that bounded loop to populate the
+other room fields or retrieve the existing complete plan.
+Combined with the receiver's earlier identified second
+pass and plan-ID-1 branch, the constructor/vector evidence
+establishes a concrete static collateral-change risk,
+including possible replacement of the plan's room list
+and non-name room values. This is not a measured runtime
+delta; do not claim that every rename necessarily destroys
+a plan. Runtime delivery, exact branch conditions and
+persistence remain untested.
+
+The actual map_plan dispatcher target 0x389cf4 has a
+normal return at 0x389f08; the longer returned range also
+contains separate neighboring parsers. The first parser
+reads only params[0] and params[1] numeric fields, creates
+a different object via 0x30a0dc, calls its two setters at
+0x389dbc/0x389dd8, and emits selector 0x110b at 0x389e78.
+No room-name string or repeated room records are supplied
+by this parser. It is not a demonstrated alternative
+room-name-only operation. Do not assign behavior of its
+neighboring parsers to map_plan.
+
+Decision: keep stock rename_room disabled in the editor.
+Do not use a successful transport acknowledgment as a
+substitute for the strict name-only readback. The existing
+offline native catalogue codec and guard provide a useful
+basis for separately qualified non-live name-edit previews,
+but do not authorize any native-file replacement, internal
+IPC injection, firmware changes, or a live experiment.
+The next implementation milestone should be an explicitly
+inert rename preview with preserved plan-specific fields;
+a persistent device update needs a separately qualified
+method and controlled before/after/reload evidence.
+No robot access, commands, firmware execution, native
+map or HA configuration writes occurred.
