@@ -246,6 +246,7 @@ jobs:
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_calls.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_squashfs.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_field_binding.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_dispatch.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_probe_stock_room_pic.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_split_rpc_preview.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_audit_saved_door_evidence.py' -v
