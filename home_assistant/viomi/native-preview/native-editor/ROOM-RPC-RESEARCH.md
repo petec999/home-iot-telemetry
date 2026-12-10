@@ -1950,3 +1950,71 @@ firmware execution, native-map or HA configuration writes
 occurred. Runtime RPC acceptance, selected map/room identity,
 readback delta and persistence after reload remain
 unverified; write/navigation interlocks remain false.
+
+## 10 December — exact room-name setter and remaining plan-side-effect gate
+
+The individually approved, SHA-verified offline job returned 0.
+The handler's call to 0x2b917c and the later catalogue save
+wrapper were reverified, as was the RobotApp field-2 setter.
+
+The complete 440-byte setter interval 0x2b917c..0x2b9334 was
+returned. LLVM A32 disassembly of these captured instruction
+words (assembled into a temporary local object for disassembly,
+never executed) confirms:
+- Reads the input C++ string pointer and length, copies the
+  byte range using memcpy and memmove with allocation/cleanup
+  as needed.
+- The room object's vector-like name storage has begin/end/
+  capacity pointers at +8/+0xc/+0x10. The common completion
+  at 0x2b9214 updates the end pointer, and at 0x2b9220 writes
+  the resulting length with STRB to room+6.
+- The previously established matching-ID branch calls this
+  setter with the selected native room and incoming field-3
+  string. This is now direct static evidence of an individual
+  room-name setter, not the previously misidentified map-name
+  setter. Its one-byte length is consistent with the codec;
+  keep the conservative local UTF-8 input validation and
+  255-byte maximum. This does not establish vendor acceptance
+  of all names, encodings or lengths.
+
+The RobotApp parser passes literal 1 to 0x337420, whose
+body stores the value at DeviceMapPlanParams+8 and marks
+the corresponding presence bit. In the receiver, 0x2e17a8
+tests presence bit 1, 0x2e17b0 loads field 2 and 0x2e17b8
+takes the additional branch for a nonzero value. The
+0x2e19a0 branch copies a plan-record vector, searches records
+with 60-byte stride by their +4 word matching the field-2
+value, and contains vector insertion and update operations.
+It calls 0x2b79ec at 0x2e1a8c, then conditionally calls
+0x2b75f8 at 0x2e1acc; 0x2e1b44 rejoins the route to
+the current-plan save wrapper at 0x2e17dc. The exact
+persisted consequences depend on existing plan records and
+other conditions. It would be premature to call literal 1
+a harmless rename-only opcode or claim it necessarily
+changes the active plan. The existing strict name-only
+readback verifier remains unchanged.
+
+The prior virtual-table search reported 13 aligned handler
+pointer word candidates, but zero typeinfo-qualified table
+address points under its restrictive backward scan. This
+does NOT disprove indirect dispatch. A better lead is
+0x2a91dc..0x2a91ec: actual A32 disassembly shows construction
+of a three-word entry at sp+0xc with selector 0x1ce,
+a value from r6 at +4, and r4 at +8, followed by BL
+0x2a9790. Neighboring calls construct analogous entries
+for selectors 0x1cc, 0x1d0 and 0x1d2, with respective
+second words 252, 260 and 264. This suggests a selector-to-
+member dispatch registration but neither the r6 value nor
+the receiving slot is yet independently qualified. The
+next narrow static audit should resolve the originating
+r6 assignment and the registration helper/lookup, not
+repeat the global scans. Also prioritize an offline
+preflight of current/default plan identity and the expected
+name-only delta on the saved native archives, without
+printing household names or identifiers.
+
+No firmware was executed and no robot access, robot commands,
+native-map or HA configuration writes occurred. Actual RPC
+acceptance, selected map/room identity, the complete
+side-effect-free delta and persistence after reload remain
+unverified. All write/navigation interlocks remain false.
