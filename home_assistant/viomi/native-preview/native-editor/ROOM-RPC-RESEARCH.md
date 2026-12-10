@@ -3169,3 +3169,62 @@ NEXT: obtain the real stored-snapshot shadow result. If it passes,
 retain the strict guard and separately design writer isolation and
 fresh-state/rollback evidence; if it fails, diagnose the actual
 precondition rather than selecting a favorable older capture.
+
+
+### 2026-12-10 — stored-snapshot shadow rename completed; normal-mode service diagnostic prepared
+
+The specifically approved Shadow plan fd94d6b5aca944899338461d657eb224
+completed with returncode 0, no truncation and empty stderr.
+Both independently pinned floor references and the newest stored
+double-read ZIP were verified, with all source archives unchanged.
+The unique archival candidate was ground floor, with three room
+records. All six hypothetical name-only trials (both mirror
+policies for each room) passed on the coherent reference and
+preserved the observed non-catalogue bytes, room/area binding
+and exact in-memory original restoration. Three exact-name
+cleaning-plan mirror updates were counted across the trials.
+
+The observed stored scheme differed from finished by 9965 cells
+and unfinished by 17500 cells. All six strict observed-snapshot
+trials were correctly refused; zero passed. This is diagnostic
+evidence of isolated catalogue byte transformation, NOT a
+qualified live edit. No candidate bytes exported, no SSH to
+robot, no MQTT, no map or HA configuration writes. No change
+to the existing strict guard, restore or navigation permissions.
+Resume semantics, atomicity, live freshness, physical floor,
+writer isolation and persistence remain unverified.
+
+The next milestone is a fresh normal-mode stability observation
+that recognizes the complete unfinished pair without altering
+the existing strict service/restore preflight. The historical
+same-content boot/replay test does not qualify changed catalogue
+bytes or the present seven-member inventory.
+
+Added observe_checkpoint_services.py. It uses only the existing
+SHA-reviewed owner capture/control modules and the separately
+pinned public native_capture.py read-only SSH transport. A fixed
+bounded probe reads the recognized native file set (finished pair,
+catalogue, unique scheme, marker, optionally complete unfinished
+pair), stock manager fingerprint, autostart link and identities
+of the six known service processes. Two samples under the existing
+shared lock and fresh docked HA checks compare full file fingerprints,
+boot and process identity (normal R/S scheduling transitions are
+allowed). Private identifiers, process IDs, hashes and native bytes
+are not exported. The report is observational, not a maintenance
+mode check or proof of full writer isolation. No service changes,
+reboot, movement, restoration, MQTT or device/HA configuration
+writes.
+
+All four synthetic test methods, including running the fixed shell
+against a local synthetic filesystem/proc fixture, and all eight
+CI workflows passed at faf18de8143a46c3037122099b5c5c95158d2e04
+(push diagnostics 48557331089). The three-file bundle was hash
+verified and prepared in Maintenance Bridge, plan
+56e6ecfa48a24b52991e252e449684b1. It has NOT executed.
+Separate specific approval is required for the two read-only SSH
+samples and fresh HA docked state checks.
+NEXT: examine actual service topology and stability, then define
+a separately reviewed writer-isolation and exact fresh snapshot
+recovery protocol. Do not stop services or deploy any name delta
+based on the shadow result alone. All existing write/navigation
+interlocks stay false.
