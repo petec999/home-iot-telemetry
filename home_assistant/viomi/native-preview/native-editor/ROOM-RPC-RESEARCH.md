@@ -1604,3 +1604,65 @@ The verified factory image, maps and HA configuration were
 unchanged; no robot access or commands, firmware execution,
 or navigation/write authorization. Runtime persistence and
 ID namespace equivalence remain unverified.
+
+## 10 December — native room-name handlers and catalogue pathname qualified
+
+The individually approved, SHA-verified offline job returned 0.
+The fixed semantic-keyword scan of 16 Everest unwind intervals
+provides independent diagnostic-string evidence for the roles of
+the previously identified functions. The following descriptions
+are normalized keyword sequences, not reconstructed full vendor
+format strings or proven source-level function names.
+
+- 0x2e0a0c..0x2e0e2c is the strongest room-name-specific handler
+  candidate. Its five reported format references include clean /
+  handle / map / map / plan / room / name, comparisons involving
+  mapid and customer plan mapid, and same-mapid context. The
+  previously verified direct call at 0x2e0c58 goes to 0x255758.
+  That wrapper calls 0x2b7bc0 at 0x25576c; a nonzero result gates
+  catalogue serialization at 0x2557a4 -> 0x252e18.
+- The distinct long routine 0x25436c..0x2556d4 includes the
+  particularly informative reference at 0x254c00 (update / map /
+  room / name, four format placeholders, nearby log helper call
+  at 0x254c2c). Other strings concern updating map room counts.
+  The earlier verified caller at 0x2e39f0 is within 0x2e33f0,
+  whose logs mention all room names, room list size and merge.
+  Its tail calls 0x2b7f80 and 0x252e18. It must not be conflated
+  with the narrower name handler.
+- 0x2b7bc0 logs set customer plan, plan list number and not find;
+  0x2b7f80 logs set current customer plan, current plan list
+  number and current plan id. This corrects the earlier hypothesis
+  that these generic helpers might themselves be rename-specific.
+  0x255758 logs save plan map; 0x2556d4 logs save current plan
+  map. The upstream 0x2dacb8 / 0x2dae28 evidence concerns change
+  and delete cleaning plans, not proof of room rename.
+- 0x252e18 logs save customer map list file; 0x255d3c logs load
+  customer map list and a read failure. The known file suffix
+  contains customer_map_list_path and ends in .plan. All five
+  fixed instruction checks succeeded, including ADD r11,r4,#0x78
+  at 0x24cf2c, MOV r0,r11 and ADD r1,sp,#0x50 at 0x24cf5c/60,
+  and LDR r1,[r4,#0x78] at writer 0x252e40. The append, move
+  construction and swap import calls at 0x24cf4c/58/64 also
+  matched. Together with the constructor and MRPT stream evidence,
+  this is strong static evidence of the customer catalogue
+  pathname and writer relationship.
+
+No 0x1ce/0x1107 selector loads were reported by this bounded
+MOVW scan of the selected intervals. It therefore does not
+complete the link from the RobotApp rename_room parser and IPC
+message to the room-name-specific Everest handler. Next prioritize
+0x2e0a0c alone: qualify its input field accesses, incoming
+dispatch/function-pointer registration, map-id and room-id checks,
+and the exact transformation before 0x255758. Compare those
+findings to the existing native rename guard and the proven
+RobotApp argument layout. No more broad storage import scans
+are necessary for this specific question.
+
+The initial inline runner exceeded 8192 bytes and was not
+submitted; only the separately approved 7767-byte version was
+executed. The exact firmware hash was verified before and after.
+No firmware execution, native map or HA configuration writes,
+robot access or commands occurred. Runtime RPC acceptance,
+map/room namespace equivalence, rename readback and persistence
+after reload remain unverified. All write/navigation interlocks
+remain false.
