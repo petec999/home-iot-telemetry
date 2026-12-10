@@ -3458,3 +3458,71 @@ NEXT: resolve the five specific static uncertainties using V3,
 then reassess the separate writer isolation and fresh checkpoint
 qualification milestones. No percentage of matching anchors is
 an authorization or probability of safe installation.
+
+
+### 2026-12-10 — Runtime V3 completed; transition to fresh checkpoint qualification
+
+Specifically approved plan 92e49d6e9efd47c9a5cec4b1fcc0911c
+completed with returncode 0, empty stderr and no truncation.
+The two executable reads matched with stable boot/process identity
+(18.05-second gap); both docked guards passed. The pinned factory
+source remained unchanged. The original V2 result remains 59/64.
+
+Focused V3 evidence explains four unmatched address hypotheses:
+- Both loader callsites actually target 0x4f1f98, rather than
+  hypothesized 0x4f1f88. The bounded preceding loader interval
+  contains relocation-backed input constructor, open, ReadObject,
+  close and destructor candidates. This is static import and
+  direct-call evidence, not proof of executed order.
+- The constructor has STR candidates at 0x4ef5dc and 0x4ef5e0,
+  with base r4, sources r3/r2 and offsets 0x6c/0x84 respectively.
+  The actual stores are eight bytes earlier than the V2
+  initialization hypotheses. Together with the already matching
+  path assignment and wrapper anchors, these corroborate distinct
+  finished/unfinished fields in the active executable.
+- The remaining catalogue path helper resolves to an imported
+  function outside the allowlisted roles. The nearby swap is
+  independently relocation-qualified. Do not assign append
+  semantics to the unknown helper or claim that all anchors pass.
+
+The common grid writer still has all 12 stream/operand anchors
+matched, with 22 bounded unconditional BL sites and no direct BL
+to the catalogue writer candidate. Both wrapper-to-writer edges
+match. The original catalogue writer candidate remains 11/12.
+No runtime writer isolation, full register dataflow, durability
+or authorization follows. All eight V3 CI workflows are now
+confirmed successful at 6894aeab1a2728771627e6257201ce361fed6072.
+
+Decision: sufficient static evidence to end this round of
+address-by-address comparison; do not treat the remaining
+unidentified path helper as solved. Further static scans are
+not a substitute for the live checkpoint and recovery gates.
+Independent HA status: docked, charging, battery 100, active
+floor unconfirmed, review=1, busy=0, pending=0; prior advisory
+expired/unavailable. No changes were made to robot or HA.
+
+Prepare a fresh exact archive association and checkpoint audit
+using the existing reviewed observe_floor_identity_exact.py
+unchanged, with no MQTT publication. The eight-file bundle
+from c86fdaa48a56e5d803b8f6834d768b87fc28c0dd (plus the
+separately pinned public MRPT module) was SHA-verified:
+Maintenance Bridge plan 281806de076e4d7d8afff1aaa4d935c1.
+It has NOT executed. Requires specific approval for read-only
+SSH capture and fresh docked HA checks. No service changes,
+reboot, movement, map/configuration writes, or archive mutation.
+
+Decision after fresh capture:
+- If the strict checkpoint condition still fails, report the
+  actual failed conditions and cell delta. Do not remove the
+  gate or replace live checkpoint files with historical bytes.
+  A separately reviewed, normal stock map-lifecycle observation
+  may be considered to obtain a coherent checkpoint.
+- If the condition passes, this is only an eligible read-only
+  baseline, not a confirmed physical floor or a writer-isolated
+  transaction. Before any actual catalogue modification require
+  a fresh bound intent, independently confirmed floor, exact
+  original bytes, an explicitly reviewed isolation/recovery
+  procedure and separate authorization. A divergent post-write
+  snapshot must not trigger automatic blind replacement.
+No old same-content replay is authorized as a modified-content
+installer. All current write/navigation/restore gates remain false.
