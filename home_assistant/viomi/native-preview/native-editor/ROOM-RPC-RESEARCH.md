@@ -3057,3 +3057,42 @@ not by itself prove correct synchronization, actual physical-floor
 identity, safe navigation or safe catalogue replacement. No firmware
 execution, robot access, native or HA configuration writes occurred.
 All write/navigation interlocks remain false.
+
+
+### 2026-12-10 — V6 exact-anchor refusal; evidence-based V6r1 prepared
+
+Approved plan 753861680a3f4515bf58093659c2f546 returned code 2
+at fixed_writer_import_resolution / previous_checkpoint_instruction_mismatch.
+The source acquisition succeeded: one saved SquashFS image and one
+exact pinned factory ELF, no unreadable or nonmatching members and
+unchanged image inventory. Import identities and writer comparison
+were not returned. No device or configuration changes occurred.
+
+An independent local unpacking of the already returned V3, V4 and V5
+little-endian instruction windows verified all twelve checkpoint words
+used by V6, and the six selected stream/cleanup direct-call targets
+inside the shared writer. The remaining V6 word at 0x252e70 was a
+specific encoding assumed for the previously documented instruction
+ADD r1,r4,#0x2c0. A32 has multiple rotated-immediate encodings for
+this value, including 0xe2841e2c and 0xe2841d0b. The precise actual
+word is not present in the captured checkpoint windows, and the
+first V6 failure did not identify which anchor failed. Thus the
+likely encoding issue is not yet a confirmed runtime diagnosis.
+
+V6r1 retains the exact twelve captured word checks and the unchanged
+factory ELF SHA-256 pin. It verifies the catalogue instruction's
+unconditional ADD-immediate opcode, source/destination registers,
+no flags update and exact offset 0x2c0, rather than requiring an
+assumed encoding. It also reports the fixed failing address for
+instruction and callsite checks. Successful reports include the
+actual catalogue word. No checks for the selected import calls or
+navigation/write permissions were removed. Two new synthetic test
+methods cover equivalent and invalid encodings and address-specific
+anchor refusals. All eight push/PR workflows passed at
+345de304d69fd08d9a48a85e4bc894aaea0308e9.
+The eight-file V6r1 bundle was prepared and hash-verified in
+Maintenance Bridge, plan 406e3b11130345b188d62fec773a291e.
+It has not executed; separately authorize the exact plan.
+NEXT: obtain the actual word and relocation-qualified imports,
+or the precise failed site. No robot commands, native map or HA
+configuration writes, firmware execution, or changed interlocks.
