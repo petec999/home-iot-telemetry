@@ -1798,3 +1798,62 @@ No firmware execution, native map or HA configuration writes,
 robot access or commands occurred. Runtime RPC acceptance,
 room-ID namespace, room-name delta and reload persistence
 remain unverified. All write/navigation interlocks remain false.
+
+## 10 December — matching DeviceMapPlanParams producer and receiver
+
+The individually approved, SHA-verified offline job returned 0.
+The RobotApp rename parser at 0x38b810 and the candidate
+0x1107 consumer at 0x21d780 were examined alongside the three
+Everest protobuf receiver constructors.
+
+The RobotApp parser calls 0x30b868 at 0x38b8ac. The constructor
+prefix loads the vptr 0x425f20 at 0x30b884; the independently
+decoded RTTI name is DeviceMapPlanParams. The same constructor
+is called at 0x21d79c within the 0x1107 dispatch path. This
+path also calls constructor 0x30d134 at 0x21d8a8; its vptr
+0x425ee4 and RTTI name identify DeviceRoomInfo. These are
+constructor/type references in the actual qualified parser and
+dispatch windows, not merely occurrences of class-name strings.
+
+Everest handler 0x2e0e2c..0x2e1e30 constructs a message
+at 0x2e0e60 using 0x2cee64 (vptr 0x91f5b4), immediately
+before ParseFromArray at 0x2e0e70. Its RTTI name is also
+DeviceMapPlanParams. This independently matches the RobotApp
+producer and identifies the strongest receiver candidate for
+the rename_room operation. The class's serializer/parsing
+method candidates can now be compared directly:
+- RobotApp vptr 0x425f20, slots 8/9/10 at
+  0x30bd1c / 0x30ca04 / 0x30c894.
+- Everest vptr 0x91f5b4, slots 8/9/10 at
+  0x2cc2bc / 0x2c7dc8 / 0x2c558c.
+- RobotApp DeviceRoomInfo vptr 0x425ee4, slots 8/9/10 at
+  0x30d4bc / 0x30de70 / 0x30dd60.
+
+The previously distinguished map-name handler 0x2e0a0c
+again constructs DevicecChangeMapNameParams, not the shared
+DeviceMapPlanParams type. The other room/geometry handler
+0x2e33f0 calls 0x2d2c8c before its ParseFromArray at
+0x2e3424; the bounded RTTI recognition did not qualify that
+constructor's type, so no type name is assigned to it.
+The two exact room/map/plan-related names shared by the
+bounded string scan were DeviceMapPlanParams and
+DevicecMapPlanOptParams. That restricted name scan is not
+a comprehensive RTTI inventory, and failure to list other
+names does not establish their absence.
+
+Next prioritize the actual DeviceMapPlanParams receiver
+0x2e0e2c and its conditional operation handling, particularly
+the previously seen log references to room ID and its direct
+call to the verified current-plan save wrapper 0x2556d4.
+Compare the two DeviceMapPlanParams wire serializers/parsers
+and nested DeviceRoomInfo field numbers with the already
+qualified flat JSON parser. Keep type identity, wire-schema
+compatibility, incoming IPC dispatch, ID namespace and
+persistence as distinct evidence gates. Shared C++ names alone
+do not establish full wire compatibility or runtime delivery.
+
+No firmware execution, native map or HA configuration writes,
+robot access or commands occurred. Runtime RPC acceptance,
+room-ID equivalence, room-name-only readback and persistence
+after reload remain unverified. All write/navigation interlocks
+remain false.
