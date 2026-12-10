@@ -37,6 +37,7 @@ assert.equal(W.renameMatches(work,null),false);
 assert.equal(W.renameMatches(work,undefined),false);
 assert.ok(!JSON.stringify(proposal).includes(meta.archive_sha256));
 assert.equal(W.renamePreview(work,1,"Kuchnia").selected,1);
+assert.throws(()=>W.renameIntent(work,proposal),"Metadata-only fixtures cannot export a request");
 const result=W.split(work,1,[9,0],[9,9]);
 assert.equal(result.cells.filter(x=>x===1).length,56);
 assert.equal(result.cells.filter(x=>x===2).length,64);
@@ -76,7 +77,26 @@ if(process.argv[2]){
       p.set([scan[i],scan[i+1],scan[i+2],255],(y*m.width+x)*4);
     }
   }
-  const decoded=W.decode(m,p,E.sha256);
+  const decoded=W.decodePng(bytes,"parter",p,E.sha256);
+  const draft=W.renamePreview(decoded,1,"Pokój testowy");
+  const intent=W.renameIntent(decoded,draft,true);
+  assert.equal(intent.format,"viomi-private-native-rename-intent-v1");
+  assert.equal(intent.workspace_png_sha256,E.sha256(bytes));
+  assert.equal(intent.archive_sha256,m.archive_sha256);
+  assert.deepEqual(intent.source_fingerprints,m.source_fingerprints);
+  assert.equal(intent.pixels_sha256,m.pixels_sha256);
+  assert.equal(intent.room_count,m.room_count);
+  assert.equal(intent.room_ordinal,1);
+  assert.equal(intent.requested_name,"Pokój testowy");
+  assert.equal(intent.native_delta_verified,false);
+  assert.equal(intent.firmware_map_write_authorized,false);
+  assert.equal(intent.navigation_authorized,false);
+  assert.equal(intent.update_exact_plan_name_mirrors,true);
+  assert.equal(W.renameIntent(decoded,draft).update_exact_plan_name_mirrors,false);
+  assert.throws(()=>W.renameIntent(decoded,{...draft}));
+  assert.throws(()=>W.renameIntent(decoded,draft,1));
+  assert.throws(()=>W.renameIntent(W.decodePng(bytes,"parter",p,E.sha256),draft));
+  if(process.argv[4])fs.writeFileSync(process.argv[4],JSON.stringify(intent));
   const a=W.split(decoded,1,[9,0],[9,9]);
   const expected=JSON.parse(fs.readFileSync(process.argv[3],"utf8"));
   assert.equal(E.sha256(a.cells),expected.preview_sha256);

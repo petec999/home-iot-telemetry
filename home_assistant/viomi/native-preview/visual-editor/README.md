@@ -288,3 +288,24 @@ W razie buforowania zasobu przeładować stronę bez cache.
 Nazwy pozostają tymczasowymi etykietami; nie jest to podgląd
 zweryfikowanej zmiany MRPT dla tekstu wpisanego przez użytkownika.
 Nie włączono żadnych uprawnień do zapisu map ani nawigacji.
+
+### Prywatna propozycja do walidatora natywnego
+
+Przycisk „Eksportuj do walidacji MRPT” pobiera plik
+`viomi-prywatna-propozycja-nazwy-*.json` wyłącznie do użytkownika.
+Nie ma automatycznego wysyłania, zapisu w HA ani sterowania.
+Plik zawiera proponowaną nazwę, numer porządkowy pokoju,
+sumy kontrolne dokładnej maski PNG, archiwum i trzech plików
+źródłowych oraz wybraną politykę kopii nazw w planach.
+Zachowuje prywatność; nie publikować pliku ani jego hashy.
+
+Backend offline `native_workspace_rename_intent.validate` wymaga
+niezależnie zakwalifikowanych SHA archiwum i PNG (PNG odtworzony
+przez przypięty generator, nie hash dostarczony przez propozycję).
+Weryfikuje struktury, CRC, piksele, źródła i natywne powiązanie
+pokój–obszar. Porządkuje rzeczywiste ID tak samo jak generator
+maski v1, a następnie wywołuje niezależny walidator hipotetycznej
+zmiany nazwy. Raport nie zawiera prywatnych nazw, ID ani bajtów
+katalogu. Nie jest to zintegrowane wywołanie online z karty HA;
+plik musi zostać sprawdzony przez zaufany proces offline.
+Nadal nie ma prawa do trwałego zapisu ani nawigacji.

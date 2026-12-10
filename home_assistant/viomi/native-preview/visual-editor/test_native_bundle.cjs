@@ -20,6 +20,7 @@ assert.equal(actual.includes("ViomiNativeWorkspace"),true);
 assert.equal(actual.includes("Wczytaj natywne pokoje"),true);
 assert.equal(actual.includes("Workspace.split("),true);
 assert.equal(actual.includes("Workspace.renamePreview("),true);
+assert.equal(actual.includes("Workspace.renameIntent("),true);
 assert.equal(actual.includes("Podgląd nazwy"),true);
 for(const str of ["vacuum.start","vacuum.send_command","shell_command","mqtt.publish",
                   "lovelace/config/save","map_restore","input_text.set_value"]){

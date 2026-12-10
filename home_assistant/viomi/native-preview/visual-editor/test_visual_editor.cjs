@@ -208,6 +208,8 @@ async function runtime(){
   elements["workspace-rename-name"]={value:""};
   elements["workspace-rename-status"]={textContent:""};
   elements["workspace-rename-clear"]={disabled:true};
+  elements["workspace-rename-export"]={disabled:true};
+  elements["workspace-rename-mirror"]={checked:false};
   elements["workspace-axis"]={value:"vertical"};
   elements["workspace-controls"]={hidden:false};
   elements["workspace-load"]={disabled:false};
@@ -222,9 +224,11 @@ async function runtime(){
   assert.equal(elements["workspace-room"].options[0].text,"Pokój 1 · Kuchnia");
   assert.ok(elements["workspace-rename-status"].textContent.includes("brak zapisu"));
   assert.equal(elements["workspace-rename-clear"].disabled,false);
+  assert.equal(elements["workspace-rename-export"].disabled,false);
   elements["workspace-rename-name"].value="<b>";
   v.previewWorkspaceRename();
   assert.equal(v._workspaceRename,null);
+  assert.equal(elements["workspace-rename-export"].disabled,true);
   assert.equal(elements["workspace-room"].options[0].text,"Pokój 1");
   elements["workspace-rename-name"].value="Salon";
   v.previewWorkspaceRename();
@@ -232,6 +236,7 @@ async function runtime(){
   assert.equal(v._workspaceRename,null);
   assert.equal(elements["workspace-rename-name"].value,"");
   assert.equal(elements["workspace-rename-clear"].disabled,true);
+  assert.equal(elements["workspace-rename-export"].disabled,true);
   assert.equal(fetches,1,"Visual rename never fetches or writes");
   v._workspaceCut=true;
   v.workspacePoint([9,0]);v.workspacePoint([11,9]);

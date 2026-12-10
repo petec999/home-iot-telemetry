@@ -97,6 +97,12 @@
     }));
     return work;
   }
+  function decodePng(bytes,floor,rgba,hash){
+    const meta=metadata(bytes,floor),work=decode(meta,rgba,hash);
+    const provenance=verifiedWorkspaces.get(work);
+    verifiedWorkspaces.set(work,Object.freeze({...provenance,pngSHA256:hash(bytes)}));
+    return work;
+  }
   function renamePreview(work,selected,name){
     need(verifiedWorkspaces.has(work),"unqualified_input");
     need(Number.isInteger(selected)&&selected>=1&&selected<=work.n,"room_not_eligible");
@@ -117,6 +123,21 @@
   function renameMatches(work,result){
     return verifiedWorkspaces.has(work)&&renameSources.has(result)&&
            renameSources.get(result)===verifiedWorkspaces.get(work);
+  }
+  function renameIntent(work,draft,mirror=false){
+    need(renameMatches(work,draft)&&typeof mirror==="boolean","unqualified_input");
+    const p=verifiedWorkspaces.get(work);
+    need(typeof p.pngSHA256==="string"&&SHA.test(p.pngSHA256),"unqualified_input");
+    return Object.freeze({
+      format:"viomi-private-native-rename-intent-v1",
+      archive_label:p.archiveLabel,archive_sha256:p.archiveSHA256,
+      source_fingerprints:Object.freeze(p.fingerprints.slice()),
+      workspace_png_sha256:p.pngSHA256,pixels_sha256:p.pixelsSHA256,
+      room_count:work.n,room_ordinal:draft.selected,requested_name:draft.name,
+      update_exact_plan_name_mirrors:mirror,preview_only:true,
+      native_delta_verified:false,navigation_authorized:false,
+      firmware_map_write_authorized:false
+    });
   }
   function line(a,b,w,h){
     need([a,b].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&
@@ -235,6 +256,6 @@
     child_threshold_instability:"Podział nie jest stabilny przy obu progach MRPT.",
     mask_integrity:"Niezgodna powierzchnia maski."
   });
-  return Object.freeze({FORMAT,metadata,decode,renamePreview,renameMatches,split,pixels,draw,
+  return Object.freeze({FORMAT,metadata,decode,decodePng,renamePreview,renameMatches,renameIntent,split,pixels,draw,
     message:reason=>Object.hasOwn(MESSAGES,reason)?MESSAGES[reason]:"Nieprawidłowy prywatny podgląd MRPT."});
 });

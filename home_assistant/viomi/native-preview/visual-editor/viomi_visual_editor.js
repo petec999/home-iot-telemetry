@@ -686,6 +686,12 @@
     }));
     return work;
   }
+  function decodePng(bytes,floor,rgba,hash){
+    const meta=metadata(bytes,floor),work=decode(meta,rgba,hash);
+    const provenance=verifiedWorkspaces.get(work);
+    verifiedWorkspaces.set(work,Object.freeze({...provenance,pngSHA256:hash(bytes)}));
+    return work;
+  }
   function renamePreview(work,selected,name){
     need(verifiedWorkspaces.has(work),"unqualified_input");
     need(Number.isInteger(selected)&&selected>=1&&selected<=work.n,"room_not_eligible");
@@ -706,6 +712,21 @@
   function renameMatches(work,result){
     return verifiedWorkspaces.has(work)&&renameSources.has(result)&&
            renameSources.get(result)===verifiedWorkspaces.get(work);
+  }
+  function renameIntent(work,draft,mirror=false){
+    need(renameMatches(work,draft)&&typeof mirror==="boolean","unqualified_input");
+    const p=verifiedWorkspaces.get(work);
+    need(typeof p.pngSHA256==="string"&&SHA.test(p.pngSHA256),"unqualified_input");
+    return Object.freeze({
+      format:"viomi-private-native-rename-intent-v1",
+      archive_label:p.archiveLabel,archive_sha256:p.archiveSHA256,
+      source_fingerprints:Object.freeze(p.fingerprints.slice()),
+      workspace_png_sha256:p.pngSHA256,pixels_sha256:p.pixelsSHA256,
+      room_count:work.n,room_ordinal:draft.selected,requested_name:draft.name,
+      update_exact_plan_name_mirrors:mirror,preview_only:true,
+      native_delta_verified:false,navigation_authorized:false,
+      firmware_map_write_authorized:false
+    });
   }
   function line(a,b,w,h){
     need([a,b].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&
@@ -824,7 +845,7 @@
     child_threshold_instability:"Podział nie jest stabilny przy obu progach MRPT.",
     mask_integrity:"Niezgodna powierzchnia maski."
   });
-  return Object.freeze({FORMAT,metadata,decode,renamePreview,renameMatches,split,pixels,draw,
+  return Object.freeze({FORMAT,metadata,decode,decodePng,renamePreview,renameMatches,renameIntent,split,pixels,draw,
     message:reason=>Object.hasOwn(MESSAGES,reason)?MESSAGES[reason]:"Nieprawidłowy prywatny podgląd MRPT."});
 });
 
@@ -943,6 +964,9 @@ const markup=`<style>${css}</style>
       <input id="workspace-rename-name" maxlength="60" autocomplete="off" placeholder="Np. Kuchnia" />
       <div class="row"><button id="workspace-rename-preview">Podgląd nazwy</button>
         <button id="workspace-rename-clear" disabled>Cofnij nazwę</button></div>
+      <label class="help"><input id="workspace-rename-mirror" type="checkbox" style="width:auto;min-height:0" /> W podglądzie MRPT aktualizuj też identyczne stare nazwy w planach sprzątania</label>
+      <button id="workspace-rename-export" disabled>Eksportuj do walidacji MRPT</button>
+      <div class="help">Prywatny JSON do niezależnego walidatora offline; nie publikuj go. Eksport nie sprawdza jeszcze pliku MRPT.</div>
       <div class="help" id="workspace-rename-status" role="status">Brak propozycji nazwy.</div>
       <div class="help">Archiwalna maska nie zawiera oryginalnych nazw. Propozycja jest tylko etykietą wybranego pokoju, nie zweryfikowaną zmianą katalogu MRPT. Zmiana pokoju, rozpoczęcie podziału lub zamknięcie widoku usuwa propozycję.</div>
       <label for="workspace-axis">Kierunek linii</label>
@@ -1589,7 +1613,7 @@ class ViomiVisualEditor extends HTMLElement {
       const ctx=canvas.getContext("2d",{willReadFrequently:true});
       if(!ctx)throw Error("unqualified_input");
       ctx.drawImage(image,0,0);
-      const data=Workspace.decode(meta,ctx.getImageData(0,0,meta.width,meta.height).data,Engine.sha256);
+      const data=Workspace.decodePng(bytes,floor,ctx.getImageData(0,0,meta.width,meta.height).data,Engine.sha256);
       if(generation!==this._workspaceRead||!this.isConnected||
          floor!==this.$("workspace-floor").value)return;
       this._workspace=data;this._workspaceRoom=1;
@@ -1627,6 +1651,8 @@ class ViomiVisualEditor extends HTMLElement {
     this._workspaceRename=null;
     this.$("workspace-rename-name").value="";
     this.$("workspace-rename-clear").disabled=true;
+    this.$("workspace-rename-export").disabled=true;
+    this.$("workspace-rename-mirror").checked=false;
     this.$("workspace-rename-status").textContent="Brak propozycji nazwy.";
     this.refreshWorkspaceRoomLabels();
   }
@@ -1634,12 +1660,14 @@ class ViomiVisualEditor extends HTMLElement {
     if(!this._workspace)return;
     this._workspaceRename=null;
     this.$("workspace-rename-clear").disabled=true;
+    this.$("workspace-rename-export").disabled=true;
     try{
       const draft=Workspace.renamePreview(this._workspace,this._workspaceRoom,
                                           this.$("workspace-rename-name").value);
       this.resetWorkspaceCut();
       this._workspaceRename=draft;
       this.$("workspace-rename-clear").disabled=false;
+      this.$("workspace-rename-export").disabled=false;
       this.$("workspace-rename-status").textContent=
         "Podgląd pokoju "+draft.selected+": "+draft.name+
         ". Tylko etykieta — brak zapisu i walidacji zmiany MRPT.";
@@ -1648,6 +1676,24 @@ class ViomiVisualEditor extends HTMLElement {
         "Odrzucono propozycję: "+Workspace.message(err.message);
     }
     this.refreshWorkspaceRoomLabels();
+  }
+  exportWorkspaceRename(){
+    try{
+      const data=this._workspace,draft=this._workspaceRename;
+      if(!data||!draft||draft.selected!==this._workspaceRoom||
+         draft.name!==this.$("workspace-rename-name").value)throw Error("unqualified_input");
+      const intent=Workspace.renameIntent(data,draft,this.$("workspace-rename-mirror").checked);
+      const file=new Blob([JSON.stringify(intent,null,2)+"\n"],{type:"application/json"});
+      const url=URL.createObjectURL(file),a=document.createElement("a");
+      try{
+        a.href=url;a.download="viomi-prywatna-propozycja-nazwy-"+data.floor+".json";a.click();
+      }finally{URL.revokeObjectURL(url);}
+      this.$("workspace-rename-status").textContent=
+        "Wyeksportowano prywatną propozycję do walidacji offline. Nie zmieniono mapy.";
+    }catch(_){
+      this.$("workspace-rename-status").textContent=
+        "Brak aktualnej propozycji. Wykonaj ponownie podgląd nazwy.";
+    }
   }
   selectWorkspaceRoom(room){
     if(!this._workspace||!Number.isInteger(room)||room<1||room>this._workspace.n)return;
@@ -1696,6 +1742,11 @@ class ViomiVisualEditor extends HTMLElement {
     this.$("workspace-room").onchange=e=>this.selectWorkspaceRoom(Number(e.target.value));
     this.$("workspace-rename-preview").onclick=()=>this.previewWorkspaceRename();
     this.$("workspace-rename-clear").onclick=()=>this.clearWorkspaceRename();
+    this.$("workspace-rename-export").onclick=()=>this.exportWorkspaceRename();
+    this.$("workspace-rename-name").oninput=()=>{
+      if(this._workspaceRename&&this._workspaceRename.name!==this.$("workspace-rename-name").value)
+        this.$("workspace-rename-export").disabled=true;
+    };
     this.$("workspace-axis").onchange=()=>this.resetWorkspaceCut();
     this.$("workspace-reset").onclick=()=>{
       this.resetWorkspaceCut();this.workspaceStatus("Anulowano podział. Wybierz nową linię.");
