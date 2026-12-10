@@ -268,3 +268,23 @@ Moduł offline native_room_name_preview.py pozostaje niezależną
 ścieżką weryfikacji rzeczywistej hipotetycznej zmiany katalogu.
 Wdrożenie GUI i sprawdzenie go w przeglądarce są osobnymi
 etapami od testów CI.
+
+### 10 grudnia — wdrożenie tymczasowego podglądu nazw
+
+Po osobnej autoryzacji zainstalowano zasób JavaScript z commitu
+`b8fc84fa32865db04c347cc18a4c3da1913238c7` (8/8 przebiegów CI
+zakończonych sukcesem). Instalator zakończył się kodem 0, sprawdził
+poprzedni zasób, zachował i zweryfikował jego prywatną kopię,
+atomowo podmienił tylko plik JavaScript oraz potwierdził zgodność
+nowego zasobu bajt po bajcie i za pomocą SHA-256. Nie modyfikowano
+Lovelace, archiwów, map robota ani konfiguracji HA; nie wykonywano
+restartu ani poleceń do odkurzacza.
+
+Weryfikacja instalacji na poziomie pliku zakończona.
+Odbiór w rzeczywistej przeglądarce HA nadal oczekuje:
+odświeżyć kartę, wczytać obie kondygnacje, sprawdzić podgląd
+i cofnięcie nazwy, zmianę pokoju oraz istniejący podział.
+W razie buforowania zasobu przeładować stronę bez cache.
+Nazwy pozostają tymczasowymi etykietami; nie jest to podgląd
+zweryfikowanej zmiany MRPT dla tekstu wpisanego przez użytkownika.
+Nie włączono żadnych uprawnień do zapisu map ani nawigacji.
