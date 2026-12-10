@@ -3,6 +3,7 @@
 from dataclasses import replace
 import json
 import unittest
+from unittest.mock import patch
 
 import customer_map_codec as customers
 import native_map_catalogue as cat
@@ -12,6 +13,7 @@ from test_native_area_codec import load_pinned
 from test_native_delta_guard import fixture_files
 from test_native_map_catalogue import make_grid
 from test_native_room_binding import pose
+from test_native_rename_preflight import archive
 
 
 class CheckpointRenameShadowTests(unittest.TestCase):
@@ -76,6 +78,40 @@ class CheckpointRenameShadowTests(unittest.TestCase):
         for n,bad in enumerate(cases):
             with self.subTest(case=n),self.assertRaises((ValueError,TypeError,KeyError)):
                 shadow.trials(ref,bad,self.mrpt)
+
+    def test_runner_uses_newest_stored_capture_and_both_pinned_references(self):
+        ref,obs,key=self.fixture()
+        old=customers.verified_roundtrip(ref[cat.NAME])
+        second=replace(old.current,map_id=222)
+        other={k:v for k,v in ref.items() if k!=key}
+        other[cat.NAME]=customers.encode(replace(old,current=second,maps=(second,)))
+        scheme=schemes.verified_roundtrip(ref[key],self.mrpt)
+        other[cat.SLAM]=make_grid(2)
+        other["log/scheme_data.info222"]=schemes.encode(replace(scheme,grid_raw=other[cat.SLAM]))
+        older=shadow.EVIDENCE/"candidate-20261207T090000000000Z-native.zip"
+        newest=shadow.EVIDENCE/"candidate-20261208T090000000000Z-native.zip"
+        refraw=archive(ref)
+        otherraw=archive(other)
+        pin_doc={"format":"viomi-native-rename-source-pins-v1","sources":{
+            "parter":{"archive_sha256":shadow.sha(refraw),"workspace_png_sha256":"a"*64},
+            "pietro":{"archive_sha256":shadow.sha(otherraw),"workspace_png_sha256":"b"*64}}}
+        blobs={shadow.PINS:json.dumps(pin_doc).encode(),
+               shadow.FLOORS/"parter.zip":refraw,shadow.FLOORS/"pietro.zip":otherraw,
+               newest:archive(obs)}
+        def read(path,limit,private=False):
+            return blobs[path],("synthetic-stable",)
+        with patch.object(shadow,"stored_inventory",return_value=[older,newest]), \
+             patch.object(shadow,"fixed_file",side_effect=read):
+            report=shadow.run(self.mrpt)
+            self.assertEqual(report["archive_candidate"],"parter")
+            self.assertEqual(report["owner_pinned_reference_count"],2)
+            self.assertTrue(report["archives_unchanged"])
+            self.assertFalse(report["firmware_map_write_authorized"])
+            self.assertEqual(report["strict_observed_snapshot_trials_refused"],4)
+            self.assertNotIn(pin_doc["sources"]["parter"]["archive_sha256"],repr(report))
+            blobs[shadow.FLOORS/"pietro.zip"]=refraw
+            with self.assertRaises(ValueError):
+                shadow.run(self.mrpt)
 
     def test_independent_pins_and_duplicate_json_keys(self):
         record={"archive_sha256":"a"*64,"workspace_png_sha256":"b"*64}
