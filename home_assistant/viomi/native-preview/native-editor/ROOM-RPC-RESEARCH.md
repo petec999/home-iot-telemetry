@@ -3284,3 +3284,56 @@ qualify runtime-specific static evidence without reusing stock
 addresses as authoritative. If it matches, still require separate
 writer isolation, fresh exact checkpoint qualification, and recovery
 evidence before any proposed native edit.
+
+
+### 2026-12-10 — active ELF differs from stock; runtime-specific evidence plan prepared
+
+Specifically approved plan f57cdb879220488eaec22e328855be39
+completed with returncode 0, empty stderr and no truncation.
+The pinned stock SquashFS member and unchanged image inventory
+were verified again. Two bounded read-only samples of the active
+everest-server executable separated by 13.8 seconds had the same
+boot/process identity and identical binary bytes. Both fresh
+docked checks passed. The active ELF is recognized ARM32, but
+is NOT byte-identical to stock, its executable PT_LOAD segments
+are NOT byte-identical at matching addresses, and zero of five
+previously researched stock instruction windows match.
+
+Thus stock V3-V6r1 evidence cannot be assigned to the actual
+running binary by virtual address. The reason for the different
+build/file is not established by this comparison. The stored-map
+Shadow experiment remains valid as an offline data-format result,
+not an operational qualification. No binary was exported and no
+robot control, map/configuration writes or service changes occurred.
+
+Added observe_runtime_checkpoint_calls.py and an optional bounded
+local inspector callback to the existing active-ELF observation.
+The default comparison is unchanged. Only two matching active ELF
+samples with recognized ARM32 are eligible for the new inspector.
+It locates fixed known checkpoint and catalogue literals and
+six known diagnostic messages, and discovers A32 literal-reference
+candidates independently of stock virtual addresses. It resolves
+the actual ELF dynamic jump-slot relocations and classic PLT stubs
+for allowlisted MRPT/string imports, and reports bounded nearby
+direct-call candidates and open/write/close triples. These are
+heuristic static candidates, NOT qualified function boundaries,
+runtime reachability, path binding or writer isolation. Thumb and
+indirect paths remain unqualified. The active executable is analyzed
+in HA RAM; raw executable bytes, actual private identifiers and
+hashes are not exported. The bounded report contains fixed labels,
+static virtual addresses and counts only.
+
+Five new synthetic tests and all eight CI workflows passed at
+139bb07101fa003a2d8888aff5ba45409bf48efa
+(push diagnostic 48563349148). The eleven-file bundle was
+SHA-verified and prepared in Maintenance Bridge, plan
+bd9cc4c05cd047aeafe75b58ac0ae1c9. It has NOT executed.
+Separate specific approval is required for the two read-only
+SSH reads and fresh HA docked state checks. No process memory,
+secrets, native maps, service changes, reboot or binary export.
+All existing navigation/write/restore interlocks remain false.
+
+NEXT: obtain the runtime-specific semantic references and actual
+import candidates. Prioritize a small number of matching diagnostic
+call paths and storage targets rather than transferring stock
+function addresses or repeating stock scans.
