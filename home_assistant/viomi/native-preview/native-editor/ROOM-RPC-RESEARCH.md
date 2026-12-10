@@ -2985,3 +2985,75 @@ NEXT: resolve r5 initialization and the actual factory diagnostic
 labels, then qualify the common string/I/O helpers and the relation
 between scheme and independent checkpoint writes. No robot access,
 firmware execution, native map or HA configuration writes occurred.
+
+
+### 2026-12-10 — checkpoint V5 complete; finished and unfinished path fields qualified
+
+The specifically approved plan 1658af1dcb654e0ea5130751e7dcda6c
+completed with returncode 0, no truncation and empty stderr.
+The stock SquashFS source and pinned everest-server SHA-256 were
+reverified and the image inventory was unchanged. Twenty-four
+instruction checks, fifteen direct calls and six bounded diagnostic
+literals succeeded.
+
+The exact factory diagnostic strings identify the first checkpoint
+load/save as finished SLAM, the second checkpoint load/save as
+unfinished SLAM, and the distinct calls as load scheme map and
+delete finished SLAM. The diagnostic literals are statically
+associated with separate dispatcher cases, not observed runtime
+events or public command identifiers.
+
+Independent LLVM A32 disassembly of the returned V5 constructor
+suffix (0x4e41cc..0x4e4380), joined to the contiguous V4
+grid-path window, resolves the remaining destination-register
+question:
+- 0x4e41dc preserves the object base in r4.
+- 0x4e4224/0x4e4228 initialize distinct string fields at
+  object+0x6c and object+0x84 (with length fields +0x70/+0x88).
+- 0x4e4350 ADD r5,r4,#0x6c establishes the first destination;
+  the finished-grid literal 0x90731c feeds the path builder
+  0x206080 at 0x4e4408, and MOV r0,r5 at 0x4e4444 supplies
+  the assignment helper 0x205bb8 at 0x4e4468.
+- 0x4e4490 ADD r11,r4,#0x84 establishes the second destination;
+  unfinished-grid literal 0x9073a8 feeds the same builder
+  at 0x4e4518; MOV r0,r11 at 0x4e4550 supplies the same
+  assignment helper at 0x4e4574.
+Together with the already verified wrapper words and the factory
+diagnostic cases, this strongly qualifies the first field group as
+finished and the second as unfinished. Both write wrappers call
+the common 0x4e7be4 routine. The scheme load is a separate
+dispatcher case. The names of the two string imports remain
+to be independently resolved.
+
+Local disassembly of the complete previously returned writer
+window 0x4e7be4..0x4e7dac shows a path argument in r1 saved to
+r6; the routine checks parent+0x10, constructs temporary objects,
+and calls 0x205cfc, 0x206d4c, 0x20665c and 0x206e0c at
+0x4e7c38, 0x4e7c94, 0x4e7cb4 and 0x4e7cbc respectively.
+The first normal return sets r0=1 at 0x4e7cf0, while the
+parent-null branch returns zero. This is a static return path,
+not proof of durable successful persistence. The independent
+catalogue writer 0x252e18 and object+0x2c0 were previously
+qualified. Resolve the selected stream calls using actual
+relocations before asserting their exact imported identities.
+
+The V6 entry arm_checkpoint_io_imports.py compares those bounded
+writer callsites and the separate catalogue writer with actual
+ELF relocation-backed imports. The shared dynamic import resolver
+now loads room-specific trace helpers only when needed; no change
+to its relocation qualification. Three new synthetic regression
+methods, three existing dynamic import tests and all eight CI
+workflows passed at c10d362c71fb17562176a5a3a980d562d002b159
+(push diagnostic run 48549770367). Maintenance Bridge prepared
+and SHA-verified the eight-file V6 bundle, plan
+753861680a3f4515bf58093659c2f546, with HA API access disabled.
+It has NOT executed. Specific approval is required.
+
+NEXT: resolve stream open/write/close and path assignment helpers,
+compare the direct call inventories of the SLAM and catalogue
+writers, and distinguish confirmed import identities from unresolved
+local/indirect effects. Independent checkpoint architecture does
+not by itself prove correct synchronization, actual physical-floor
+identity, safe navigation or safe catalogue replacement. No firmware
+execution, robot access, native or HA configuration writes occurred.
+All write/navigation interlocks remain false.
