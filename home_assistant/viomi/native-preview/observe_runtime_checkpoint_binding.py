@@ -26,7 +26,7 @@ import arm_room_call_windows as calls
 import arm_everest_dynamic_imports as dynamic
 from trace_stock_room_dispatch import ELF32ARM
 
-FORMAT = "viomi-runtime-checkpoint-binding-v2"
+FORMAT = "viomi-runtime-checkpoint-binding-v3"
 # Hypotheses from independently discovered runtime callsites/literals:
 # wrapper/stream windows moved by +0xb3d8; constructor literals +0xb3c0.
 # The possible catalogue writer is a separate open/write/close triple.
@@ -178,6 +178,126 @@ def report_checks(checks):
             "failed_labels":[k for k,v in checks.items() if v is not True]}
 
 
+# Focused follow-up to the five unmatched hypotheses in the completed V2.
+# Preserve the original 64 checks. Do not count newly discovered targets as
+# evidence that the old hypothesized addresses were correct.
+MAX_STORE_WINDOW = 256
+MAX_READER_WINDOW = 3072
+MAX_NEARBY_CALLS = 24
+
+
+def decode_store(word):
+    """Unconditional A32 STR Rt,[Rn,#imm] (word, pre-index, no writeback)."""
+    if type(word) is not int or word & 0xff700000 != 0xe5000000:
+        return None
+    rn=(word>>16)&15
+    rt=(word>>12)&15
+    if rn==15 or rt==15:
+        return None
+    offset=(word&0xfff)*(1 if word&(1<<23) else -1)
+    return rn,rt,offset
+
+
+def store_candidates(elf,start,end,offsets=(0x6c,0x84)):
+    audit.need(start%4==end%4==0 and 0<end-start<=MAX_STORE_WINDOW,
+               "store_window_bounds")
+    result=[]
+    for pc in range(start,end,4):
+        item=decode_store(word_at(elf,pc))
+        if item and item[2] in offsets:
+            rn,rt,offset=item
+            result.append({"site":hex(pc),"base_register":rn,
+                           "source_register":rt,"field_offset":offset})
+    return result
+
+
+def import_role(elf,slots,target):
+    if target is None:
+        return "no_unconditional_direct_bl"
+    info=dynamic.resolve(elf,target,slots)
+    name=info["relocation_bound_import"]
+    if name is None:
+        return "unresolved_plt" if info["classic_plt_shape"] else "local_or_unresolved"
+    for role,names in IMPORT_NAMES.items():
+        if name in names:
+            return role
+    # Only export fixed labels for relevant imported operation families.
+    # Do not export arbitrary mangled symbols or private strings.
+    for prefix,role in (
+        ("_ZN4mrpt5utils16CFileInputStreamC","input_constructor"),
+        ("_ZN4mrpt5utils16CFileInputStream4open","input_open"),
+        ("_ZN4mrpt5utils16CFileInputStream5close","input_close"),
+        ("_ZN4mrpt5utils16CFileInputStreamD","input_destructor"),
+        ("_ZN4mrpt5utils7CStream10ReadObject","read_object"),
+        ("_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE10_M_replace","string_replace"),
+        ("_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE9_M_append","append_family"),
+        ("_ZNSs9_M_append","append_family"),
+        ("_ZNSs6append","append_family"),
+    ):
+        if name.startswith(prefix):
+            return role
+    return "other_relocation_bound_import"
+
+
+def nearby_calls(elf,slots,start,end):
+    audit.need(start%4==end%4==0 and 0<end-start<=MAX_READER_WINDOW,
+               "call_window_bounds")
+    counts={}
+    selected=[]
+    for pc in range(start,end,4):
+        target=branch_target(elf,pc)
+        if target is None:
+            continue
+        role=import_role(elf,slots,target)
+        counts[role]=counts.get(role,0)+1
+        if role not in ("local_or_unresolved","other_relocation_bound_import",
+                        "unresolved_plt") and len(selected)<MAX_NEARBY_CALLS:
+            selected.append({"site":hex(pc),"role":role})
+    return {"start":hex(start),"end_exclusive":hex(end),
+            "role_counts":counts,"selected_sites":selected,
+            "selected_sites_truncated":sum(n for r,n in counts.items() if r not in
+                ("local_or_unresolved","other_relocation_bound_import","unresolved_plt"))>len(selected),
+            "exact_function_bounds_verified":False}
+
+
+def resolve_v2_gaps(elf,slots):
+    # Directly decode the failed loader callsites without assigning an
+    # expected destination. Their equality is a separate new observation.
+    targets={label:branch_target(elf,EDGES[label][0]) for label in
+             ("finished_loader_to_common","unfinished_loader_to_common")}
+    values=list(targets.values())
+    common=values[0] if values[0] is not None and values[0]==values[1] else None
+    reader=None
+    # Scan only if the independently decoded shared target lies in the
+    # bounded preceding region. The next known wrapper is a scan boundary,
+    # not a proof of function extent.
+    stop=0x4f2a94
+    if common is not None and 0<stop-common<=MAX_READER_WINDOW:
+        try:
+            audit.window(elf,common,stop)
+        except ValueError:
+            pass
+        else:
+            reader=nearby_calls(elf,slots,common,stop)
+    stores=store_candidates(elf,0x4ef580,0x4ef680)
+    append_site=CATALOGUE_CALLS["catalogue_append"][0]
+    append_target=branch_target(elf,append_site)
+    return {
+        "loader_actual_direct_targets":{k:hex(v) if v is not None else None
+                                        for k,v in targets.items()},
+        "same_direct_loader_target_observed":common is not None,
+        "shared_loader_bounded_import_inventory":reader,
+        "constructor_store_candidates":stores,
+        "constructor_store_window":{"start":"0x4ef580","end_exclusive":"0x4ef680"},
+        "catalogue_path_call_actual_role":import_role(elf,slots,append_target),
+        "catalogue_path_nearby_import_inventory":
+            nearby_calls(elf,slots,0x228f1c,0x228f60),
+        "original_v2_mismatches_not_reclassified_as_pass":True,
+        "full_register_dataflow_verified":False,
+        "exact_function_bounds_verified":False,
+    }
+
+
 def analyze(binary):
     elf=ELF32ARM(binary)
     try:
@@ -234,6 +354,7 @@ def analyze(binary):
     return {"format":FORMAT,"diagnostic_only":True,
             "dynamic_relocation_status":meta["status"],
             "anchor_groups":summary,
+            "focused_v2_gap_evidence":resolve_v2_gaps(elf,slots),
             "matched_anchor_count":sum(v["matched"] for v in summary.values()),
             "total_anchor_count":sum(v["checked"] for v in summary.values()),
             "runtime_specific_checkpoint_anchors_match":all(
