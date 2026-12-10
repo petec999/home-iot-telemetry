@@ -2568,3 +2568,47 @@ specific authorization. No new live capture or runtime V3 result yet.
 Next: determine which serialized sections differ and whether the two
 top-level pose records alone account for the differences. No map write,
 restore, robot command or HA configuration change is authorized.
+
+
+### 2026-12-10 — fresh native scheme semantics audit V3 completed
+
+The specifically approved plan 727ce1280a1d4c129fb34982d6944195
+completed with returncode 0, no truncation and empty stderr. Two
+matching authorized SSH passes, seven native members, unchanged
+owner-pinned archives, consistent inventory and complete unfinished
+pair were reverified. The V2 quantitative differences were reproduced
+exactly. Only scheme_matches_finished_grid still fails the existing
+eleven-condition observational qualification.
+
+Both archived comparisons fully consumed the reconstructed scheme
+grammar and reconstructed every byte from ten contiguous sections.
+For the ground-floor archive, exactly pose_1 and pose_2 differ.
+All eight other sections are byte-identical: header, entire grid
+including settings, pose list, areas, walls, doors, extra pose list,
+and footer. The three areas, four doors, zero walls, zero primary
+pose-list entries and 1348 extra poses match. Scheme member identity
+and catalogue are also identical. The raw comparison corroborates
+the independent decoded section equality. The ground-floor archival
+association is supported. For the upper-floor reference, scheme
+member and catalogue differ, as do grid, both poses, areas, doors
+and extra pose list (five areas, 12 doors, 1407 extra poses).
+
+The term static sections here is an analytical grouping, not a proof
+of the firmware lifecycle. Exact meanings of the two differing pose
+records remain unverified. Neither archived association nor this
+single docked capture establishes physical floor, live navigation
+geometry, persistence, or safe installation. Finished SLAM still
+differs from the scheme grid by 9965 of 640000 cells (1.5570%).
+No robot control commands, native writes, HA configuration changes
+or archive changes occurred.
+
+NEXT: implement an explicitly read-only archival-association
+classifier with separate checkpoint-coherence and physical/runtime
+qualification dimensions. Require unique archive association, exact
+catalogue and scheme-member identity, exact non-pose serialized
+sections, verified source provenance and supported inventory;
+include negative tests for ambiguous references, altered geometry,
+unexpected member sets and unavailable captures. Preserve the
+existing Floor Control and write/navigation gates unchanged. Use
+the V3 observation to motivate that design, not as permission to
+rewrite a map or to assume that both pose records are harmless.
