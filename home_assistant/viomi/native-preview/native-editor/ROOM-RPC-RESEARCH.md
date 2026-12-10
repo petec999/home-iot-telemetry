@@ -3526,3 +3526,59 @@ Decision after fresh capture:
   snapshot must not trigger automatic blind replacement.
 No old same-content replay is authorized as a modified-content
 installer. All current write/navigation/restore gates remain false.
+
+
+### 2026-12-10 — fresh checkpoint observation completed; hold until a meaningful lifecycle event
+
+Specifically approved plan 281806de076e4d7d8afff1aaa4d935c1
+completed with returncode 0, no truncation, and two fresh docked
+HA guards. Two independent SSH reads agreed; both owner-pinned
+archives were reverified and remained unchanged. The unique
+archival association remains ground floor: exact native catalogue,
+map ID, static scheme grid and all non-pose serialized sections
+match. The two pose sections differ from the archive. The complete
+unfinished pair remains present.
+
+The only failed reference condition is scheme_matches_finished_grid.
+The scheme/finished comparison again counts 9965 unequal cells
+(1.55703125% of 640000 cells). This is the same COUNT as the earlier
+observations, NOT evidence that the actual changed cell positions,
+finished-grid bytes or all seven live members are unchanged across
+those separate observations. Physical floor is not confirmed.
+The successful diagnostic return code is not a successful write
+or navigation preflight. All control/restore/write flags remain
+false. No MQTT, robot-control commands, map or HA configuration
+writes occurred.
+
+Decision: do not schedule or repeat identical captures in idle state
+merely to obtain a different result. Do not delete the unfinished
+pair, copy old checkpoint files, reset the map, reboot or weaken
+the existing strict guard to manufacture equality. Static firmware
+evidence supports distinct storage paths but does not establish
+scheme/finished equality as a vendor invariant. The equality
+condition remains our conservative qualification requirement.
+
+The next useful observation is after a genuine normal map-lifecycle
+event. An owner may, if they independently verify the physical
+floor and normal operating conditions, use the original supported
+whole-floor cleaning function in the ordinary way and allow a
+natural completion and return to dock. This is a proposed
+diagnostic opportunity, NOT a robot-control authorization or a
+guaranteed repair. Do not initiate custom room/zone movement or
+floor restoration on the present evidence. No cleaning was
+started by this approved read-only job.
+
+After a naturally completed stock cycle (not a short interrupted
+run), prepare one fresh approved read-only qualification with
+the existing exact observer; compare candidate, catalogue/static
+scheme, complete pairs and strict failed conditions to this
+baseline. Record failure if the observer cannot qualify the
+changed scheme. A change in count alone is not cross-capture
+byte-equivalence or causality. If the checkpoint still fails,
+do not automatically repeat cleaning or force a save. Continue
+with a separately reviewed isolation/recovery design, or keep
+native edits in preview-only mode. If it passes, require fresh
+physical-floor confirmation, bound rename intent, exact original
+backup, independently qualified isolation and recovery protocol
+and specific approval before a native write. The successful Shadow
+experiment remains separate from live qualification.
