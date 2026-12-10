@@ -2037,3 +2037,40 @@ unqualified, no synthetic rename trial is attempted. Synthetic fixture
 tests cover absent and existing plan 1, distinct plan-specific names,
 manifest validation and unqualified-map refusal. Actual archived
 catalogue evidence is pending a separately approved read-only run.
+
+## 10 December — archived two-floor rename preflight completed
+
+The individually approved, SHA-verified offline job returned 0.
+Both saved native archives passed manifest/member digest checks
+and were reverified byte-identical after the run. Each archive
+contains one qualified native map and exactly one cleaning plan,
+with plan ID 1 selected. All three rooms in the first archive
+and all five rooms in the second have matching names in that
+plan, in the same catalogue order, with no duplicate/unknown
+room references or wall records. However, zero full cleaning-plan
+room records are identical to the corresponding main room
+records in either archive. Matching names and IDs must NOT
+be treated as interchangeable full room objects. Non-name
+plan-specific fields must remain untouched.
+
+All 16 hypothetical in-memory name-only deltas passed the
+unchanged strict readback guard (six and ten respectively),
+including variants retaining plan-specific names and updating
+exact old-name mirrors. All eight deliberately changed
+current-plan-selection cases were rejected. No unexpected
+acceptances or source changes occurred. These are hypothetical
+guard tests, not executions/emulations of the vendor handler.
+The existence and selection of plan 1 reduce one specific
+uncertainty about the parser's fixed field 2; they do not prove
+that the extra plan branch preserves other record fields.
+
+Next compare the non-name field differences in the saved plan
+room records using aggregate counts only, and correlate with
+the actual plan update/copy routines before considering a
+separately approved runtime experiment. Prioritize the
+0x1ce registration entry and its verified receiver dispatch.
+Keep geometry, map identity, plan fields and write/navigation
+interlocks unchanged. No live map identity, actual RPC
+acceptance, vendor side-effect-free delta, or reload persistence
+has been verified. No robot commands or archive/HA writes
+occurred.
