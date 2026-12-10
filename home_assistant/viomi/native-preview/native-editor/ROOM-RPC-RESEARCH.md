@@ -2743,3 +2743,23 @@ then separately qualify a single owner-triggered refresh and its
 expiring MQTT observation. No new dashboard execution endpoint or
 generic terminal interface. Retain the existing active-floor and
 navigation interlocks; no periodic SSH polling.
+
+
+### 2026-12-10 — fixed owner archive refresh installed and verified
+
+The owner specifically approved plan ab608ad0b581405dbc185b08eb5c6a90.
+Maintenance Bridge returned state done, returncode 0, outcome installed,
+empty stderr and no truncation. Independent post-install read-only SHA-256
+checks of all eleven installed files (the fixed refresh_archive.py and ten
+bundle modules) matched the reviewed source pins. HA template readback
+confirmed docked, charging on, battery 100%, advisory unavailable,
+Floor Control active floor empty, review=1, busy=0 and pending=0.
+
+Installation did not run the observer, register a service, change HA
+configuration, restart HA, issue robot commands or modify native maps.
+The one-shot installation plan is consumed and must not be replayed.
+A real refresh through the installed owner CLI is still unverified.
+NEXT: separately authorize one bounded invocation of the fixed installed
+CLI with the required local Supervisor environment, verify its fresh
+advisory MQTT readback and unchanged interlocks. Do not start a scheduler
+or enable a dashboard execution endpoint. Keep native map writes blocked.
