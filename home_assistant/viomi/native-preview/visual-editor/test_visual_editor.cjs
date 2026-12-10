@@ -202,7 +202,7 @@ async function runtime(){
     archive_sha256:HEX,source_fingerprints:Array(3).fill(HEX2),width:w,height:h,
     room_count:1,pixels_sha256:E.sha256(rgb),preview_only:true,navigation_authorized:false,
     firmware_map_write_authorized:false};
-  v._workspace=context.ViomiNativeWorkspace.decode(meta,rgba,E.sha256);
+  v._workspace=context.ViomiNativeWorkspace.decode(meta,rgba,context.ViomiVisualEngine.sha256);
   elements["workspace-status"]={textContent:""};
   elements["workspace-room"]={value:"1",options:[],replaceChildren(){this.options=[];},append(x){this.options.push(x);}};
   elements["workspace-rename-name"]={value:""};
