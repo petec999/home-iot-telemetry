@@ -196,7 +196,10 @@ def trials(reference, observed, mrpt):
             "checkpoint_coherence_unchanged": True,
             "strict_checkpoint_mismatch_preserved": bool(changed),
             "resume_semantics_or_pair_atomicity_verified": False,
-            "stored_snapshot_is_live_capture": False}
+            "stored_snapshot_is_live_capture": False,
+            "diagnostic_only": True, "candidate_bytes_exported": False,
+            "firmware_map_write_authorized": False, "navigation_authorized": False,
+            "persistence_verified": False, "writer_isolation_verified": False}
 
 
 def fixed_file(path, limit, private=False):
@@ -250,6 +253,7 @@ def run(mrpt):
     refs = {}
     raw_refs = {}
     keys = set()
+    grids = set()
     for label in LABELS:
         path = FLOORS / (label+".zip")
         raw_refs[label] = fixed_file(path,preflight.MAX_ARCHIVE)
@@ -258,8 +262,15 @@ def run(mrpt):
         _,obj,key,scheme = snapshot(refs[label],mrpt)
         need(key not in keys)
         keys.add(key)
-        need(row_for(refs[label],mrpt,obj.current.map_id)["status"] == "qualified_read_only")
-    need(len(keys)==2 and refs[LABELS[0]][cat.NAME] != refs[LABELS[1]][cat.NAME])
+        row = row_for(refs[label],mrpt,obj.current.map_id)
+        need(row["status"] == "qualified_read_only" and not row["issues"])
+        refgrid = grid(scheme.grid_raw,mrpt)
+        need(grid_difference(refgrid,grid(refs[label][cat.SLAM],mrpt)) == 0)
+        fingerprint = (refgrid[0], sha(refgrid[1]))
+        need(fingerprint not in grids)
+        grids.add(fingerprint)
+        need(binding.match(obj.current,scheme,mrpt).cleaning_plan_rooms_reference_known_ids)
+    need(len(keys)==len(grids)==2 and refs[LABELS[0]][cat.NAME] != refs[LABELS[1]][cat.NAME])
     observed_raw = fixed_file(selected,preflight.MAX_ARCHIVE)
     observed = preflight.archive_files(observed_raw[0])
     matches = [label for label in LABELS if association(refs[label],observed,mrpt)]
