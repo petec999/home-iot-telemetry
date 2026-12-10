@@ -1475,3 +1475,71 @@ executed. Firmware input identity was verified before and after.
 No firmware execution, native map or HA configuration writes,
 robot access or commands occurred. Persistence and navigation
 and write authority remain unverified/false.
+
+## 10 December — embedded catalogue object type correlation
+
+The individually approved, SHA-verified offline job returned 0.
+All six candidate descriptor records were reverified against their
+exact NUL-terminated class names and two original code pointers.
+Six simple A32 descriptor-return functions were found:
+CCustomerMapList 0x2b511c, CCustomerPlan 0x2b50e0,
+CCleanRoom 0x2b50ec, CRoomCleanPlan 0x2b50f8,
+CSchemeData 0x605f3c and CAreaGeneration 0x517bcc.
+Each class's third descriptor word points to a simple function
+returning the same constant 0xa108c0, consistent with a shared
+base descriptor. Absolute references to the getters include data
+and possible vtable entries; their surrounding pointer clusters
+are not independently qualified vtable layouts.
+
+The stronger evidence comes from independently disassembling the
+previously captured factory, constructor and caller bytes:
+- The CCustomerMapList descriptor's first code pointer, 0x2b5c90,
+  allocates a 96-byte object, stores literal 0x91de58 into its first
+  word, passes object+8 to helper 0x2b5bd8, then initializes the
+  remaining catalogue fields through +0x5c.
+- Local constructor-like routine 0x2b5f28 performs the same
+  first-word store of 0x91de58 (literal pool 0x2b5f64), passes
+  object+8 to the same helper 0x2b5bd8, and performs the same
+  tail initialization before returning the original object.
+- Parent initialization at 0x24e064.. includes ADD r3,r4,#0x2c0
+  at 0x24e0a8, MOV r0,r3 at 0x24e0b0 and BL 0x2b5f28 at
+  0x24e0b4. The parent base had been copied from entry r0 to r4.
+- The independently verified writer 0x252e18 uses the same
+  embedded offset, ADD r1,r4,#0x2c0 at 0x252e70, before
+  CStream::WriteObject at 0x252e78. The reader 0x255d3c likewise
+  passes the address of the embedded +0x2c0 object to ReadObject.
+  The output-open call passes boolean argument zero; library
+  open-mode semantics and actual pathname are not yet qualified.
+
+Together these provide strong static evidence identifying the
+embedded read/write object as CCustomerMapList. They are much
+stronger than the earlier broad candidate-vptr scan. That scan
+allowed multiple possible address-point offsets and mislumped
+some neighboring class tables: 0x91de38 is instead the value
+stored by helper 0x2b5bd8 in the embedded object at +8, and is
+also used by the independent CCustomerPlan factory 0x2b5c30.
+Do not treat every broad table-match row as a confirmed class
+identity or a constructor. Dynamic runtime type and reachability
+were not observed.
+
+The +0x2c0 call inventory found 35 distinct possible targets;
+32 were reported, with bounded local instruction lookahead.
+Most are unrelated or insufficiently qualified. Particularly
+useful are the previous catalogue writer caller 0x255380:
+ADD r0,r4,#0x2c0 at 0x255374 and BL 0x2b7f80 at 0x255378,
+followed by MOV r0,r4 and BL 0x252e18 at 0x255380.
+Two other caller paths 0x2556d4 and 0x255758 similarly include
+calls to 0x2b7f80 and 0x2b7bc0, respectively, and ultimately
+invoke the same writer. Their argument dataflow, record semantics
+and the identity of the external triggering event remain unknown.
+
+Next prioritize the actual bounded implementations of 0x2b7f80
+and 0x2b7bc0 and the parent entries 0x2556d4 and 0x255758;
+qualify their direct callers and message selectors, and inspect
+the path-building helper 0x24b614. Do not equate catalogue
+serialization with confirmed rename semantics. The first proposed
+inline script exceeded the bridge size limit; only the separately
+approved 7979-byte version was executed. No firmware execution,
+native map or HA configuration writes, robot access or commands
+occurred. Runtime rename, reload persistence, map/room identity
+and write/navigation authorization remain unverified/false.
