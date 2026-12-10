@@ -3096,3 +3096,76 @@ It has not executed; separately authorize the exact plan.
 NEXT: obtain the actual word and relocation-qualified imports,
 or the precise failed site. No robot commands, native map or HA
 configuration writes, firmware execution, or changed interlocks.
+
+
+### 2026-12-10 — V6r1 complete; separate checkpoint and catalogue writers qualified
+
+The specifically approved plan 406e3b11130345b188d62fec773a291e
+completed with returncode 0, no truncation and empty stderr.
+The stock binary SHA and unchanged SquashFS inventory were reverified.
+All twelve checkpoint words matched. The actual catalogue ADD at
+0x252e70 is 0xe2841d0b, not the originally assumed 0xe2841e2c;
+both encode ADD r1,r4,#0x2c0. This explains the original V6 refusal.
+
+The ELF dynamic relocation table contained 727 named undefined jump
+slots. All ten selected checkpoint callsites resolved, including:
+- 0x4e7c38 -> CFileOutputStream constructor;
+  0x4e7c94 -> CFileOutputStream::open(string const&,bool);
+  0x4e7cb4 -> CStream::WriteObject(CSerializable const*);
+  0x4e7cbc -> CFileOutputStream::close();
+  0x4e7cdc -> CFileOutputStream destructor;
+  0x4e7ce4 -> COccupancyGridMap2D destructor.
+- Both finished/unfinished literal append calls resolve to
+  basic_string::_M_append, and both field assignment calls to
+  basic_string::swap, corroborating the V5 field binding.
+- The distinct catalogue writer at 0x252e18 uses the identical
+  stream constructor, open, WriteObject and close imports,
+  with the independently verified catalogue object at +0x2c0.
+
+The bounded SLAM writer window contained 22 direct BL sites,
+17 resolved imports and five local sites (two distinct local
+targets: 0x6a9ab0 and 0x30e940). The catalogue window contained
+nine direct BL sites, five imports and four local sites. No direct
+BL from the examined SLAM writer to the catalogue entry was
+observed. These are separate static persistence paths, not proof
+of absence of indirect effects or concurrent writers, actual
+checkpoint lifecycle, successful live persistence or atomicity.
+
+Decision: stop repeating broad firmware scans and use the acquired
+evidence to qualify a non-writing experiment on already stored
+snapshots. The existing strict live/checkpoint gate remains
+unchanged. In particular a hypothetical name-only catalogue delta
+is NOT permission to install or navigate on a divergent checkpoint.
+
+Added native_rename_checkpoint_shadow.py. It reads only the two
+owner-pinned floor references and newest already saved double-read
+ZIP, verifies archive integrity, complete recognized member sets,
+distinct reference grids, exact catalogue and byte-exact non-pose
+scheme match, full grid grammar and comparable metric frames.
+It constructs hypothetical name-only changes in RAM, using the
+unchanged original guard on the coherent reference. It checks all
+observed non-catalogue bytes, exact in-memory restoration, independent
+room/area correspondence and the unchanged strict snapshot guard.
+A mismatching finished grid must still be refused by that guard.
+Opaque resume data is preserved, not certified. No candidate bytes
+or private identifiers are exported, no current live state is claimed,
+and all device-write/navigation flags stay false.
+
+Five new synthetic tests using the actual pinned MRPT decoder and
+all eight CI workflows passed at
+267325ec3f0913c07781e200ddd84a05bc286e00
+(push diagnostics 48552459967). The tests include a coherent
+and divergent checkpoint, malformed/partial inventories, altered
+static scheme, independent reference pins and newest snapshot
+selection. An initial plan preparation was refused for an overly
+long description; the shorter description did not alter execution
+scope or code. The exact nine-file bundle was SHA-verified and
+prepared in Maintenance Bridge: plan
+fd94d6b5aca944899338461d657eb224. It has NOT executed. Specific
+approval is required. No Supervisor API access, SSH to robot,
+MQTT, map/HA configuration writes or firmware execution.
+
+NEXT: obtain the real stored-snapshot shadow result. If it passes,
+retain the strict guard and separately design writer isolation and
+fresh-state/rollback evidence; if it fails, diagnose the actual
+precondition rather than selecting a favorable older capture.
