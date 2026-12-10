@@ -2866,3 +2866,59 @@ NEXT: collect V2 output; either qualify the fixed windows and
 callsite evidence, or diagnose precisely the reported refusal.
 No new robot access, firmware execution or device/config/map
 changes were performed or authorized.
+
+
+### 2026-12-10 — checkpoint V2 source refusal, V3 verified, focused V4 prepared
+
+Approved V2 plan 6a666460c1e441ac9a08e39bc25ca66c returned code 2
+with archive_first_read / FileNotFoundError. The expected historical
+ZIP path was unavailable. No firmware analysis occurred in V2.
+
+Approved V3 plan 98e63b37dc284be1b3765c591d7fb77f completed with
+returncode 0, no truncation and empty stderr. The earlier-established
+offline SquashFS inventory contained one image with one matching
+everest-server member, zero unreadable images/members and zero SHA
+mismatches. The image inventory was unchanged. All five fixed A32
+windows were returned, together with seven direct BL references.
+No defined symbols qualified the proposed names: retain candidate
+labels rather than claiming exact vendor function names.
+
+Independent LLVM A32 disassembly of the returned exact V3 words
+(no ELF execution) refines the earlier candidate window boundaries:
+
+- Read wrapper at 0x4e76bc reads object fields +0x6c/+0x70 and
+  calls 0x4e6bb0 at 0x4e7738; the adjacent, distinct wrapper at
+  0x4e77b8 reads +0x84/+0x88 and calls it at 0x4e7834.
+- Write wrapper at 0x4e7dac reads +0x6c/+0x70 and calls
+  0x4e7be4 at 0x4e7e28; the adjacent wrapper at 0x4e7ea8
+  reads +0x84/+0x88 and calls it at 0x4e7f24.
+- All four sites set r2=1 before the shared routine call.
+  Both path groups use the same common save/load routines;
+  the prior broader window contained several adjacent functions.
+- The generic writer at 0x4e7be4 takes a string argument from r1,
+  checks parent+0x10, constructs temporary objects, and reaches
+  0x206d4c, 0x20665c and 0x206e0c in that order. Exact imported
+  identities, error semantics and durability are not yet qualified.
+- A32 direct BL references at 0x23dd08 -> 0x4e76bc,
+  0x23de34 -> 0x4e7dac, 0x23e02c -> 0x4e2a40 establish
+  static callsites, not executed sequence or same-function proof.
+- Distinct exact file literals were correlated at 0x4e43f8
+  (finished grid) and 0x4e4508 (unfinished grid); separate resume
+  literals also exist. The association of those strings with
+  object fields +0x6c or +0x84 has not been verified yet.
+  Do not assign the path fields from guessed function names.
+
+This is strong evidence for shared serialization with distinct path
+selection, not proof of normal runtime checkpoint divergence,
+physical floor, persistence, writer isolation or safe room navigation.
+
+Added arm_checkpoint_field_binding.py to reverify the eight selected
+literal pairs, seven direct edges and twelve exact wrapper instructions,
+then return five narrow windows around path initialization and callers.
+Four synthetic regression methods and all eight CI workflows passed
+at 43c0ab849af08f70d4307aac23302888e0ca03ef. The seven-file bundle
+was prepared and SHA-verified, plan 4ca95ca9a30e4d5e87783ac09a4164a8,
+but NOT executed. A separate specific approval is required.
+NEXT: resolve filename-to-field dataflow, and caller conditions.
+No robot access, firmware execution, native/HA configuration writes
+or permission changes. Existing navigation/write gates stay false.
