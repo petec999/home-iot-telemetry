@@ -4,6 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const vm=require("node:vm");
+const zlib=require("node:zlib");
 const E=require("./visual_editor_engine.js");
 const HEX="a".repeat(64),HEX2="b".repeat(64);
 const id={floor:"parter",image_sha256:HEX};
@@ -202,13 +203,31 @@ async function runtime(){
     archive_sha256:HEX,source_fingerprints:Array(3).fill(HEX2),width:w,height:h,
     room_count:1,pixels_sha256:E.sha256(rgb),preview_only:true,navigation_authorized:false,
     firmware_map_write_authorized:false};
-  v._workspace=context.ViomiNativeWorkspace.decode(meta,rgba,context.ViomiVisualEngine.sha256);
+  function chunk(tag,data){
+    const header=Buffer.alloc(8),tail=Buffer.alloc(4),body=Buffer.concat([Buffer.from(tag),data]);
+    header.writeUInt32BE(data.length);header.write(tag,4);
+    let crc=0xffffffff;
+    for(const b of body){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+    tail.writeUInt32BE((crc^0xffffffff)>>>0);
+    return Buffer.concat([header,data,tail]);
+  }
+  const header=Buffer.alloc(13);header.writeUInt32BE(w);header.writeUInt32BE(h,4);
+  header[8]=8;header[9]=2;
+  const scan=Buffer.alloc(h*(1+w*3));
+  for(let y=0;y<h;y++)scan.set(rgb.slice(y*w*3,(y+1)*w*3),y*(1+w*3)+1);
+  const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),
+    chunk("IHDR",header),chunk("tEXt",Buffer.from("ViomiWorkspace\0"+JSON.stringify(meta))),
+    chunk("IDAT",zlib.deflateSync(scan)),chunk("IEND",Buffer.alloc(0))]);
+  const privatePng=vm.runInContext("Uint8Array.from("+JSON.stringify(Array.from(png))+")",context);
+  v._workspace=context.ViomiNativeWorkspace.decodePng(privatePng,"parter",rgba,context.ViomiVisualEngine.sha256);
   elements["workspace-status"]={textContent:""};
   elements["workspace-room"]={value:"1",options:[],replaceChildren(){this.options=[];},append(x){this.options.push(x);}};
   elements["workspace-rename-name"]={value:""};
   elements["workspace-rename-status"]={textContent:""};
   elements["workspace-rename-clear"]={disabled:true};
   elements["workspace-rename-export"]={disabled:true};
+  elements["workspace-rename-validate"]={disabled:true};
+  elements["workspace-rename-validation"]={textContent:""};
   elements["workspace-rename-mirror"]={checked:false};
   elements["workspace-axis"]={value:"vertical"};
   elements["workspace-controls"]={hidden:false};
@@ -225,6 +244,37 @@ async function runtime(){
   assert.ok(elements["workspace-rename-status"].textContent.includes("brak zapisu"));
   assert.equal(elements["workspace-rename-clear"].disabled,false);
   assert.equal(elements["workspace-rename-export"].disabled,false);
+  assert.equal(elements["workspace-rename-validate"].disabled,false);
+  let validatorCalls=0;
+  const validReply={format:"viomi-native-rename-service-result-v1",
+    hypothetical_native_delta_verified:true,all_non_name_room_fields_preserved:true,
+    cleaning_plan_parameters_preserved:true,source_files_unchanged:true,
+    exact_plan_name_mirrors_previewed:0,update_exact_plan_name_mirrors:false,
+    firmware_map_write_authorized:false,navigation_authorized:false,persistence_verified:false};
+  v._hass.callWS=async request=>{
+    validatorCalls++;
+    assert.equal(request.type,"viomi_native_rename/validate");
+    assert.deepEqual(Object.keys(request).sort(),["intent","type"]);
+    const d=JSON.parse(request.intent);
+    assert.equal(d.requested_name,"Kuchnia");
+    assert.equal(d.native_delta_verified,false);
+    return validReply;
+  };
+  await v.validateWorkspaceRename();
+  assert.ok(elements["workspace-rename-validation"].textContent.includes("hipotetyczna zmiana nazwy sprawdzona"));
+  assert.equal(validatorCalls,1);
+  assert.equal(elements["workspace-rename-validate"].disabled,false);
+  v._hass.callWS=async()=>({...validReply,firmware_map_write_authorized:true});
+  await v.validateWorkspaceRename();
+  assert.ok(elements["workspace-rename-validation"].textContent.includes("Nie udało"));
+  let finishValidation;
+  v._hass.callWS=()=>new Promise(resolve=>{finishValidation=resolve;});
+  const pendingValidation=v.validateWorkspaceRename();
+  v.clearWorkspaceRename();
+  finishValidation(validReply);
+  await pendingValidation;
+  assert.equal(elements["workspace-rename-validation"].textContent,"Nie sprawdzono zmiany katalogu MRPT.");
+  assert.equal(elements["workspace-rename-validate"].disabled,true);
   elements["workspace-rename-name"].value="<b>";
   v.previewWorkspaceRename();
   assert.equal(v._workspaceRename,null);

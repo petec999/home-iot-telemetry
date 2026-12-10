@@ -139,6 +139,26 @@
       firmware_map_write_authorized:false
     });
   }
+  function validateRenameResult(value,mirror){
+    const wanted=["format","hypothetical_native_delta_verified",
+      "all_non_name_room_fields_preserved","cleaning_plan_parameters_preserved",
+      "source_files_unchanged","exact_plan_name_mirrors_previewed",
+      "update_exact_plan_name_mirrors","firmware_map_write_authorized",
+      "navigation_authorized","persistence_verified"];
+    need(keys(value,wanted)&&typeof mirror==="boolean"&&
+      value.format==="viomi-native-rename-service-result-v1"&&
+      value.hypothetical_native_delta_verified===true&&
+      value.all_non_name_room_fields_preserved===true&&
+      value.cleaning_plan_parameters_preserved===true&&
+      value.source_files_unchanged===true&&
+      value.update_exact_plan_name_mirrors===mirror&&
+      value.firmware_map_write_authorized===false&&
+      value.navigation_authorized===false&&value.persistence_verified===false&&
+      Number.isInteger(value.exact_plan_name_mirrors_previewed)&&
+      value.exact_plan_name_mirrors_previewed>=0&&value.exact_plan_name_mirrors_previewed<=16384&&
+      (mirror||value.exact_plan_name_mirrors_previewed===0),"unqualified_input");
+    return Object.freeze({...value});
+  }
   function line(a,b,w,h){
     need([a,b].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&
          p[0]>=0&&p[0]<w&&p[1]>=0&&p[1]<h),"invalid_line");
@@ -256,6 +276,6 @@
     child_threshold_instability:"Podział nie jest stabilny przy obu progach MRPT.",
     mask_integrity:"Niezgodna powierzchnia maski."
   });
-  return Object.freeze({FORMAT,metadata,decode,decodePng,renamePreview,renameMatches,renameIntent,split,pixels,draw,
+  return Object.freeze({FORMAT,metadata,decode,decodePng,renamePreview,renameMatches,renameIntent,validateRenameResult,split,pixels,draw,
     message:reason=>Object.hasOwn(MESSAGES,reason)?MESSAGES[reason]:"Nieprawidłowy prywatny podgląd MRPT."});
 });

@@ -2,6 +2,8 @@
 """Optional owner-local read-only Viomi rename preview WebSocket."""
 from __future__ import annotations
 
+import asyncio
+from functools import partial
 import time
 
 import voluptuous as vol
@@ -42,8 +44,6 @@ async def async_setup(hass, config):
         state["next"]=time.monotonic()+1.0
         # Shield executor work against cancellation so disconnecting clients
         # cannot open another slot while the native decoder is still running.
-        import asyncio
-        from functools import partial
         try:
             job=hass.async_add_executor_job(partial(safe_validate,msg["intent"],native_mrpt,
                 config_dir=config_dir,media_dir=media_dir))
@@ -51,7 +51,11 @@ async def async_setup(hass, config):
             state["busy"]=False
             connection.send_error(msg["id"],"preview_failed","Preview unavailable")
             return
-        job.add_done_callback(lambda _:state.update(busy=False))
+        def completed(future):
+            state["busy"]=False
+            if not future.cancelled():
+                future.exception()
+        job.add_done_callback(completed)
         try:
             result=await asyncio.shield(job)
         except Exception:

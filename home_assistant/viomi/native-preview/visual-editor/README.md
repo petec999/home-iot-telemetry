@@ -362,3 +362,19 @@ w rzeczywistej przeglądarce ani automatycznego połączenia
 karty z backendem. Nie wysłano poleceń do odkurzacza,
 nie zmieniono HA, archiwów, masek ani map urządzenia.
 Wszystkie blokady trwałego zapisu i nawigacji pozostają aktywne.
+
+### Bezpośrednie sprawdzenie propozycji w HA (gałąź rozwojowa)
+
+Przycisk „Sprawdź zmianę MRPT” wywołuje wyłącznie
+`viomi_native_rename/validate` z prywatną propozycją jako tekstem JSON.
+Wymaga osobno zainstalowanej i aktywowanej integracji walidatora oraz
+konta administratora. Odpowiedź sprawdzana jest pod kątem dokładnego
+schematu, zgodności polityki nazw i braku uprawnień do zapisu/nawigacji.
+Zmiana nazwy, pokoju, archiwum, rozpoczęcie podziału, zamknięcie widoku
+lub zmiana polityki kopii unieważnia poprzedni wynik, także wynik
+spóźnionego żądania. Nie ma automatycznych prób po błędzie.
+
+Wynik dotyczy hipotetycznej zmiany kopii MRPT; karta nie zapisuje
+pliku ani nie steruje robotem. Eksport prywatnego JSON pozostaje
+opcjonalny. Wdrożenie i weryfikacja rzeczywistego endpointu są odrębne
+od testów CI.

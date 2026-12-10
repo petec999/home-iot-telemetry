@@ -38,6 +38,20 @@ assert.equal(W.renameMatches(work,undefined),false);
 assert.ok(!JSON.stringify(proposal).includes(meta.archive_sha256));
 assert.equal(W.renamePreview(work,1,"Kuchnia").selected,1);
 assert.throws(()=>W.renameIntent(work,proposal),"Metadata-only fixtures cannot export a request");
+const reply={format:"viomi-native-rename-service-result-v1",
+  hypothetical_native_delta_verified:true,all_non_name_room_fields_preserved:true,
+  cleaning_plan_parameters_preserved:true,source_files_unchanged:true,
+  exact_plan_name_mirrors_previewed:0,update_exact_plan_name_mirrors:false,
+  firmware_map_write_authorized:false,navigation_authorized:false,persistence_verified:false};
+assert.deepEqual(W.validateRenameResult(reply,false),reply);
+for(const change of [{format:"wrong"},{hypothetical_native_delta_verified:false},
+  {firmware_map_write_authorized:true},{navigation_authorized:true},{persistence_verified:true},
+  {exact_plan_name_mirrors_previewed:1},{exact_plan_name_mirrors_previewed:"0"},
+  {private_name:"secret"},{source_files_unchanged:false}])
+  assert.throws(()=>W.validateRenameResult({...reply,...change},false));
+assert.throws(()=>W.validateRenameResult(reply,true));
+assert.equal(W.validateRenameResult({...reply,update_exact_plan_name_mirrors:true,
+  exact_plan_name_mirrors_previewed:1},true).exact_plan_name_mirrors_previewed,1);
 const result=W.split(work,1,[9,0],[9,9]);
 assert.equal(result.cells.filter(x=>x===1).length,56);
 assert.equal(result.cells.filter(x=>x===2).length,64);
