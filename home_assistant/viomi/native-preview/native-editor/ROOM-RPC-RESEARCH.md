@@ -1666,3 +1666,78 @@ robot access or commands occurred. Runtime RPC acceptance,
 map/room namespace equivalence, rename readback and persistence
 after reload remain unverified. All write/navigation interlocks
 remain false.
+
+## 10 December — protobuf room-name handler and reply selector
+
+The individually approved, SHA-verified offline job returned 0.
+The handler interval 0x2e0a0c..0x2e0e2c is 1056 bytes, with
+37 reported direct BL word matches. LLVM A32 disassembly of
+the captured first 512 bytes and relevant prefix of the second
+block was cross-checked against the reported callsites. No
+vendor binary was executed.
+
+Concrete argument and control-flow evidence:
+- Entry preserves r1 (parent context) in r5 and r2 (incoming
+  envelope pointer) in r4. It constructs a temporary message
+  at sp+0x34 via 0x2ce434. At 0x2e0a3c..48, loads envelope+8
+  as length and envelope+0x18 as data pointer, then calls the
+  relocation-bound google::protobuf::MessageLite::ParseFromArray.
+  The subsequent test is of message fields, not an explicit
+  check of the ParseFromArray return value in this window.
+- At 0x2e0a80..a8, the code requires presence-bit 0 of
+  message+0x14, nonzero message+4, zero message+8 and a nonzero
+  parent field +0x30c. Otherwise it branches to cleanup/return
+  (0x2e0bcc), returning 1 without reaching the writer.
+- It iterates over parent+0x310/+0x314 with 68-byte stride,
+  using parent+0x2c8 as an alternative source for the temporary
+  copy. The call at 0x2e0ae8 is 0x258178. It compares message+4
+  with the temporary plan's +8 field at 0x2e0b0c. The earlier
+  map-id log keywords support interpreting this as a map/plan
+  identifier comparison, but do not prove external ID namespace
+  equivalence.
+- The equality branch enters 0x2e0be0. At 0x2e0bf4..0x2e0c10
+  it obtains the pointer at message+0xc, then loads two words
+  from that object and passes a begin/end range to helper
+  0x2d8b4c. At 0x2e0c1c it calls 0x2b8fc4 with the temporary
+  plan and the resulting local object at sp+0x64. This is the
+  strongest immediate candidate for the actual name transformation;
+  whether it accepts one or multiple room-name records and how
+  it resolves room IDs remains unqualified.
+- At 0x2e0c48 a byte in the temporary plan is set to 1.
+  At 0x2e0c50..58 the parent and temporary plan are passed to
+  the previously qualified save wrapper 0x255758. That wrapper
+  conditionally serializes the native catalogue. This is
+  independent, specific static evidence of the room-name handler
+  leading to a persistent-storage routine.
+- The response path constructs a different message with
+  0x2ceb5c, calls the relocation-bound SerializeToString
+  at 0x2e0ca8, loads 0x1cd at 0x2e0cb4, stores it at
+  sp+0x24 and later passes that envelope to 0x24c808 at
+  0x2e0d04. Thus 0x1cd is a reply-envelope selector candidate.
+  It is NOT evidence that the incoming selector is 0x1cd or
+  0x1ce. Do not equate return 1 or this response construction
+  with a successful durable rename.
+
+No incoming direct branch, MOVW/MOVT or literal-load reference
+to the handler or first twelve pointer locations was reported.
+Eleven reported pointer clusters in RX contain the same adjacent
+handler addresses (including 0x2e0e2c and 0x2e1e30), consistent
+with repeated virtual-method tables. Another raw pointer hit in
+a low-address region may be ELF metadata. These are not verified
+dispatch table slots or a complete incoming-reference scan.
+
+Next investigate only the qualified request constructor/message
+at 0x2ce434, byte-range helper 0x2d8b4c, name transformation
+0x2b8fc4 and the relevant virtual dispatch slot. Identify the
+protobuf field numbers and name representation before treating
+the RobotApp flat JSON parser as an end-to-end accepted
+contract. The 0x1cd response selector suggests a more focused
+cross-component correlation than repeating generic storage
+scans. Compare against native_rename_guard.py; do not broaden
+its permitted deltas based on static evidence alone.
+
+All firmware and native map writes remain unauthorized.
+No robot access, firmware execution, commands, HA configuration
+changes or map changes occurred. Actual RPC acceptance, selected
+map/room identity, delta readback and persistence after reload
+remain unverified.
