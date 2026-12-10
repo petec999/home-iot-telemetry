@@ -2262,3 +2262,21 @@ a persistent device update needs a separately qualified
 method and controlled before/after/reload evidence.
 No robot access, commands, firmware execution, native
 map or HA configuration writes occurred.
+
+## 10 December — independently guarded native room-name preview
+
+Added `native_room_name_preview.py`, an inert snapshot-only API.
+Requires an independently qualified catalogue, unique native map and
+room, exact source identity, valid requested name and complete existing
+strict delta/binding checks. Builds hypothetical catalogue bytes only
+in RAM; returns aggregate booleans and counts, never bytes, source
+identifiers, names, RPCs or a command. By default all cleaning-plan names
+remain untouched. Explicit mirror selection previews only identical
+old-name references; distinct plan-specific names and every non-name
+field (including field_20), plan metadata, room order, and all other
+files remain intact. This is a conservative preview policy rather than
+a claim about vendor propagation. Synthetic tests cover both active
+and inactive maps, mirror modes, distinct plan names, field preservation,
+stale identity, unknown IDs, invalid names and guard refusal. The prior
+strict validator is unchanged. No HA UI or native file replacement
+mechanism was deployed. All hardware/navigation interlocks remain false.
