@@ -2493,3 +2493,50 @@ write from either historical archive.
 - V2 adds fixed member-category comparisons, aggregate grid-cell differences, scheme-section equality and observational qualification predicates cross-checked against the existing comparator. No relaxation of the native-write guard.
 - The three pinned Python files were prepared and hash-verified by the maintenance bridge. Execution still requires a separate explicit authorization; no live V2 result yet.
 - Next: inspect the failed predicates and changed member categories from a fresh read-only capture. Do not equate catalogue equality or matching grid prefixes with physical-floor confirmation or native-write permission.
+
+
+### 2026-12-10 — fresh native baseline audit V2 completed
+
+The specifically approved plan cb623de799b741aaaf88a8ba48abd244 completed
+with returncode 0, empty stderr and no truncation. Both authorized SSH
+read passes agreed; all seven captured members and archive pins verified.
+The original archives were unchanged. Inventory remains consistent, both
+finished members and the complete unfinished pair are present.
+
+Exactly one of eleven observational qualification checks failed:
+scheme_matches_finished_grid. The decoder returned a parsed candidate,
+valid map ID and finished-grid digest, simulation eligible with zero
+review flags. These other successes do not override the failed check.
+
+Ground-floor comparison: the catalogue and config marker are byte-exact;
+finished SLAM, finished resume and the scheme file differ; the unfinished
+SLAM and unfinished resume are additional. Scheme preamble and cell bytes
+are identical to the archived scheme; the opaque trailing bytes differ
+while their length is unchanged. The grid-prefix audit does not decode the
+entire scheme or identify which suffix sections changed.
+
+All six grid comparisons share a comparable metric frame of 640000 cells.
+Current finished vs archived ground-floor finished: 9965 different
+(1.5570%); current unfinished vs archived ground-floor finished: 17535
+(2.7398%); current scheme vs archived ground-floor scheme: zero. Current
+scheme vs current finished: 9965; current scheme vs current unfinished:
+17535; current finished vs current unfinished: 21975 (3.4336%).
+Against the upper-floor archive, current scheme differs by 39601 cells
+(6.1877%), finished by 40034 (6.2553%), unfinished by 45122 (7.0503%);
+the native catalogue differs and the scheme member identity differs.
+Neither archive is an exact match.
+
+Evidence supports an archival ground-floor association and independent
+checkpoint/room-scheme evolution, not proof of physical floor, active
+navigation geometry, corruption, or firmware lifecycle causality.
+No physical-floor, persistence, map-write or navigation authorization.
+No robot-control commands, native writes or HA configuration writes.
+
+NEXT: reuse the already reviewed full-scheme semantic decoder and compare
+the live scheme with the independently pinned ground-floor reference,
+especially area, wall, door, pose and non-cell grid sections. Preserve
+the same read-only/provenance gates and report only aggregate equality
+and counts. Determine whether the differing equal-length suffix is
+limited to dynamic pose fields or includes room geometry. A separate
+approved live capture is required; do not modify the qualification gate
+or promote an old catalogue candidate to an installation.
