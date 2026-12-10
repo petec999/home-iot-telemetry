@@ -2485,3 +2485,11 @@ geometry and lifecycle changes from catalogue changes; do not assume
 that the catalogue match establishes current map identity. Obtain
 separate approval for any new live capture. Do not prepare a native
 write from either historical archive.
+
+
+### 2026-12-10 — fresh native baseline audit V2 prepared
+
+- Reviewed code: `059acd6abd46120ad7f7589e6c8b9ccbfd6bc244`. All eight push/PR workflow runs passed after correcting the fixed scheme-category regex.
+- V2 adds fixed member-category comparisons, aggregate grid-cell differences, scheme-section equality and observational qualification predicates cross-checked against the existing comparator. No relaxation of the native-write guard.
+- The three pinned Python files were prepared and hash-verified by the maintenance bridge. Execution still requires a separate explicit authorization; no live V2 result yet.
+- Next: inspect the failed predicates and changed member categories from a fresh read-only capture. Do not equate catalogue equality or matching grid prefixes with physical-floor confirmation or native-write permission.
