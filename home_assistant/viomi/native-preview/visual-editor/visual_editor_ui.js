@@ -97,8 +97,8 @@ const markup=`<style>${css}</style>
     </div>
     <div class="help">Tylko odczyt lokalnego pliku; suma SHA sprawdza jego maski, nie potwierdza aktualnej kondygnacji ani pochodzenia danych. Brak zapisu i sterowania robotem.</div>
   </section>
-  <section class="nativebar" aria-label="Natywny podział pokojów MRPT">
-    <strong>Podziel dowolny pokój — MRPT (bez chmury)</strong>
+  <section class="nativebar" aria-label="Natywny podgląd edycji pokojów MRPT">
+    <strong>Edytuj podgląd pokoju — MRPT (bez chmury)</strong>
     <div class="help">Prywatne archiwum, osobny widok. Nie jest to aktualna mapa nawigacyjna. Zmiany tylko w pamięci przeglądarki.</div>
     <label for="workspace-floor">Archiwum kondygnacji</label>
     <select id="workspace-floor"><option value="parter">Parter</option><option value="pietro">Piętro</option></select>
@@ -108,6 +108,12 @@ const markup=`<style>${css}</style>
     <div id="workspace-controls" hidden>
       <label for="workspace-room">Pokój (numer w podglądzie, nie ID robota)</label>
       <select id="workspace-room"></select>
+      <label for="workspace-rename-name">Proponowana nazwa wybranego pokoju</label>
+      <input id="workspace-rename-name" maxlength="60" autocomplete="off" placeholder="Np. Kuchnia" />
+      <div class="row"><button id="workspace-rename-preview">Podgląd nazwy</button>
+        <button id="workspace-rename-clear" disabled>Cofnij nazwę</button></div>
+      <div class="help" id="workspace-rename-status" role="status">Brak propozycji nazwy.</div>
+      <div class="help">Archiwalna maska nie zawiera oryginalnych nazw. Propozycja jest tylko etykietą wybranego pokoju, nie zweryfikowaną zmianą katalogu MRPT. Zmiana pokoju, rozpoczęcie podziału lub zamknięcie widoku usuwa propozycję.</div>
       <label for="workspace-axis">Kierunek linii</label>
       <select id="workspace-axis"><option value="vertical">Pionowa</option><option value="horizontal">Pozioma</option></select>
       <div class="row"><button id="workspace-cut">Narysuj linię</button><button id="workspace-reset">Cofnij podział</button></div>
@@ -727,6 +733,7 @@ class ViomiVisualEditor extends HTMLElement {
     this._workspaceRead=(this._workspaceRead||0)+1;
     this._workspace=null;this._workspaceRoom=0;this._workspaceStart=null;
     this._workspaceCut=false;this._workspaceResult=null;
+    this.clearWorkspaceRename();
     this.$("workspace-controls").hidden=true;
     const canvas=this.$("workspace-canvas");canvas.width=1;canvas.height=1;
     this.$("workspace-load").disabled=false;
@@ -755,9 +762,8 @@ class ViomiVisualEditor extends HTMLElement {
       if(generation!==this._workspaceRead||!this.isConnected||
          floor!==this.$("workspace-floor").value)return;
       this._workspace=data;this._workspaceRoom=1;
-      const select=this.$("workspace-room");select.replaceChildren();
-      for(let k=1;k<=data.n;k++)select.append(new Option("Pokój "+k,String(k)));
-      select.value="1";this.$("workspace-controls").hidden=false;
+      this.refreshWorkspaceRoomLabels();
+      this.$("workspace-controls").hidden=false;
       this.renderWorkspace();
       this.workspaceStatus("Wczytano "+data.n+" pokojów z archiwum "+(floor==="parter"?"parteru":"piętra")+". Wybierz pokój.");
     }catch(_){
@@ -774,11 +780,51 @@ class ViomiVisualEditor extends HTMLElement {
     Workspace.draw(this.$("workspace-canvas"),this._workspace,this._workspaceRoom,
                    this._workspaceResult,this._workspaceStart);
   }
+  refreshWorkspaceRoomLabels(){
+    const select=this.$("workspace-room");
+    select.replaceChildren();
+    const data=this._workspace,draft=this._workspaceRename;
+    if(!data)return;
+    for(let k=1;k<=data.n;k++){
+      const label=Workspace.renameMatches(data,draft)&&draft.selected===k?
+        "Pokój "+k+" · "+draft.name:"Pokój "+k;
+      select.append(new Option(label,String(k)));
+    }
+    select.value=String(this._workspaceRoom);
+  }
+  clearWorkspaceRename(){
+    this._workspaceRename=null;
+    this.$("workspace-rename-name").value="";
+    this.$("workspace-rename-clear").disabled=true;
+    this.$("workspace-rename-status").textContent="Brak propozycji nazwy.";
+    this.refreshWorkspaceRoomLabels();
+  }
+  previewWorkspaceRename(){
+    if(!this._workspace)return;
+    this._workspaceRename=null;
+    this.$("workspace-rename-clear").disabled=true;
+    try{
+      const draft=Workspace.renamePreview(this._workspace,this._workspaceRoom,
+                                          this.$("workspace-rename-name").value);
+      this.resetWorkspaceCut();
+      this._workspaceRename=draft;
+      this.$("workspace-rename-clear").disabled=false;
+      this.$("workspace-rename-status").textContent=
+        "Podgląd pokoju "+draft.selected+": "+draft.name+
+        ". Tylko etykieta — brak zapisu i walidacji zmiany MRPT.";
+    }catch(err){
+      this.$("workspace-rename-status").textContent=
+        "Odrzucono propozycję: "+Workspace.message(err.message);
+    }
+    this.refreshWorkspaceRoomLabels();
+  }
   selectWorkspaceRoom(room){
     if(!this._workspace||!Number.isInteger(room)||room<1||room>this._workspace.n)return;
+    const changed=this._workspaceRoom!==room;
     this._workspaceRoom=room;this.$("workspace-room").value=String(room);
+    if(changed)this.clearWorkspaceRename();
     this.resetWorkspaceCut();
-    this.workspaceStatus("Wybrano pokój "+room+". Użyj przycisku „Narysuj linię”.");
+    this.workspaceStatus("Wybrano pokój "+room+". Możesz zaproponować nazwę lub narysować linię.");
   }
   resetWorkspaceCut(){
     this._workspaceStart=null;this._workspaceResult=null;this._workspaceCut=false;
@@ -817,12 +863,15 @@ class ViomiVisualEditor extends HTMLElement {
     this.$("workspace-clear").onclick=()=>this.clearWorkspace();
     this.$("workspace-floor").onchange=()=>this.clearWorkspace();
     this.$("workspace-room").onchange=e=>this.selectWorkspaceRoom(Number(e.target.value));
+    this.$("workspace-rename-preview").onclick=()=>this.previewWorkspaceRename();
+    this.$("workspace-rename-clear").onclick=()=>this.clearWorkspaceRename();
     this.$("workspace-axis").onchange=()=>this.resetWorkspaceCut();
     this.$("workspace-reset").onclick=()=>{
       this.resetWorkspaceCut();this.workspaceStatus("Anulowano podział. Wybierz nową linię.");
     };
     this.$("workspace-cut").onclick=()=>{
       if(!this._workspace)return;
+      this.clearWorkspaceRename();
       this.resetWorkspaceCut();this._workspaceCut=true;
       this.workspaceStatus("Wskaż pierwszy punkt poza wybranym pokojem.");
     };

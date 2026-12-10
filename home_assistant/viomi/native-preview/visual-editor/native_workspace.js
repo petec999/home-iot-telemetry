@@ -9,6 +9,8 @@
   "use strict";
   const FORMAT="viomi-private-native-workspace-v1",MAX_FILE=8*1024*1024;
   const MAX_PIXELS=2000000,MAX_POINTS=500000,SHA=/^[a-f0-9]{64}$/;
+  // Private, ephemeral provenance: no room IDs, no persistent alias store.
+  const verifiedWorkspaces=new WeakMap(),renameSources=new WeakMap();
   function need(ok,reason="unqualified_input"){if(!ok)throw Error(reason);}
   function keys(value,wanted){
     return value!==null&&typeof value==="object"&&!Array.isArray(value)&&
@@ -87,7 +89,34 @@
     }
     need(hash(rgb)===meta.pixels_sha256&&mid.length-cm[0]<=MAX_POINTS);
     for(let k=1;k<=n;k++)need(cs[k]>0&&cs[k]<=cm[k]&&cs[k]/cm[k]>=.90);
-    return {w,h,n,mid,strong,bg,floor:meta.archive_label};
+    const work=Object.freeze({w,h,n,mid,strong,bg,floor:meta.archive_label});
+    verifiedWorkspaces.set(work,Object.freeze({
+      archiveLabel:meta.archive_label,archiveSHA256:meta.archive_sha256,
+      fingerprints:Object.freeze(meta.source_fingerprints.slice()),
+      pixelsSHA256:meta.pixels_sha256
+    }));
+    return work;
+  }
+  function renamePreview(work,selected,name){
+    need(verifiedWorkspaces.has(work),"unqualified_input");
+    need(Number.isInteger(selected)&&selected>=1&&selected<=work.n,"room_not_eligible");
+    // Match the conservative Python name policy without normalization.
+    // 60 Unicode scalar values imply at most 240 UTF-8 bytes.
+    need(typeof name==="string"&&name===name.trim()&&
+         Array.from(name).length>=1&&Array.from(name).length<=60&&
+         !/[\p{C}<>{}]/u.test(name),"invalid_name");
+    const result=Object.freeze({
+      format:"viomi-workspace-visual-name-preview-v1",selected,name,
+      previewOnly:true,nativeDeltaVerified:false,
+      liveMapIdentityVerified:false,navigationAuthorized:false,
+      firmwareWriteAuthorized:false
+    });
+    renameSources.set(result,verifiedWorkspaces.get(work));
+    return result;
+  }
+  function renameMatches(work,result){
+    return verifiedWorkspaces.has(work)&&renameSources.has(result)&&
+           renameSources.get(result)===verifiedWorkspaces.get(work);
   }
   function line(a,b,w,h){
     need([a,b].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&
@@ -191,6 +220,7 @@
     image.data.set(pixels(work,selected,result,first));ctx.putImageData(image,0,0);
   }
   const MESSAGES=Object.freeze({
+    invalid_name:"Podaj od 1 do 60 znaków, bez znaków sterujących, nawiasów <>{} ani spacji na końcach.",
     invalid_line:"Wskaż dwa różne punkty w obrębie maski.",
     non_axis_aligned:"Linia musi być pionowa lub pozioma.",
     room_not_eligible:"Wybierz pokój.",
@@ -205,6 +235,6 @@
     child_threshold_instability:"Podział nie jest stabilny przy obu progach MRPT.",
     mask_integrity:"Niezgodna powierzchnia maski."
   });
-  return Object.freeze({FORMAT,metadata,decode,split,pixels,draw,
+  return Object.freeze({FORMAT,metadata,decode,renamePreview,renameMatches,split,pixels,draw,
     message:reason=>Object.hasOwn(MESSAGES,reason)?MESSAGES[reason]:"Nieprawidłowy prywatny podgląd MRPT."});
 });

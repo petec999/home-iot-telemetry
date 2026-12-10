@@ -105,6 +105,7 @@ async function runtime(){
     HTMLElement:FakeElement,
     customElements:{get:k=>registry[k],define:(k,v)=>registry[k]=v},
     document:{},
+    Option:class{constructor(text,value){this.text=text;this.value=value;}},
     location:{origin:"http://ha.test"},
     URL,Blob,console,atob
   });
@@ -192,9 +193,21 @@ async function runtime(){
   // Exercise actual click/line state without calling the HA backend.
   const w=20,h=10,mid=new Uint8Array(w*h);
   for(let y=1;y<9;y++)for(let x=2;x<18;x++)mid[y*w+x]=1;
-  v._workspace={w,h,n:1,mid,strong:mid,bg:new Uint8Array(w*h)};
+  const rgba=vm.runInContext("new Uint8ClampedArray("+w*h*4+")",context),rgb=new Uint8Array(w*h*3);
+  for(let i=0;i<mid.length;i++){
+    const b=mid[i]?2:0;
+    rgba.set([mid[i],mid[i],b,255],4*i);rgb.set([mid[i],mid[i],b],3*i);
+  }
+  const meta={format:"viomi-private-native-workspace-v1",archive_label:"parter",
+    archive_sha256:HEX,source_fingerprints:Array(3).fill(HEX2),width:w,height:h,
+    room_count:1,pixels_sha256:E.sha256(rgb),preview_only:true,navigation_authorized:false,
+    firmware_map_write_authorized:false};
+  v._workspace=context.ViomiNativeWorkspace.decode(meta,rgba,E.sha256);
   elements["workspace-status"]={textContent:""};
-  elements["workspace-room"]={value:"1"};
+  elements["workspace-room"]={value:"1",options:[],replaceChildren(){this.options=[];},append(x){this.options.push(x);}};
+  elements["workspace-rename-name"]={value:""};
+  elements["workspace-rename-status"]={textContent:""};
+  elements["workspace-rename-clear"]={disabled:true};
   elements["workspace-axis"]={value:"vertical"};
   elements["workspace-controls"]={hidden:false};
   elements["workspace-load"]={disabled:false};
@@ -202,15 +215,38 @@ async function runtime(){
     createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:()=>{}
   })};
   v.selectWorkspaceRoom(1);
+  elements["workspace-rename-name"].value="Kuchnia";
+  v.previewWorkspaceRename();
+  assert.equal(v._workspaceRename.name,"Kuchnia");
+  assert.equal(v._workspaceRename.nativeDeltaVerified,false);
+  assert.equal(elements["workspace-room"].options[0].text,"Pokój 1 · Kuchnia");
+  assert.ok(elements["workspace-rename-status"].textContent.includes("brak zapisu"));
+  assert.equal(elements["workspace-rename-clear"].disabled,false);
+  elements["workspace-rename-name"].value="<b>";
+  v.previewWorkspaceRename();
+  assert.equal(v._workspaceRename,null);
+  assert.equal(elements["workspace-room"].options[0].text,"Pokój 1");
+  elements["workspace-rename-name"].value="Salon";
+  v.previewWorkspaceRename();
+  v.clearWorkspaceRename();
+  assert.equal(v._workspaceRename,null);
+  assert.equal(elements["workspace-rename-name"].value,"");
+  assert.equal(elements["workspace-rename-clear"].disabled,true);
+  assert.equal(fetches,1,"Visual rename never fetches or writes");
   v._workspaceCut=true;
   v.workspacePoint([9,0]);v.workspacePoint([11,9]);
   assert.ok(v._workspaceResult);
   assert.equal(v._workspaceResult.stability,1);
   assert.equal(v._workspaceResult.firmwareWriteAuthorized,false);
   assert.equal(fetches,1);
+  elements["workspace-rename-name"].value="Próba";
+  v.previewWorkspaceRename();
+  assert.equal(v._workspaceResult,null,"Rename clears geometric split preview");
   v.clearWorkspace();
+  assert.equal(v._workspaceRename,null);
+  assert.equal(elements["workspace-rename-name"].value,"");
   assert.equal(v._workspace,null);
   assert.equal(elements["workspace-controls"].hidden,true);
-  console.log("PASS native-only workspace click, snapped line, preview and clear");
+  console.log("PASS native-only workspace click, ephemeral rename, snapped line, preview and clear");
 }
 runtime().then(()=>console.log("TOTAL",count+4,"visual-only editor tests passed")).catch(e=>{console.error(e);process.exitCode=1;});

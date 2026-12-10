@@ -14,6 +14,29 @@ const meta={format:W.FORMAT,archive_label:"parter",archive_sha256:"a".repeat(64)
 const rgba=new Uint8ClampedArray(w*h*4);
 for(let i=0;i<mid.length;i++)rgba.set([rgb[3*i],rgb[3*i+1],rgb[3*i+2],255],4*i);
 const work=W.decode(meta,rgba,E.sha256);
+const proposal=W.renamePreview(work,1,"Pok\u00f3j dzienny");
+assert.equal(proposal.name,"Pok\u00f3j dzienny");
+assert.equal(proposal.previewOnly,true);
+assert.equal(proposal.nativeDeltaVerified,false);
+assert.equal(proposal.liveMapIdentityVerified,false);
+assert.equal(proposal.firmwareWriteAuthorized,false);
+assert.equal(proposal.navigationAuthorized,false);
+assert.ok(W.renameMatches(work,proposal));
+assert.equal(W.renameMatches(work,{...proposal}),false);
+assert.equal(W.renameMatches(W.decode(meta,rgba,E.sha256),proposal),false);
+assert.equal(W.renameMatches(W.decode({...meta,archive_label:"pietro"},rgba,E.sha256),proposal),false);
+assert.throws(()=>W.renamePreview({...work},1,"Kuchnia"));
+for(const name of [""," a","a ","a\u0000b","a\u202eb","a\u200db","\ud800","<x>","{x}","x".repeat(61)]){
+  assert.throws(()=>W.renamePreview(work,1,name),/invalid_name/);
+}
+for(const room of [0,2,"1",NaN])assert.throws(()=>W.renamePreview(work,room,"Kuchnia"),/room_not_eligible/);
+assert.equal(W.renamePreview(work,1,"a".repeat(60)).name.length,60);
+assert.equal(W.renamePreview(work,1,"\u{1f600}".repeat(60)).name.length,120);
+assert.equal(W.renameMatches(null,null),false);
+assert.equal(W.renameMatches(work,null),false);
+assert.equal(W.renameMatches(work,undefined),false);
+assert.ok(!JSON.stringify(proposal).includes(meta.archive_sha256));
+assert.equal(W.renamePreview(work,1,"Kuchnia").selected,1);
 const result=W.split(work,1,[9,0],[9,9]);
 assert.equal(result.cells.filter(x=>x===1).length,56);
 assert.equal(result.cells.filter(x=>x===2).length,64);

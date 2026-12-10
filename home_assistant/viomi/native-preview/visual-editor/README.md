@@ -244,3 +244,27 @@ pokoju, rozłączone części i niestabilny podział. Zamykanie podglądu
 usuwa stan z pamięci. Nic nie jest zapisywane w robocie ani w mapach.
 Pliki prywatnych masek oraz nową wersję zasobu GUI należy wdrożyć
 oddzielnie, po zatwierdzeniu odpowiednich operacji.
+
+### Tymczasowy podgląd nazwy pokoju MRPT
+
+W tym samym widoku wybierz pokój z natywnej maski lub listy,
+wpisz proponowaną nazwę i kliknij „Podgląd nazwy”. Etykieta
+wybranego pokoju pojawia się na liście oraz w komunikacie
+podglądu. Funkcja wymaga uprzednio sprawdzonej maski i wiąże
+propozycję z konkretną instancją archiwalnego widoku; nie można
+przenieść jej na inny odczyt lub inne piętro. Walidacja tekstu
+jest konserwatywna (1–60 znaków Unicode, bez niedozwolonych
+znaków), bez normalizacji ani usuwania spacji. Propozycję można
+cofnąć; zmiana pokoju, rozpoczęcie podziału i zamknięcie widoku
+usuwają ją. Podgląd nazwy usuwa podgląd linii podziału.
+
+Dotychczasowe prywatne PNG nie zawierają oryginalnych nazw
+ani identyfikatorów robota. To wyłącznie etykieta w pamięci
+przeglądarki, **nie** wywołanie Pythonowego walidatora MRPT
+dla wpisanej nazwy. Nie ma eksportu, synchronizacji, zapisu
+pliku ani żadnego polecenia do odkurzacza. Nie zmieniono
+formatu PNG, schematu zasobów HA ani istniejących blokad.
+Moduł offline native_room_name_preview.py pozostaje niezależną
+ścieżką weryfikacji rzeczywistej hipotetycznej zmiany katalogu.
+Wdrożenie GUI i sprawdzenie go w przeglądarce są osobnymi
+etapami od testów CI.
