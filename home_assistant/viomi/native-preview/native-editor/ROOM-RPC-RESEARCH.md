@@ -2280,3 +2280,29 @@ and inactive maps, mirror modes, distinct plan names, field preservation,
 stale identity, unknown IDs, invalid names and guard refusal. The prior
 strict validator is unchanged. No HA UI or native file replacement
 mechanism was deployed. All hardware/navigation interlocks remain false.
+
+## 10 December — native room-name preview validated on saved archives
+
+The individually approved, SHA-verified offline job returned 0.
+The new native_room_name_preview.py implementation at fb8e745
+passed all 16 hypothetical name-only previews: six on the first
+archive (three rooms), ten on the second (five rooms). Every
+default-mode trial preserved plan names and every explicit
+mirror-mode trial updated exactly one matching old-name mirror.
+All eight stale-source-identity trials were rejected.
+The unchanged strict guard rechecked native binding, plan room
+order/count, all non-name fields and every other snapshot file.
+Both complete archives retained their original SHA-256 and file
+identity. No private room names, IDs, geometry or hashes exported.
+
+This qualifies the offline preview against both saved archives,
+not a device edit, current physical-floor identity, or persistence.
+Stock rename_room remains disabled due to the qualified plan
+reconstruction risk. Next integrate the inert preview into the
+existing native workspace using an explicitly snapshot-bound room
+selection, without adding any command or native-file write route.
+Keep browser-local presentation distinct from independently checked
+MRPT deltas; do not claim client-only name changes are validated
+unless the actual source-bound preview has been evaluated.
+All hardware and navigation interlocks remain false. No HA
+configuration, archive or robot map changes occurred.
