@@ -2413,3 +2413,43 @@ candidate; qualify the fresh baseline and regenerate any preview only
 from that baseline. A live write/rollback or reboot protocol is a separate
 milestone requiring writer isolation, immutable original bytes, fresh
 identity and explicit authorization. All interlocks remain false.
+
+
+## 10 December — fresh baseline audit prepared
+
+The HA template state and fixed maintenance_bridge_viomi diagnostic
+were checked successfully. Both local/cloud vacuum entities are docked,
+charging is on, battery is 100%, no pending transaction was found.
+The historic last switch identifies the ground floor, but the live
+map ID is unavailable and Floor Control remains in review. The fixed
+diagnostic does not perform a live native capture. The existing
+viomi_native_rename WebSocket validates archival name-change intents
+only; it does not supply a live capture or execution route.
+
+Added audit_fresh_native_baseline.py and synthetic tests. The audit
+checks the reviewed installed capture and control module SHA pins,
+uses the existing shared floor lock and docked checks, verifies the
+two privately pinned saved archives before and after the read, and
+requires two matching authorized SSH reads with remote_write_requested
+false. Verify each member digest, bounded size and known path before
+normalizing the exact mnt/UDISK prefix. Compare all members, including
+unfinished lifecycle files, and report only aggregate counts and
+candidate/inventory flags. Refuse rather than infer identity from a
+matching catalogue or a historical floor label. Temporary scratch
+files are used to load the existing reader; there are no native or
+configuration writes, robot-control RPCs or archive replacements.
+
+At commit b7daf60f8f134110ea4d490964709d4eb8e939d1 all eight CI
+runs succeeded, including the three new tests (push diagnostic run
+48515368870). The exact two-file bundle was checksum-verified and
+prepared in Maintenance Bridge v4. It has NOT been executed; separate
+approval of that specific plan is still required. No runtime evidence
+from the new audit exists yet. The installed-module pins, archive
+provenance and current capture are still gates; if a gate fails,
+investigate without widening it or using a different execution path.
+
+NEXT: obtain specific approval for the prepared audit, collect its
+bounded result, and distinguish exact archive match from changed
+members or unqualified capture. Do not prepare a native-file write
+from historical archives. All persistence, write and navigation
+interlocks remain false.
