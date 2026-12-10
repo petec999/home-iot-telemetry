@@ -7,17 +7,17 @@ import unittest
 import native_map_catalogue as cat
 import native_rename_transaction as transaction
 import native_rename_capture_comparison as compare
-from test_native_rename_transaction import TransactionTests
+import test_native_rename_transaction as fixture_module
 
 
 class CaptureComparisonTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        TransactionTests.setUpClass()
+        fixture_module.TransactionTests.setUpClass()
 
     def test_exact_and_unexpected_capture_pairs(self):
         for mirror in (False, True):
-            req, raw, png, mrpt, pins, files, doc = TransactionTests().fixture(mirror)
+            req, raw, png, mrpt, pins, files, doc = fixture_module.TransactionTests().fixture(mirror)
             args = (req, raw, png, mrpt)
             candidate = transaction.prepare(*args, **pins)
             proposed = {**files, cat.NAME: candidate.proposed_catalogue}
@@ -50,7 +50,7 @@ class CaptureComparisonTests(unittest.TestCase):
                     self.assertNotIn(doc["archive_sha256"], repr(report))
 
     def test_reject_forged_candidate(self):
-        req, raw, png, mrpt, pins, files, _ = TransactionTests().fixture()
+        req, raw, png, mrpt, pins, files, _ = fixture_module.TransactionTests().fixture()
         args = (req, raw, png, mrpt)
         c = transaction.prepare(*args, **pins)
         with self.assertRaises(ValueError):
