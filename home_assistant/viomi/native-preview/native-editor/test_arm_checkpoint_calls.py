@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Synthetic ELF and ZIP fixtures only; no firmware or robot access."""
 import io
+import json
+from unittest.mock import patch
 import struct
 import unittest
 import warnings
@@ -75,6 +77,41 @@ class CheckpointCallsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.analyze(blob)
 
+
+
+    def test_refusal_reports_stage_without_exception_details(self):
+        with patch.object(audit, "read_archive", side_effect=FileNotFoundError("sensitive path")):
+            code, encoded = audit.run()
+        self.assertEqual(code, 2)
+        report = json.loads(encoded)
+        self.assertEqual(report["failed_stage"], "archive_first_read")
+        self.assertEqual(report["error_type"], "FileNotFoundError")
+        self.assertNotIn("sensitive path", encoded)
+        self.assertFalse(report["firmware_map_write_authorized"])
+        with patch.object(audit, "read_archive", return_value=archive(synthetic())):
+            code, encoded = audit.run()
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(encoded)["reason"], "pinned_member_sha256_mismatch")
+        self.assertEqual(json.loads(encoded)["failed_stage"], "verify_zip_and_pinned_member")
+
+    def test_report_limit_keeps_raw_windows_and_counts(self):
+        result = {
+            "candidate_windows": {"example": {"words_le_hex": "00"*2000}},
+            "literal_evidence": {"finished": {"a32_reference_candidates": [
+                {"site": "0x1000", "kind": "x"*6000} for _ in range(12)],
+                "reference_count": 12, "truncated": False}},
+            "direct_entry_references": {"writer": {"sites": [
+                {"site": "0x1000", "kind": "x"*6000} for _ in range(12)],
+                "count": 12, "truncated": False}},
+        }
+        encoded = audit.bounded_report(result)
+        output = json.loads(encoded)
+        self.assertLessEqual(len(encoded.encode()), audit.MAX_REPORT)
+        self.assertTrue(output["sample_lists_reduced_for_output_limit"])
+        self.assertEqual(output["candidate_windows"]["example"]["words_le_hex"], "00"*2000)
+        self.assertEqual(output["literal_evidence"]["finished"]["reference_count"], 12)
+        self.assertTrue(output["literal_evidence"]["finished"]["truncated"])
+        self.assertEqual(output["direct_entry_references"]["writer"]["count"], 12)
 
 if __name__ == "__main__":
     unittest.main()
