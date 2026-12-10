@@ -237,7 +237,7 @@ def pins(raw):
     return obj["sources"]
 
 
-def main():
+def main(section_compare=None):
     existing.safe_code(existing.WRAPPER, existing.EXPECTED_CAPTURES, 250000)
     existing.safe_code(existing.CONTROL, existing.EXPECTED_CONTROL, 60000)
     floors = existing.FLOORS
@@ -275,12 +275,17 @@ def main():
                 "member_changes": member_changes(observed, saved[label]),
                 "grid_evidence": grid_evidence(observed, saved[label]),
             } for label in LABELS}
+            if section_compare is not None:
+                for label in LABELS:
+                    comparisons[label]["full_scheme_evidence"] = section_compare(
+                        observed, saved[label])
             need(read_fixed(pin_path, 4096, private=True) == pin_read and
                  all(read_fixed(floors / (label + ".zip"), 10 * 1024 * 1024) ==
                      saved_raw[label] for label in LABELS) and
                  not (floors / "pending.json").exists())
     print(json.dumps({
-        "format": "viomi-fresh-native-baseline-audit-v2",
+        "format": ("viomi-fresh-native-baseline-audit-v3" if section_compare is not None
+                   else "viomi-fresh-native-baseline-audit-v2"),
         "stable_two_pass_capture": True,
         "owner_pinned_archives_unchanged": True,
         "capture_member_count": len(observed),
