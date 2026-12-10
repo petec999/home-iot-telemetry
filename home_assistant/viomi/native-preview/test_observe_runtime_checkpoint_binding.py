@@ -66,5 +66,64 @@ class RuntimeCheckpointBindingTests(unittest.TestCase):
         self.assertFalse(r["binary_bytes_exported"])
 
 
+    def test_exact_store_decode_and_bounded_search(self):
+        for word,expected in (
+                (0xe584306c,(4,3,0x6c)),(0xe5842084,(4,2,0x84)),
+                (0xe5042084,(4,2,-0x84)),(0xe594306c,None),
+                (0xe5c4306c,None),(0xe5a4306c,None),(0x0584306c,None),
+                (0xe584f06c,None),(None,None)):
+            self.assertEqual(probe.decode_store(word),expected)
+        raw=bytearray(synthetic())
+        struct.pack_into("<II",raw,0x100,0xe584306c,0xe5842084)
+        elf=probe.ELF32ARM(bytes(raw))
+        result=probe.store_candidates(elf,0x1000,0x1008)
+        self.assertEqual(result,[
+            {"site":"0x1000","base_register":4,"source_register":3,"field_offset":0x6c},
+            {"site":"0x1004","base_register":4,"source_register":2,"field_offset":0x84}])
+        self.assertEqual(probe.store_candidates(elf,0x2000,0x2008),[])
+        for start,end in ((0x1001,0x1008),(0x1000,0x1104),(0x1000,0x1000)):
+            with self.assertRaises(ValueError):
+                probe.store_candidates(elf,start,end)
+
+    def test_actual_loader_equality_is_not_original_anchor_pass(self):
+        elf=probe.ELF32ARM(synthetic())
+        sites=(probe.EDGES["finished_loader_to_common"][0],
+               probe.EDGES["unfinished_loader_to_common"][0])
+        for a,b,shared in ((0x4f1f8c,0x4f1f8c,True),
+                            (0x4f1f8c,0x4f1f90,False),
+                            (None,None,False),(0x4f1f8c,None,False)):
+            def direct(e,pc):
+                return {sites[0]:a,sites[1]:b}.get(pc)
+            with patch.object(probe,"branch_target",side_effect=direct):
+                r=probe.resolve_v2_gaps(elf,{})
+            self.assertIs(r["same_direct_loader_target_observed"],shared)
+            self.assertEqual(r["loader_actual_direct_targets"],{
+                "finished_loader_to_common":hex(a) if a is not None else None,
+                "unfinished_loader_to_common":hex(b) if b is not None else None})
+            self.assertTrue(r["original_v2_mismatches_not_reclassified_as_pass"])
+            self.assertFalse(r["full_register_dataflow_verified"])
+            self.assertFalse(r["exact_function_bounds_verified"])
+
+    def test_bounded_import_inventory_uses_only_fixed_roles(self):
+        raw=bytearray(fixture().raw)
+        struct.pack_into("<I",raw,0x200,
+                         0xeb000000 | (((0x1000-0x1108)//4)&0xffffff))
+        elf=probe.ELF32ARM(bytes(raw))
+        _,slots=probe.dynamic.import_slots(elf)
+        self.assertEqual(probe.import_role(elf,slots,0x1000),"other_relocation_bound_import")
+        self.assertEqual(probe.import_role(elf,{},0x1000),"unresolved_plt")
+        self.assertEqual(probe.import_role(elf,slots,None),"no_unconditional_direct_bl")
+        # Replace only the relocation table's symbol in this synthetic test.
+        mapped={slot:"_ZN4mrpt5utils7CStream10ReadObjectEv" for slot in slots}
+        self.assertEqual(probe.import_role(elf,mapped,0x1000),"read_object")
+        row=probe.nearby_calls(elf,mapped,0x1100,0x1104)
+        self.assertEqual(row["role_counts"],{"read_object":1})
+        self.assertEqual(row["selected_sites"],[{"site":"0x1100","role":"read_object"}])
+        self.assertFalse(row["exact_function_bounds_verified"])
+        self.assertNotIn("_ZN",repr(row))
+        with self.assertRaises(ValueError):
+            probe.nearby_calls(elf,slots,0x1000,0x1c04)
+
+
 if __name__=="__main__":
     unittest.main()
