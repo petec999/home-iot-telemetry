@@ -2612,3 +2612,47 @@ unexpected member sets and unavailable captures. Preserve the
 existing Floor Control and write/navigation gates unchanged. Use
 the V3 observation to motivate that design, not as permission to
 rewrite a map or to assume that both pose records are harmless.
+
+
+### 2026-12-10 — exact archival association and HA sensor publisher prepared
+
+Added observe_floor_identity_exact.py. It reuses the established
+observe_floor_identity inventory, provenance, independent reference,
+metric-frame and decoded-section checks, adds exact non-pose serialized
+section equality, and keeps archive identity separate from the existing
+checkpoint reference gate. The production entry point reuses the V3
+capture's owner-pinned archive and member digest checks, shared lock,
+and now requires both fresh Floor Control and legacy docked guards
+before and after the two-pass SSH capture. The pure classifier itself
+does not claim caller provenance or authorize physical floor, writes,
+persistence, navigation, restore, or room cleaning.
+
+Added publish_archival_floor_exact.py. The new one-shot publisher only
+accepts a unique, fresh exact observation with verified caller
+provenance, unchanged owner-pinned archives, two fresh docked guards,
+and consistent checkpoint evidence. It passes only the existing
+allowlisted diagnostic contract to the local HA MQTT sensor
+sensor.viomi_archiwalny_kandydat_mapy. No new entity, discovery change,
+retained state, scheduler or Floor Control mutation. Existing TTL
+remains 180 seconds. On refusal there is no attempted publication;
+a network failure during publication is reported as unconfirmed.
+No device-control action is available through the sensor.
+
+Six new exact-classifier tests using the actual pinned MRPT decoder
+and four publisher boundary tests passed. These include signed-zero
+differences in a static section which the old decoded comparison
+would accept, tampered members, duplicate archives and stale or
+unqualified observations. At commit
+a386ab7f48ce8585ea0c74ca87f706a33aaa0b69 all eight push/PR workflows
+passed (push diagnostic run 48524636277).
+
+A read-only HA state check found the robot docked, charging, battery
+100%, Floor Control review required, no busy/pending transaction,
+and existing advisory sensor unavailable. The exact ten-file job
+has been prepared and SHA-verified by Maintenance Bridge v4:
+plan e6fe59244676415f93cf13601335e8c3. It has NOT executed.
+A specific approval must cover both the new capture and the
+conditional single local MQTT observation. Next: verify execution
+and read back the existing sensor and unchanged Floor Control state.
+Do not enable periodic execution, native writes or navigation from
+this observation.
