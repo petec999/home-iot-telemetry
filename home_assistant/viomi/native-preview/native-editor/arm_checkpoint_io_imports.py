@@ -22,7 +22,7 @@ import arm_relative_room_xrefs as relative
 import arm_room_call_windows as calls
 import probe_stock_room_rpc as stock
 
-FORMAT = "viomi-stock-checkpoint-io-import-audit-v6"
+FORMAT = "viomi-stock-checkpoint-io-import-audit-v6r1"
 WRITER = (0x4e7be4, 0x4e7dac)
 CATALOGUE = (0x252e18, 0x252ea0)
 # All exact SLAM callsites independently decoded from V3.
@@ -47,24 +47,55 @@ WORDS = {
     0x4e7c10: 0xe5944010, 0x4e7c90: 0xe28d0020,
     0x4e7cac: 0xe28d1fd2, 0x4e7cb0: 0xe28d0020,
     0x4e7cb8: 0xe28d0020, 0x4e7cf0: 0xe3a00001,
-    0x252e70: 0xe2841e2c,
 }
 
 
 def require(ok, label):
     audit.need(ok, label)
 
+CATALOGUE_OBJECT_ADD = 0x252e70
+
+
+def add_immediate(word, *, rd, rn, offset):
+    """Match unconditional A32 ADD Rd,Rn,#imm (no flags), including
+    equivalent ARM rotated-immediate encodings. Not an instruction emulator."""
+    if type(word) is not int or not 0 <= word <= 0xffffffff:
+        return False
+    if word & 0xfffff000 != (0xe2800000 | (rn << 16) | (rd << 12)):
+        return False
+    return relative._ror(word & 255, 2 * ((word >> 8) & 15)) == offset
+
+
+def verify_anchors(elf):
+    """Retain the 12 exact V3/V5 words and independently check the
+    catalogue ADD's operation, operands, condition, flags and constant.
+    On failure identify only the fixed factory address, never private data."""
+    for pc, expected in WORDS.items():
+        require(elf.is_executable_va(pc) and relative.u32(elf, pc) == expected,
+                "previous_checkpoint_instruction_mismatch_" + format(pc, "08x"))
+    pc = CATALOGUE_OBJECT_ADD
+    word = relative.u32(elf, pc)
+    require(elf.is_executable_va(pc) and
+            add_immediate(word, rd=1, rn=4, offset=0x2c0),
+            "catalogue_object_add_semantics_mismatch_00252e70")
+    return {"exact_checkpoint_words_verified": len(WORDS),
+            "catalogue_object_add_semantics_verified": True,
+            "catalogue_object_add_site": hex(pc),
+            "catalogue_object_add_word": hex(word),
+            "catalogue_object_offset": 0x2c0}
+
 
 def direct_call(elf, slots, pc, expected=None):
     word = relative.u32(elf, pc)
     require(word is not None and elf.is_executable_va(pc),
-            "callsite_unmapped")
+            "callsite_unmapped_" + format(pc, "08x"))
     decoded = calls.decode_a32_branch(word, pc)
     require(decoded is not None and decoded["kind"] == "BL" and
             elf.is_executable_va(decoded["destination"]),
-            "callsite_not_direct_bl")
+            "callsite_not_direct_bl_" + format(pc, "08x"))
     target = decoded["destination"]
-    require(expected is None or target == expected, "callsite_target_mismatch")
+    require(expected is None or target == expected,
+            "callsite_target_mismatch_" + format(pc, "08x"))
     result = dynamic.resolve(elf, target, slots)
     return {"site": hex(pc), "target": hex(target),
             "conditional": decoded["condition"] != 14,
@@ -97,8 +128,7 @@ def interval_calls(elf, slots, start, end):
 def inspect(binary):
     require(audit.sha(binary) == audit.EXPECTED, "analysis_binary_sha256_mismatch")
     elf = audit.ELF32ARM(binary)
-    require(all(relative.u32(elf,pc) == word for pc,word in WORDS.items()),
-            "previous_checkpoint_instruction_mismatch")
+    anchors = verify_anchors(elf)
     metadata, slots = dynamic.import_slots(elf)
     require(metadata.get("status") == "parsed_dynamic_relocations" and slots,
             "dynamic_relocations_unqualified")
@@ -108,7 +138,8 @@ def inspect(binary):
     other = interval_calls(elf,slots,*CATALOGUE)
     return {"format": FORMAT, "outcome": "completed",
             "factory_binary_sha_verified": True,
-            "verified_instruction_count": len(WORDS),
+            "verified_instruction_count": len(WORDS) + 1,
+            "anchor_evidence": anchors,
             "dynamic_import_metadata": metadata,
             "selected_checkpoint_call_imports": selected,
             "selected_catalogue_call_imports": catalogue,
