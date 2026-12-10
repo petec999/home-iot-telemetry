@@ -17,7 +17,6 @@ import json
 import os
 from pathlib import Path
 import selectors
-import shutil
 import signal
 import stat
 import subprocess
@@ -183,6 +182,7 @@ def bounded_job(directory, *, timeout=TIMEOUT):
                             start_new_session=True, close_fds=True)
     data = bytearray()
     deadline = time.monotonic() + timeout
+    success = False
     try:
         with selectors.DefaultSelector() as selector:
             selector.register(proc.stdout, selectors.EVENT_READ)
@@ -200,13 +200,16 @@ def bounded_job(directory, *, timeout=TIMEOUT):
                         raise ValueError("Oversized refresh response")
         rc = proc.wait(timeout=max(0.01, deadline - time.monotonic()))
         need(rc == 0)
-        return json.loads(data)
+        result = json.loads(data)
+        success = True
+        return result
     finally:
-        if proc.poll() is None:
+        if not success or proc.poll() is None:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
+        if proc.poll() is None:
             proc.wait(timeout=10)
         if proc.stdout is not None:
             proc.stdout.close()
@@ -231,7 +234,8 @@ def safe_result(report):
     need(type(p) is dict and p.get("result") == "published_readonly_advisory" and
          p.get("entity_id") == "sensor.viomi_archiwalny_kandydat_mapy" and
          p.get("archive_content_candidate") == report["archive_content_candidate"] and
-         p.get("ttl_seconds") == 180 and p.get("state_retained") is False and
+         type(p.get("ttl_seconds")) is int and p["ttl_seconds"] == 180 and
+         p.get("state_retained") is False and
          p.get("navigation_authorized") is False and
          p.get("floor_control_changed") is False and
          type(p.get("observed_at_epoch")) is int and p["observed_at_epoch"] > 0 and
@@ -272,7 +276,10 @@ def refresh(root, *, pins=PINS, clock=time.time, job=bounded_job):
             for name, raw in files.items():
                 write_new(work / name, raw)
             need(bundle_bytes(work, installed=True, pins=pins) == files)
-            return safe_result(job(work))
+            result = safe_result(job(work))
+            age = int(clock()) - result["observed_at_epoch"]
+            need(0 <= age < result["ttl_seconds"])
+            return result
 
 
 def main():
