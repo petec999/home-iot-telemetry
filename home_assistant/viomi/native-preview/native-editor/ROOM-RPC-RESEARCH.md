@@ -2832,3 +2832,37 @@ factory words and qualify paths/callers for finished and unfinished
 writers. If a static premise is unqualified, investigate rather than
 relax the checkpoint, write or navigation gates. No robot access,
 firmware execution, native or HA configuration write is authorized.
+
+
+### 2026-12-10 — first static checkpoint audit refused; V2 prepared
+
+The specifically approved plan 1ed1b11a21fa49b5a6b4ed61ce0fc430
+returned state failed, returncode 1, empty stdout, no truncation
+and the generic stderr "ERROR: static checkpoint audit refused".
+No instruction evidence or verified source identity can be inferred
+from this run. The consumed plan must not be replayed. The cause
+remains unknown: the first version hid the specific failed condition.
+Historical 3 December records corroborate the fixed archive path,
+everest-server ZIP member and expected factory SHA-256; this does
+not verify the current archived bytes.
+
+V2 retains exactly the same factory archive/member/hash pin, ARM
+windows, read-only access and size/metadata checks. It adds fixed
+failure-stage labels for archive acquisition, ZIP and member checks,
+ELF/window/scan, archive recheck, and output encoding. A refusal
+returns code 2 and a bounded JSON diagnostic without private path
+or exception details. If the output limit requires it, only the
+optional sample lists are reduced with explicit truncation flags;
+all counts and complete fixed instruction windows are preserved.
+No source-integrity check or navigation/write gate is relaxed.
+
+All five synthetic tests and all eight push/PR workflow runs passed
+at adb086842c32d92a548da9079c6f01dce38c4e46
+(push diagnostics 48540313437). The five-file V2 bundle was prepared
+and SHA-verified in Maintenance Bridge, plan
+6a666460c1e441ac9a08e39bc25ca66c, no Supervisor API access.
+It has not executed; separate specific approval is required.
+NEXT: collect V2 output; either qualify the fixed windows and
+callsite evidence, or diagnose precisely the reported refusal.
+No new robot access, firmware execution or device/config/map
+changes were performed or authorized.
