@@ -1741,3 +1741,60 @@ No robot access, firmware execution, commands, HA configuration
 changes or map changes occurred. Actual RPC acceptance, selected
 map/room identity, delta readback and persistence after reload
 remain unverified.
+
+## 10 December — important correction: map-name message, not room-ID list
+
+The individually approved, SHA-verified offline job returned 0.
+The request and reply constructor vptrs were reverified, and
+candidate C++ RTTI type names read via the associated typeinfo:
+- 0x2ce434 -> 0x91f2a8 -> 26DevicecChangeMapNameParams
+- 0x2ceb5c -> 0x91f2e4 -> 29DevicecChangeNameParamsResult
+
+These exact terminated names were not found in RobotApp. That
+does not rule out wire-compatible messages with different C++
+names. Crucially, the request name indicates MAP NAME, not a
+list of room IDs/names. Earlier normalized log keywords alone
+were insufficient to distinguish these operations.
+
+LLVM disassembly of the returned 116 bytes at 0x2c5f04,
+correlated with the verified import identities, establishes the
+following request serialization evidence:
+- presence bit 0: object+4, field 1, WriteUInt32 at 0x2c5f6c;
+- presence bit 1: object+8, field 2, WriteUInt32 at 0x2c5f4c;
+- presence bit 2: object+0xc, field 3, tail branch at 0x2c5f3c
+  to the relocation-qualified WireFormatLite::WriteString entry
+  0x2064ac (observed independently in adjacent serializer code).
+The earlier broad parser/vtable scans include neighboring
+functions in coalesced unwind intervals. Their additional
+imports must not be assigned to this serializer.
+
+The 0x2d8b4c helper builds a C++ string from a byte range.
+LLVM disassembly of the captured 440 bytes at 0x2b8fc4 shows
+the second argument's byte pointer/length copied into a
+temporary allocation, and then into a vector-like region at
+first argument+0x10/+0x14/+0x18. At 0x2b9068 the size
+difference is stored as a byte at first argument+0xc.
+No iteration over a list of room IDs or lookup of a CCleanRoom
+record is established by this routine. Together, this is strong
+static evidence for updating a map/plan name. It is not proof
+of the individual-room rename contract. The previously
+established catalogue write path remains valid for this
+handler; the 0x1cd reply-selector candidate also remains valid.
+
+CORRECTION to preceding notes: do not label 0x2e0a0c or
+0x2b8fc4 as confirmed individual-room rename functions.
+Keep map-name and room-name operation evidence separate.
+The more promising room-list path remains 0x2e33f0 -> 0x25436c,
+which independently has room-list, room-name and merge
+diagnostic references, but could itself be a geometry update
+rather than the standalone rename RPC. Next identify the
+actual producer message type behind RobotApp's rename_room
+parser and 0x1107 handler, and independently compare matching
+protobuf types in both factory components; inspect the request
+constructors in 0x2e0e2c and 0x2e33f0 as separate candidates.
+Do not promote the wrong handler to a supported feature.
+
+No firmware execution, native map or HA configuration writes,
+robot access or commands occurred. Runtime RPC acceptance,
+room-ID namespace, room-name delta and reload persistence
+remain unverified. All write/navigation interlocks remain false.
