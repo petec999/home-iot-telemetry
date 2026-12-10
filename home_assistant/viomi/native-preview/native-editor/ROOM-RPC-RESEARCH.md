@@ -2346,3 +2346,33 @@ separately approved rollback and reboot protocol. Do not reuse
 the historical same-content replay as an altered-content
 installer. No current device write, backup replacement,
 activation, physical-floor assertion or navigation permission.
+
+## 10 December — reversible candidate audit on both native archives
+
+The separately approved read-only audit returned code 0.
+The installed reference MRPT decoder was verified against its
+pinned SHA-256. Both immutable source archives and independently
+qualified workspace PNGs were verified before and after the audit.
+
+All 16 private single-catalogue candidates (six for three rooms
+and ten for five rooms, respectively) were prepared, rebuilt
+identically from the pinned input, and restored byte-exactly in
+memory. Eight exact plan-name mirrors were updated across the
+explicit mirror-policy cases. Sixteen attempts to recover from
+an unexpected observed snapshot and eight forged-candidate
+attempts were rejected. In total: 72 successful checks across
+preparation, deterministic reconstruction, simulated recovery
+and negative cases. No native candidate bytes or private
+identifiers were exported.
+
+This is evidence of reversible, source-bound candidate generation,
+not device installation or actual persistence. The historical
+5 December same-content replay must not be used as an altered-
+content installer. Before a live experiment, obtain a new
+read-only device snapshot and verify its exact member inventory,
+active map identity and catalogue, confirm docked/idle conditions,
+and design a separately authorized maintenance and recovery
+transaction with immutable original bytes and writer isolation.
+Unexpected post-reboot changes must block automatic replacement.
+No robot commands or archive, workspace or HA configuration writes
+occurred. Native write, persistence and navigation flags remain false.
