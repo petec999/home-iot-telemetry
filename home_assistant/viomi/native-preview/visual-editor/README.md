@@ -309,3 +309,28 @@ zmiany nazwy. Raport nie zawiera prywatnych nazw, ID ani bajtów
 katalogu. Nie jest to zintegrowane wywołanie online z karty HA;
 plik musi zostać sprawdzony przez zaufany proces offline.
 Nadal nie ma prawa do trwałego zapisu ani nawigacji.
+
+### 10 grudnia — wdrożenie eksportu propozycji do walidatora MRPT
+
+Po osobnej autoryzacji instalator zasobu z commitu
+`7367bba1d006454866055593f547c57aeec54485` (8/8 przebiegów CI
+zakończonych sukcesem, w tym test zgodności formatu propozycji
+JavaScript–Python) zakończył się kodem 0.
+
+Oba istniejące prywatne PNG zostały niezależnie odtworzone
+w RAM z archiwów za pomocą poprzedniego, przypiętego generatora.
+W obu przypadkach nowe i zainstalowane PNG były identyczne
+bajtowo, a archiwa przeszły kontrolę integralności. Prywatne
+sumy kontrolne nie są publikowane w repozytorium.
+
+Zachowano kopię poprzedniego edytora; nowy zasób JavaScript
+został atomowo podmieniony i zweryfikowany po odczycie.
+Nie zmieniono PNG, archiwów, konfiguracji Lovelace ani map
+robota, nie restartowano HA i nie wysłano poleceń do odkurzacza.
+
+Instalacja pliku jest potwierdzona. Odbiór rzeczywistej karty
+w przeglądarce oraz pełna walidacja propozycji na obu zapisanych
+archiwach pozostają oddzielnymi etapami. Nie ma połączenia
+online z walidatorem z poziomu karty; eksport jest prywatny,
+a wykonanie walidatora wymaga osobnego, zaufanego odczytu.
+Wszystkie blokady zapisu i nawigacji pozostają aktywne.
