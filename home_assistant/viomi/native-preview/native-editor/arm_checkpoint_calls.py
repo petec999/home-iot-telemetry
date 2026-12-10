@@ -30,6 +30,7 @@ MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_BINARY = 48 * 1024 * 1024
 MAX_HITS = 12
 MAX_WINDOW = 3072
+MAX_REPORT = 30000
 # Candidate starts from the 3 December static firmware study. Adjacent known
 # starts are hard upper bounds only, not proof of actual function endings.
 WINDOWS = {
@@ -49,9 +50,16 @@ TERMS = {
 PREFIXES = ("", "log/", "/mnt/UDISK/log/", "/data/log/", "%s/", "%s/log/")
 
 
-def need(ok):
+class AuditRefusal(ValueError):
+    """Machine-readable fixed-stage refusal; never include private paths."""
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def need(ok, reason="unqualified_evidence"):
     if not ok:
-        raise ValueError("Unqualified static checkpoint evidence")
+        raise AuditRefusal(reason)
 
 
 def sha(raw):
@@ -62,34 +70,37 @@ def read_archive(path):
     # The HA /config root alias is expected, but no nested symlink is allowed.
     root = Path("/config").resolve(strict=True)
     fixed = root / path.relative_to("/config")
-    need(fixed.resolve(strict=True) == fixed)
+    need(fixed.resolve(strict=True) == fixed, "archive_path_not_canonical")
     fd = os.open(fixed, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK |
                  getattr(os, "O_CLOEXEC", 0))
     with os.fdopen(fd, "rb") as stream:
         st = os.fstat(stream.fileno())
         need(stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and
-             0 < st.st_size <= MAX_ARCHIVE)
+             0 < st.st_size <= MAX_ARCHIVE, "archive_file_metadata_or_size")
         raw = stream.read(st.st_size + 1)
         identity = lambda s: (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_mode)
         need(len(raw) == st.st_size and identity(st) ==
-             identity(os.fstat(stream.fileno())) == identity(fixed.lstat()))
+             identity(os.fstat(stream.fileno())) == identity(fixed.lstat()),
+             "archive_changed_while_reading")
     return raw
 
 
 def verified_binary(raw, *, expected=EXPECTED):
-    need(type(raw) is bytes and 0 < len(raw) <= MAX_ARCHIVE)
+    need(type(raw) is bytes and 0 < len(raw) <= MAX_ARCHIVE, "zip_size")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         entries = z.infolist()
         need(0 < len(entries) <= 64 and
-             len({i.filename for i in entries}) == len(entries))
+             len({i.filename for i in entries}) == len(entries), "zip_member_inventory")
+        need(any(i.filename == MEMBER for i in entries), "pinned_member_missing")
         info = z.getinfo(MEMBER)
         need(not info.is_dir() and not info.flag_bits & 1 and
              info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) and
              stat.S_IFMT(info.external_attr >> 16) in (0, stat.S_IFREG) and
-             52 <= info.file_size <= MAX_BINARY)
+             52 <= info.file_size <= MAX_BINARY, "pinned_member_metadata_or_size")
         with z.open(info) as stream:
             binary = stream.read(info.file_size + 1)
-        need(len(binary) == info.file_size and sha(binary) == expected)
+        need(len(binary) == info.file_size, "pinned_member_length")
+        need(sha(binary) == expected, "pinned_member_sha256_mismatch")
     return binary
 
 
@@ -103,7 +114,7 @@ def literal_targets(elf, terms=TERMS):
         for prefix in PREFIXES:
             for ending in endings:
                 addresses.update(elf.exact_literals(prefix + term + ending))
-        need(len(addresses) <= 64)
+        need(len(addresses) <= 64, "literal_address_limit")
         found[label] = sorted(addresses)
         for address in addresses:
             targets[address].add(label)
@@ -220,7 +231,7 @@ def window(elf, start, end):
 
 
 def analyze(binary):
-    need(sha(binary) == EXPECTED)
+    need(sha(binary) == EXPECTED, "analysis_binary_sha256_mismatch")
     elf = ELF32ARM(binary)
     names = ("loadSchemeSlamData", "loadSlamData", "loadFinishedSlamData",
              "saveSlamData", "saveFinishedSlamData")
@@ -229,10 +240,17 @@ def analyze(binary):
         matches = [s for s in elf.function_symbols if name in s.name]
         symbol_evidence[label] = {"matching_name_symbol_count": len(matches),
             "candidate_start_has_matching_defined_symbol": any(s.address == start for s in matches)}
-    return {"format": "viomi-stock-checkpoint-callsite-audit-v1",
+    candidate_windows = {}
+    for label, bounds in WINDOWS.items():
+        try:
+            candidate_windows[label] = window(elf, *bounds)
+        except AuditRefusal:
+            raise AuditRefusal("candidate_window_unqualified_" + label) from None
+    return {"format": "viomi-stock-checkpoint-callsite-audit-v2",
+            "outcome": "completed",
             "defined_symbol_evidence": symbol_evidence,
             "factory_binary_sha_verified": True,
-            "candidate_windows": {k: window(elf, *v) for k,v in WINDOWS.items()},
+            "candidate_windows": candidate_windows,
             **scan(elf),
             "runtime_write_order_verified": False,
             "checkpoint_lifecycle_verified": False,
@@ -244,19 +262,67 @@ def analyze(binary):
             "map_file_writes": 0, "ha_config_writes": 0}
 
 
+
+def bounded_report(result):
+    """Preserve exact windows and counts; trim only optional site samples."""
+    result["sample_lists_reduced_for_output_limit"] = False
+    def encode():
+        return json.dumps(result, separators=(",", ":"), allow_nan=False)
+    encoded = encode()
+    if len(encoded.encode()) <= MAX_REPORT:
+        return encoded
+    result["sample_lists_reduced_for_output_limit"] = True
+    for limit in (4, 1, 0):
+        for row in result["literal_evidence"].values():
+            row["a32_reference_candidates"] = row["a32_reference_candidates"][:limit]
+            row["truncated"] = row["reference_count"] > len(row["a32_reference_candidates"])
+        for row in result["direct_entry_references"].values():
+            row["sites"] = row["sites"][:limit]
+            row["truncated"] = row["count"] > len(row["sites"])
+        encoded = encode()
+        if len(encoded.encode()) <= MAX_REPORT:
+            return encoded
+    raise AuditRefusal("report_size_after_sample_reduction")
+
+
+FAILURES = (OSError, ValueError, TypeError, KeyError, struct.error,
+            zipfile.BadZipFile, RuntimeError)
+
+
+def run():
+    stage = "archive_first_read"
+    try:
+        raw = read_archive(ARCHIVE)
+        stage = "verify_zip_and_pinned_member"
+        binary = verified_binary(raw)
+        stage = "parse_elf_and_scan"
+        result = analyze(binary)
+        stage = "archive_recheck"
+        need(read_archive(ARCHIVE) == raw, "archive_changed_during_analysis")
+        stage = "encode_report"
+        return 0, bounded_report(result)
+    except FAILURES as error:
+        # Only fixed labels and exception class are emitted. Never error text,
+        # filenames from the ZIP, observed hashes, or raw private data.
+        result = {
+            "format": "viomi-stock-checkpoint-callsite-audit-v2",
+            "outcome": "refused",
+            "failed_stage": stage,
+            "reason": error.reason if isinstance(error, AuditRefusal) else "stage_exception",
+            "error_type": type(error).__name__,
+            "firmware_executed": False, "robot_commands": 0,
+            "map_file_writes": 0, "ha_config_writes": 0,
+            "firmware_map_write_authorized": False,
+            "navigation_authorized": False,
+        }
+        return 2, json.dumps(result, separators=(",", ":"), allow_nan=False)
+
+
 def main():
-    raw = read_archive(ARCHIVE)
-    result = analyze(verified_binary(raw))
-    need(read_archive(ARCHIVE) == raw)
-    # Bridge output is bounded. Never quietly truncate structural evidence.
-    encoded = json.dumps(result, separators=(",", ":"), allow_nan=False)
-    need(len(encoded.encode()) <= 30000)
-    print(encoded)
+    code, report = run()
+    print(report)
+    return code
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, ValueError, TypeError, KeyError, struct.error,
-            zipfile.BadZipFile, RuntimeError):
-        raise SystemExit("ERROR: static checkpoint audit refused") from None
+    raise SystemExit(main())
