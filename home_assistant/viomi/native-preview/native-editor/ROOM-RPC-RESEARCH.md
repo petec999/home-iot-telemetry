@@ -3757,3 +3757,30 @@ verified backup and writer isolation, then byte-level post-boot
 validation and physical floor confirmation. Do not execute a
 transfer on the currently wrong physical floor or bypass the
 production navigation guard.
+
+
+### 2026-12-11 — device preflight v1 refused; v2 diagnostic prepared
+
+Owner-approved plan f063da95ca5e421e90c1ab898145fa03 returned code
+2, ValueError, no stderr or truncation. No reported robot writes,
+motion, reboot, service change or HA configuration writes. The
+first implementation did not record the failed stage; the actual
+cause is unknown. Do not claim insufficient space, failed SSH or
+a map qualification failure on this evidence alone. At 11:18 CET
+HA reported docked, charging on, 79%, pending/busy=0 and review=1.
+
+V2 retains all substantive prerequisites and adds named stages,
+fixed privacy-safe refusal codes, explicit unavailable stat/df
+results, and bounded support for BusyBox df -k and wrapped output.
+Unavailable measurements never count as readiness. Manifest
+member verification uses the already reviewed size and SHA fields
+instead of requiring exactly two metadata keys. Both independently
+pinned references, strict target qualification, fresh guards and
+inventory checks remain required. Six preflight test methods and
+all eight CI workflows passed at
+9694f3cdc5d668b8afea09d9961d06ec76fa80c4
+(diagnostic push 48762726852).
+Prepared eleven pinned code files, plan
+4c798358e24f4412a7b472f0506d90bb, EXECUTE:72b41e22d75d797e.
+Not executed; requires specific owner approval. Same read-only
+scope. No device transfer or automatic retry.
