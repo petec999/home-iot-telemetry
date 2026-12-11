@@ -273,6 +273,7 @@ jobs:
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_fs_trial.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_journal.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_executor.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_lifecycle.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_device_preflight.py' -v
           VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_workspace_rename_service.py' -v
           python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_ha_native_rename_adapter.py' -v
