@@ -3664,3 +3664,48 @@ filesystem staged transaction with durable recovery and injected
 interruptions before considering any separately approved device
 operation. If the real source fails qualification, diagnose rather
 than select an earlier favorable capture or waive the strict target.
+
+
+### 2026-12-11 — real archived shadow PASS; isolated filesystem trial prepared
+
+Owner-approved plan bcd642703a334989bb28dd48c416ec01 completed
+with returncode 0, no truncation and empty stderr. The newest stored
+post-cleaning source associated uniquely with parter; strict coherent
+pietro target qualified against the second owner-pinned reference.
+All seven source members and all five target members preserved in
+the abstract model. Difference counts were 10486 finished and 17535
+unfinished relative to the scheme. Eight exact interruption prefixes
+verified across seven abstract steps; all 96 intentionally altered
+states/backup trials refused. Both references and original evidence
+remained unchanged. No raw bytes exported, no SSH or device operations,
+no authorization to boot the divergent source.
+
+Added native_floor_transfer_fs_trial.py. It reuses the same pinned
+source qualification, but tests actual same-filesystem renames in
+new private temporary directories with durable initial manifest,
+backup and staged target, file/directory fsync, old files quarantined
+before each replacement, and target catalogue published last.
+The marker is never moved. Each rename is now its own state, not the
+combined abstract copy/replace operation. Child processes deliberately
+exit via os._exit at operation boundaries; new processes reconstruct
+the exact prefix from disk before resuming. No arbitrary path or
+command is accepted by the trial CLI. The seven deliberate invalid
+states include backup, staged and live byte alteration, invalid
+manifest, extra path, symlink and hardlink. Synthetic tests also
+check a corrupted partial state and reject path traversal.
+This is process-restart evidence only; not a power-loss simulation,
+device filesystem test, writer-isolation proof or deployed recovery
+implementation. It never writes original archives or device files.
+
+Four new synthetic filesystem test methods passed. All eight CI
+workflows passed at a97eee617e2f3ef8eaeb5a4bac5b7ebe554b2305
+(diagnostic push 48760534935). For the seven-member source and
+five-member target fixture, ten atomic renames, eleven exact
+interruption boundaries, twenty-two child runs and seven deliberate
+invalid filesystem states tested. Eleven exact code files SHA-verified
+and staged in Maintenance Bridge plan b2b8985d807843e490f85944baf43538,
+not executed. Next: separately approved trial of the newest real
+post-cleaning archive and both pinned references using private local
+scratch only. Source archives remain read-only; temporary working
+copies are created and removed in HA's terminal environment.
+No live robot install, map mutation, reboot, movement or HA API.
