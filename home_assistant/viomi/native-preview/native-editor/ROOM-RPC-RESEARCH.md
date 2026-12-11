@@ -4025,3 +4025,38 @@ Do not start cleaning or manually reboot during a pending
 transaction. Existing deployed Floor Control remains unchanged;
 normal map confirmation and first supervised cleaning remain
 separate after actual successful target verification.
+
+
+### 2026-12-11 — first supervised live switch interrupted at wait_new_boot
+
+Owner explicitly confirmed the robot physically upstairs, stationary
+away from stairs, and approved the exact live plan
+f991f7cc863c4d75bafecbba956dd6b4. The first HA report had idle
+with charging still on; subsequent forced update at 12:11 CET
+confirmed idle, charging off, battery 100%, error 0. Only then was
+the approved job started once. HA showed pending=1, followed by
+temporary unavailability. Request d7b13c10333e4a7c9afce6174841117a
+returned code 2, TimeoutError at wait_new_boot, retained pending
+pointer with transaction identity and immutable plan digest.
+This function occurs in both reboot phases: the sanitized report
+alone does NOT establish which reboot timed out or whether transfer
+had begun. No repeat restart was issued. At 12:17 CET HA again
+reported idle, charging off, 96%, report age 12.9s, pending=1,
+review=1. The existing read-only bridge diagnostic also confirmed
+pending exists; historical last-switch record is NOT current proof.
+
+Prepared separately approved exact pending recovery plan
+1171e460411f4afeaa52cfe8a5b1ce54, EXECUTE:e79ba11aa303ba76.
+Not executed. Reuse the unchanged SHA-pinned release and verify
+the actual pending journal, source backup, both archive pins and
+all durable boot receipts. Observe current service/boot state.
+Only continue the same operation if already on a verified isolated
+new boot or a qualified post-transfer restart/verification state.
+No repeat of the original isolation reboot in this plan. Unexpected
+normal-mode state is read-only diagnosed with fresh stationary guard
+and exact source/target comparison; no mutation in that branch.
+No new transaction, divergent rollback, cleaning or physical move.
+Retain pending on every failure, and clear it only through the
+previously reviewed exact post-boot verification. No private map
+fingerprints or current transaction-specific archive data published.
+Do not start cleaning or manually reboot before recovery is resolved.
