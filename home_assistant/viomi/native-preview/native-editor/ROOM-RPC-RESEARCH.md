@@ -3784,3 +3784,38 @@ Prepared eleven pinned code files, plan
 4c798358e24f4412a7b472f0506d90bb, EXECUTE:72b41e22d75d797e.
 Not executed; requires specific owner approval. Same read-only
 scope. No device transfer or automatic retry.
+
+
+### 2026-12-11 — device preflight V2: storage sufficient; tool compatibility unresolved
+
+Approved plan 4c798358e24f4412a7b472f0506d90bb completed with
+returncode 0. Both fresh docked guards and the dual read passed.
+Source associated with parter (7 members); strict opposite archived
+target pietro qualified (5 members). Differences relative to scheme
+10486 finished, 17535 unfinished. Both owner-pinned archives unchanged.
+Reported ext4, one exact mount record, read-write mount, 67.0 MiB
+free versus conservative 21.9 MiB required. Reviewed robotManager
+digest and normal autostart matched; boot remained stable.
+However stat device IDs were unavailable, required-tool presence
+failed and direct sha256sum was missing. The overall prerequisites
+gate remained false. A false same-filesystem observation here means
+not established, NOT proof of different filesystems. No writes or
+service changes. Writer isolation remains unverified.
+
+Added focused observe_floor_storage_compat.py. Avoid repeat native
+map captures. Verify reviewed local modules, shared floor lock and
+fresh docked guards before/after fixed read-only SSH query. Report
+exact direct command availability and separately listed BusyBox
+applets, without treating either as option compatibility. Parse
+/proc/self/mountinfo to test a unique full ext4 mount and absence of
+nested or stacked mounts under the transaction root; require
+non-symlink existing directories. Missing mountinfo stays unknown.
+Byte-level readback hashing remains on HA if remote SHA is absent.
+No new writes, temporary files on robot, mount changes, movement
+or isolation operation. Five synthetic parser tests are included
+in the passing push diagnostic workflow 48763637642 at 62dc1f2ca43c193b739d506c786e5bb3956d4a26.
+All eight push/PR workflows passed.
+Prepared specific read-only plan 85e36d33e8914312908c9f9baccd3a52,
+EXECUTE:08478902fc0392c6, two pinned files. Not executed. Further
+live work requires the owner's exact approval; no transfer is
+authorized by a successful storage observation.
