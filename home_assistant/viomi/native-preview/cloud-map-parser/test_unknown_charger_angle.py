@@ -281,5 +281,124 @@ class FloorIdentityTests(unittest.TestCase):
         self.assertEqual(M._viomi_tag_identity(data, packet(), full=True)._viomi_cloud_map_id, MID)
 
 
+
+def load_image_candidate():
+    # Stub only the HA boundary. Run the real candidate image methods,
+    # including inherited _map_data -> overridden _data dispatch.
+    class Base:
+        @property
+        def available(self):
+            return self.coordinator_ok
+
+        def _data(self):
+            return self.cached_data
+
+        def _map_data(self):
+            data = self._data()
+            return data.map_data if data is not None else None
+
+        @property
+        def extra_state_attributes(self):
+            return {"last_update_timestamp": "synthetic"} if self._data() else {}
+
+    class Image:
+        pass
+
+    names = (
+        "homeassistant", "homeassistant.components", "homeassistant.components.image",
+        "homeassistant.core", "homeassistant.helpers", "homeassistant.helpers.event",
+        "homeassistant.helpers.entity_platform", "_viomi_test", "_viomi_test.config_flow",
+        "_viomi_test.const", "_viomi_test.coordinator", "_viomi_test.entity",
+        "_viomi_test.connector", "_viomi_test.connector.vacuums",
+        "_viomi_test.connector.vacuums.base", "_viomi_test.connector.vacuums.base.model",
+    )
+    modules = {name:types.ModuleType(name) for name in names}
+    modules["homeassistant.components.image"].DOMAIN = "image"
+    modules["homeassistant.components.image"].ImageEntity = Image
+    modules["homeassistant.components.image"].ImageEntityDescription = object
+    modules["homeassistant.core"].HomeAssistant = object
+    modules["homeassistant.core"].callback = lambda f:f
+    modules["homeassistant.helpers.event"].async_track_state_change_event = lambda *a:None
+    modules["homeassistant.helpers.entity_platform"].AddEntitiesCallback = object
+    modules["_viomi_test.config_flow"].XiaomiCloudMapExtractorConfigEntry = object
+    modules["_viomi_test.const"].CONTENT_TYPE = "image/png"
+    modules["_viomi_test.coordinator"].XiaomiCloudMapExtractorDataUpdateCoordinator = object
+    modules["_viomi_test.entity"].XiaomiCloudMapExtractorEntity = Base
+    modules["_viomi_test.connector.vacuums.base.model"].VacuumApi = M.VacuumApi
+    modules["_viomi_test.connector.vacuums.vacuum_viomi"] = M
+    path = pathlib.Path(__file__).with_name("image.py")
+    spec = importlib.util.spec_from_file_location("_viomi_test.image", path)
+    result = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, modules):
+        spec.loader.exec_module(result)
+    return result
+
+
+class FloorBoundImageTests(unittest.TestCase):
+    def setUp(self):
+        import json
+        self.json = json
+        self.module = load_image_candidate()
+        cls = self.module.XiaomiCloudMapExtractorImageEntity
+        self.image = cls.__new__(cls)
+        self.image._used_map_api = M.VacuumApi.VIOMI
+        self.image.coordinator_ok = True
+        self.image.cached_data = types.SimpleNamespace(
+            map_data=types.SimpleNamespace(
+                _viomi_cloud_map_id=MID,
+                calibration=lambda:[1,2,3],
+                rooms={10:types.SimpleNamespace(as_dict=lambda:{"test":True})},
+            ),
+            map_image=b"synthetic-image",
+            last_image_update_timestamp="synthetic-timestamp",
+        )
+        self.image.hass = types.SimpleNamespace(states={})
+        self.status = dict(v=2,t=1000,p=0,b=0,r=1,i=MID,g=MID,u=MID+1,a="parter")
+        self.set_status()
+        clock = patch.object(self.module, "time", return_value=1010)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def set_status(self, **changes):
+        self.image.hass.states["input_text.viomi_floor_status"] = types.SimpleNamespace(
+            state=self.json.dumps(dict(self.status, **changes)))
+
+    def assert_hidden(self):
+        self.assertFalse(self.image.available)
+        self.assertIsNone(self.image.image())
+        self.assertIsNone(self.image.image_last_updated)
+        self.assertNotIn("calibration_points", self.image.extra_state_attributes)
+        self.assertNotIn("rooms", self.image.extra_state_attributes)
+
+    def test_exact_same_floor_display(self):
+        self.assertTrue(self.image.available)
+        self.assertEqual(self.image.image(), b"synthetic-image")
+        self.assertEqual(self.image.extra_state_attributes["calibration_points"], [1,2,3])
+        self.assertIn(10, self.image.extra_state_attributes["rooms"])
+
+    def test_cached_image_and_calibration_hidden_immediately_after_switch(self):
+        self.set_status(a="pietro", i=MID+1)
+        self.assert_hidden()
+        self.assertIsNotNone(self.image.cached_data)
+
+    def test_partial_busy_pending_stale_and_missing_hide(self):
+        for changed in (dict(b=1), dict(p=1), dict(t=900), dict(a="")):
+            with self.subTest(changed=changed):
+                self.set_status(**changed)
+                self.assert_hidden()
+        self.set_status()
+        self.image.cached_data.map_data._viomi_cloud_map_id = None
+        self.assert_hidden()
+        self.image.cached_data.map_data._viomi_cloud_map_id = MID
+        self.image.hass.states.clear()
+        self.assert_hidden()
+
+    def test_non_viomi_unchanged(self):
+        self.image._used_map_api = object()
+        self.image.hass.states.clear()
+        self.assertTrue(self.image.available)
+        self.assertEqual(self.image.image(), b"synthetic-image")
+
+
 if __name__ == "__main__":
     unittest.main()
