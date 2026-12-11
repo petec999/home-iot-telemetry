@@ -97,7 +97,10 @@ def tar_input():
 
 
 def prepare_script(mac,nonce):
-    return guard(mac,nonce)+"""[ ! -e "$d" ] && [ ! -L "$d" ]
+    return guard(mac,nonce)+"""for tool in mkdir cp tar chmod sync mv rm rmdir wc; do
+    command -v "$tool" >/dev/null 2>&1
+done
+[ ! -e "$d" ] && [ ! -L "$d" ]
 mkdir "$d"
 cd "$d"
 mkdir active incoming old backup
