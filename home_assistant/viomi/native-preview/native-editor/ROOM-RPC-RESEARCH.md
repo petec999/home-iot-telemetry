@@ -3582,3 +3582,85 @@ physical-floor confirmation, bound rename intent, exact original
 backup, independently qualified isolation and recovery protocol
 and specific approval before a native write. The successful Shadow
 experiment remains separate from live qualification.
+
+
+### 2026-12-11 — completed normal cleaning and revised floor-transfer model
+
+Owner moved the stationary robot upstairs, but the normal bridge refresh
+still refused to identify a qualified active map. The approved offline
+stored-scheme audit 66a4e0f13d0b4a8787b02fd5853ac58c completed with code 0.
+The new capture at 08:06:54 CET associated uniquely with the ground-floor
+archive, including the reconstructed static scheme and catalogue, not
+the upper floor. Both reference archives remained available. No floor
+switch was executed: the installed transaction validator requires a
+recognized coherent source with the original five-member inventory.
+The complete unfinished pair falls outside that inventory.
+
+The owner then returned the robot to the ground floor and explicitly
+authorized normal whole-floor vacuum cleaning (Standard, no mop).
+HA confirmed start around 09:45 CET. At 10:35 the history count had
+advanced from 11 to 12, 50 minutes, 47.69 square meters, 54% battery,
+docked. The charging field lagged the charging status code; subsequent
+HA readback confirmed charging on (57%). The owner noted that the
+bathroom might have been missed; do not infer exhaustive physical
+coverage. No room/zone coordinates or native map changes were sent.
+
+A single post-cleaning bridge refresh completed, still requiring review.
+Specifically approved offline timeline plan
+bc3bc2b327c34ea3934220894a6042dc completed with returncode 0, no
+truncation and empty stderr. All eight stored captures parsed.
+The two latest captures both associate their scheme grid and
+catalogue with the ground-floor archive, and both include complete
+finished and unfinished pairs. All comparisons use 640000 cells.
+
+| CET | scheme vs finished | scheme vs unfinished | finished vs unfinished |
+| --- | ---: | ---: | ---: |
+| 08:06:54 (before) | 9965 | 17535 | 21975 |
+| 10:37:23 (after) | 10486 | 17535 | 21772 |
+
+The difference count between scheme and finished increased by 521;
+scheme vs unfinished count stayed equal. The finished vs unfinished
+count decreased by 203. These are counts relative to each other,
+NOT direct cell-by-cell deltas across the two times. Equal counts
+do not establish identical values or unchanged opaque files.
+The ordinary completed cycle did not establish the strict scheme/
+finished equality requirement. It provides additional observational
+evidence that a saved scheme and a working checkpoint may follow
+different update lifecycles; equality is our conservative condition,
+not a demonstrated vendor invariant. Do not prescribe repeated
+cleaning, reset, forced save, or deletion of unfinished files.
+No new physical-floor or navigation authorization is inferred.
+
+Decision: separate preservation of a divergent but recognized
+source from qualification of an archived coherent transfer target.
+Keep the existing production Floor Control and strict native rename
+validators unchanged. Do NOT boot a divergent source as an automatically
+qualified rollback, or weaken its navigation gate.
+
+Added native_floor_transfer_shadow.py, a pure in-memory state model.
+It verifies the newest stored double-read evidence, independent
+owner-pinned references, exact catalogue and non-pose scheme
+association, recognized complete file inventory, full grid
+qualification and room/area binding. The opposite archived floor
+must pass strict coherent five-member qualification. The proposed
+model preserves all original bytes in an immutable-in-memory
+backup, stages only target members, quarantines displaced source
+members (including both unfinished files), leaves the marker untouched,
+and publishes the target catalogue last. Enumerates exact intermediate
+states and refuses any mismatched state/backup rather than blind
+rollback. This is NOT a physical filesystem, power-loss, isolation,
+live installation or post-boot test. All write/restore/navigation
+permissions remain false.
+
+Four new synthetic regression methods and all eight CI workflows
+passed at c08d4496894fa42e44fe5b230c077cabf5eed191
+(push diagnostic 48756854894). Ten exact source files SHA-verified
+and prepared in Maintenance Bridge, plan
+bcd642703a334989bb28dd48c416ec01. It has NOT executed.
+Specific approval is required for the offline private archive model.
+No SSH, robot control, HA API, archive/map/config writes or live install.
+Next: obtain the real model result; if qualified, test a real local
+filesystem staged transaction with durable recovery and injected
+interruptions before considering any separately approved device
+operation. If the real source fails qualification, diagnose rather
+than select an earlier favorable capture or waive the strict target.
