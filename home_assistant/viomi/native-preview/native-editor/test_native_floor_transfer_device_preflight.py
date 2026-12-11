@@ -51,6 +51,34 @@ class DeviceTransferPreflightTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.parse_probe(self.response(),1024)
 
+    def test_busybox_wrapped_df_and_unavailable_stat(self):
+        raw=self.response().replace(
+            b"/dev/fixture 100000 20000 40000 20% /mnt/UDISK",
+            b"/dev/fixture\n100000 20000 40000 20% /mnt/UDISK")
+        self.assertTrue(self.parse(raw)["read_only_prerequisites_passed"])
+        missing=raw.replace(b"D\t/mnt/UDISK/log\t12",b"D\t/mnt/UDISK/log\tunavailable")
+        result=self.parse(missing)
+        self.assertFalse(result["read_only_prerequisites_passed"])
+        self.assertFalse(result["stat_device_ids_available"])
+        no_df=self.response().replace(
+            b"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/fixture 100000 20000 40000 20% /mnt/UDISK",
+            b"unavailable")
+        result=self.parse(no_df)
+        self.assertIsNone(result["free_storage_mib"])
+        self.assertEqual(result["df_status"],"unavailable")
+        self.assertFalse(result["read_only_prerequisites_passed"])
+
+    def test_failure_codes_and_stage_are_fixed(self):
+        bad=self.response(wrong_boot=True)
+        with self.assertRaises(check.PreflightRefused) as refused:
+            self.parse(bad)
+        self.assertEqual(refused.exception.reason,"probe_boot_identity")
+        progress={}
+        with patch.object(check,"load_reviewed",side_effect=ValueError("private path")):
+            with self.assertRaises(ValueError):
+                check.run(None,progress=progress)
+        self.assertEqual(progress["stage"],"reviewed_capture_module")
+
     def test_capture_members_and_inventory_verified(self):
         keys={"log/carto_slam.data":b"a","log/resume_data.info":b"b",
               "log/customer_map_list_path.plan":b"c","log/scheme_data.info123":b"d",
@@ -64,6 +92,8 @@ class DeviceTransferPreflightTests(unittest.TestCase):
                   "analysis":{"structure_status":"candidate_parsed",
                               "selected_candidate_root":"mnt/UDISK",
                               "candidate_validation":{"simulation_eligible":True,"simulation_review_flags":[]}}}
+        self.assertEqual(check.verified_capture(manifest,files),keys)
+        manifest["files"][check.PREFIX+"log/carto_slam.data"]["extra_metadata"]="fixture"
         self.assertEqual(check.verified_capture(manifest,files),keys)
         altered=dict(files)
         altered[check.PREFIX+"log/carto_slam.data"]=b"z"
