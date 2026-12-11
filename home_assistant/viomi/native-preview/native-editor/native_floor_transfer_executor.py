@@ -62,14 +62,14 @@ def guard(mac,boot,stage):
             "expected_mac="+shlex.quote(mac)+"\n"
             "expected_boot="+shlex.quote(boot)+"\n"
             r"""check_isolated() {
-    [ "$(id -u)" = 0 ]
-    [ "$(cat /sys/class/net/wlan0/address)" = "$expected_mac" ]
-    [ "$(cat /proc/sys/kernel/random/boot_id)" = "$expected_boot" ]
+    [ "$(id -u)" = 0 ] || return 30
+    [ "$(cat /sys/class/net/wlan0/address)" = "$expected_mac" ] || return 30
+    [ "$(cat /proc/sys/kernel/random/boot_id)" = "$expected_boot" ] || return 30
     for p in /mnt /mnt/UDISK /mnt/UDISK/log /mnt/UDISK/config; do
-        [ -d "$p" ] && [ ! -L "$p" ]
+        [ -d "$p" ] && [ ! -L "$p" ] || return 30
     done
-    [ ! -e /data/log ] && [ ! -L /data/log ]
-    [ ! -e /data/config ] && [ ! -L /data/config ]
+    [ ! -e /data/log ] && [ ! -L /data/log ] || return 30
+    [ ! -e /data/config ] && [ ! -L /data/config ] || return 30
     for p in /etc/rc.d/S*robotManager; do
         [ ! -e "$p" ] && [ ! -L "$p" ] || return 31
     done
@@ -98,9 +98,9 @@ cd /mnt/UDISK
 
 
 def stage_dirs():
-    return r"""[ -d "$stage" ] && [ ! -L "$stage" ]
+    return r"""[ -d "$stage" ] && [ ! -L "$stage" ] || exit 33
 for d in "$stage/staged" "$stage/staged/log" "$stage/old" "$stage/old/log"; do
-    [ -d "$d" ] && [ ! -L "$d" ]
+    [ -d "$d" ] && [ ! -L "$d" ] || exit 33
 done
 for p in "$stage"/* "$stage"/.[!.]* "$stage"/..?*; do
     [ -e "$p" ] || [ -L "$p" ] || continue
@@ -121,10 +121,10 @@ def read_script(mac,boot,checked):
     allowed="|".join(names)
     return (guard(mac,boot,plan["remote_stage_name"])+
             r"""set -- config/memory_map_specail.ini
-[ -f config/memory_map_specail.ini ] && [ ! -L config/memory_map_specail.ini ]
+[ -f config/memory_map_specail.ini ] && [ ! -L config/memory_map_specail.ini ] || exit 35
 [ ! -s config/memory_map_specail.ini ]
 for p in config/followWall-icp-params.ini config/map_builder.lua config/sparse_pose_graph.lua; do
-    [ -f "$p" ] && [ ! -L "$p" ]
+    [ -f "$p" ] && [ ! -L "$p" ] || exit 35
 done
 for p in log/* log/.[!.]* log/..?* config/* config/.[!.]* config/..?*; do
     [ -e "$p" ] || [ -L "$p" ] || continue
@@ -134,9 +134,9 @@ for p in log/* log/.[!.]* log/..?* config/* config/.[!.]* config/..?*; do
       *) if printf '%s\n' "$p" | grep -Eiq 'map|slam|scheme|reloca|grid|pose|plan|room|wall|resume|unfinished'; then exit 35; fi
          continue;;
     esac
-    [ -f "$p" ] && [ ! -L "$p" ]
+    [ -f "$p" ] && [ ! -L "$p" ] || exit 35
     size=$(wc -c <"$p")
-    [ "$size" -gt 0 ] && [ "$size" -le 4194304 ]
+    [ "$size" -gt 0 ] && [ "$size" -le 4194304 ] || exit 35
     set -- "$@" "$p"
 done
 exists=0
@@ -148,9 +148,9 @@ if [ -e "$stage" ] || [ -L "$stage" ]; then
             [ -e "$p" ] || [ -L "$p" ] || continue
             n=${p#"$d/"}
             case "$n" in """+allowed+r""") ;; *) exit 36;; esac
-            [ -f "$p" ] && [ ! -L "$p" ]
+            [ -f "$p" ] && [ ! -L "$p" ] || exit 35
             size=$(wc -c <"$p")
-            [ "$size" -gt 0 ] && [ "$size" -le 4194304 ]
+            [ "$size" -gt 0 ] && [ "$size" -le 4194304 ] || exit 35
             set -- "$@" "$p"
         done
     done
@@ -231,7 +231,7 @@ mkdir "$stage"
 mkdir "$stage/staged" "$stage/staged/log" "$stage/old" "$stage/old/log"
 tar -xf - -C "$stage"
 """+stage_dirs()+"\n".join(
-                '[ -f "$stage/staged/'+name+'" ] && [ ! -L "$stage/staged/'+name+'" ]\n'
+                '[ -f "$stage/staged/'+name+'" ] && [ ! -L "$stage/staged/'+name+'" ] || exit 36\n'
                 'chmod 644 "$stage/staged/'+name+'"'
                 for name in sorted(target) if name!=MARKER)+
             "\nsync\ncheck_isolated\nprintf 'STAGED\\n'\n")
@@ -247,8 +247,8 @@ def move_script(mac,boot,checked,index):
         return name if bucket=="live" else "$stage/"+bucket+"/"+name
     a,b=path(src),path(dst)
     return (guard(mac,boot,plan["remote_stage_name"])+stage_dirs()+
-            '[ -f "'+a+'" ] && [ ! -L "'+a+'" ]\n'+
-            '[ ! -e "'+b+'" ] && [ ! -L "'+b+'" ]\n'+
+            '[ -f "'+a+'" ] && [ ! -L "'+a+'" ] || exit 36\n'+
+            '[ ! -e "'+b+'" ] && [ ! -L "'+b+'" ] || exit 36\n'+
             'mv "'+a+'" "'+b+'"\n'+
             "sync\ncheck_isolated\nprintf 'MOVED\\n'\n")
 
