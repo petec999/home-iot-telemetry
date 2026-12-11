@@ -55,7 +55,7 @@ def parse(raw):
 
 
 def private_dir(path):
-    need(type(path) is Path or isinstance(path,Path))
+    need(isinstance(path,Path) and path.is_absolute())
     st=path.lstat()
     need(stat.S_ISDIR(st.st_mode) and not path.is_symlink() and
          path.resolve(strict=True)==path and st.st_mode&0o077==0)
@@ -96,6 +96,10 @@ def plan_doc(txid,source_raw,target_raw,source,target,source_label,target_label,
 def locked(root):
     """Reuse the existing exclusive Floor Control lock; never create a new lock."""
     root=Path(root)
+    # Accept only the documented HA /config root alias, not arbitrary
+    # symlinked descendants; synthetic fixtures use canonical temp paths.
+    if root==shadow.FLOORS:
+        root=Path('/config').resolve(strict=True)/root.relative_to('/config')
     private_dir(root)
     path=root/"lock"
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -104,17 +108,30 @@ def locked(root):
         need(stat.S_ISREG(s.st_mode) and s.st_nlink==1 and
              path.lstat().st_ino==s.st_ino)
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        yield Journal(root)
+        journal=_Journal(root,fd)
+        try:
+            yield journal
+        finally:
+            journal._active=False
     finally:
         os.close(fd)
 
 
-class Journal:
-    """Only instantiated by locked(); all operations occur under its lock."""
-    def __init__(self,root):
+class _Journal:
+    """Trusted internal caller; operations are scoped to locked()."""
+    def __init__(self,root,fd):
         self.root=root
+        self._fd=fd
+        self._active=True
+
+    def _check(self):
+        need(self._active)
+        st=os.fstat(self._fd)
+        need(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and
+             (self.root/"lock").lstat().st_ino==st.st_ino)
 
     def path(self,txid):
+        self._check()
         return self.root/("transfer-journal-"+valid_id(txid))
 
     def verify(self,txid,*,references_raw,source_label,target_label,target_sha,
@@ -148,6 +165,7 @@ class Journal:
         checks. A stored archive by itself is not evidence of current bytes.
         Both owner pins are independently checked here and at arming.
         """
+        self._check()
         need(not (self.root/"pending.json").exists() and
              not (self.root/"pending.json").is_symlink())
         need(type(references_raw) is dict and set(references_raw)==LABELS and
@@ -222,6 +240,7 @@ class Journal:
              set(pins)==set(references_raw)==LABELS)
         for label in LABELS:
             need(shadow.sha(references_raw[label])==valid_sha(pins[label]))
+        self._check()
         pointer=parse(fs.read_file(self.root/"pending.json",MAX_POINTER))
         need(set(pointer)=={"format","id","plan_sha256"} and pointer["format"]==POINTER)
         checked=self.verify(valid_id(pointer["id"]),references_raw=references_raw,
