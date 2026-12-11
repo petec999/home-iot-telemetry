@@ -4060,3 +4060,36 @@ Retain pending on every failure, and clear it only through the
 previously reviewed exact post-boot verification. No private map
 fingerprints or current transaction-specific archive data published.
 Do not start cleaning or manually reboot before recovery is resolved.
+
+
+### 2026-12-11 — exact target readback after restart; completion-only operation prepared
+
+The previously approved conditional recovery plan was blocked by the
+tool's safety check before execution. It was not retried. Owner ran
+separate read-only journal and target checks in HA Terminal. Reported
+source and target backup digest checks true; origin, isolated and
+boot-intent receipts present, completed absent. Subsequent read-only
+dual capture between two fresh idle guards reported TARGET EXACT true,
+INVENTORY EXACT true, 5 members, AUTOSTART true. This establishes
+owner-reported byte-exact upper-floor target readback, not a closed
+transaction or navigation approval. HA still reported pending=1,
+review=1, idle, charging off, 93%, no error. Do not repeat the map
+transfer or restart.
+
+Added finalize_verified_floor_transfer.py: an independent
+completion-only operation for an already transferred target after
+normal boot. It cannot call the lifecycle start/advance methods,
+transfer, service changes, or reboot. Reopens the exact immutable
+journal and both pinned archives, verifies origin/isolated/boot-intent
+receipts, distinct current normal boot and autostart, two fresh
+stationary guards around strict byte-exact target capture, unchanged
+boot and archive pins, then calls the original checked completion
+receipt primitive. Retains source and target evidence, does not
+confirm the UI floor or authorize movement. On any failure keep
+pending. Three completion-only tests and all eight CI workflows
+passed at 1d79c59b12ad8ef9821bc71e0bffc0c29bc7a1e2. Prepared separate plan
+6ec51223386042c59e890daae8e3d9a6, EXECUTE:734c671b13a8d8a8.
+This plan makes no robot writes or service changes; only a verified
+completion record and matching pending pointer may change in HA.
+Not executed; specific approval required. The previously blocked
+broader recovery is not part of this operation.
