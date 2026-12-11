@@ -150,7 +150,7 @@ def simulate(source,target):
             "divergent_source_boot_qualified":False}
 
 
-def run(mrpt):
+def run(mrpt, *, simulator=simulate):
     paths=shadow.stored_inventory()
     selected=paths[-1]
     pin_read=shadow.fixed_file(shadow.PINS,4096,private=True)
@@ -165,7 +165,7 @@ def run(mrpt):
     raw=shadow.fixed_file(selected,preflight.MAX_ARCHIVE)
     observed=preflight.archive_files(raw[0])
     source,target,label,destination,delta,unfinished=qualify(refs,observed,mrpt)
-    result=simulate(source,target)
+    result=simulator(source,target)
     need(shadow.stored_inventory()==paths and
          shadow.fixed_file(shadow.PINS,4096,private=True)==pin_read and
          shadow.fixed_file(selected,preflight.MAX_ARCHIVE)==raw and
