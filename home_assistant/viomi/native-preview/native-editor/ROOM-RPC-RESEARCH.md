@@ -4093,3 +4093,30 @@ This plan makes no robot writes or service changes; only a verified
 completion record and matching pending pointer may change in HA.
 Not executed; specific approval required. The previously blocked
 broader recovery is not part of this operation.
+
+
+### 2026-12-11 — first supervised upper-floor switch completed and verified
+
+Owner approved the independent completion-only plan
+6ec51223386042c59e890daae8e3d9a6. Execution returned code 0,
+no truncation and empty stderr. The exact immutable journal,
+original backup, strict target, boot intent and distinct normal
+boot all verified. Two fresh stationary guards bracketed exact
+target capture; all five native members byte-identical. Original
+source backup retained and the matching pending pointer cleared.
+No further map writes, service changes, reboot or cleaning.
+Independent HA readback and the existing diagnostic confirmed
+pending=0. One ordinary Floor Control refresh completed at
+12:44 CET with acknowledged request, recognized floor pietro,
+busy=0, pending=0, review=1. Robot idle, charging off, battery
+91%, fresh report age 4.4 seconds. The legacy historical
+last-switch record remains historical; the new lifecycle's
+completion receipt records this verified transfer.
+First distinct-floor restore on this path is now demonstrated.
+Visual confirmation of the correct floor and actual localization/
+supervised navigation remain separate. Do not silently clear review
+or start cleaning. No integration of this new transfer runner into
+the production map-selection UI has yet been deployed. Retain the
+original and target archives, completion receipts and quarantined
+source. The timeout at wait_new_boot was resolved by verification,
+not by assuming failure and repeating the write or restart.
