@@ -3862,3 +3862,61 @@ not power-loss durability or actual map transaction qualification.
 Next after this trial: review a durable live transaction journal
 and controlled writer-isolation test, with separate approval and
 physical floor checks. Do not start a new round of map recaptures.
+
+
+### 2026-12-11 — device scratch PASS; durable private transfer journal
+
+Approved synthetic device trial 8ae03b7c58904736b8a2204d87b81b0e
+completed with returncode 0, no truncation and empty stderr.
+Two fresh docked guards, four independent byte-exact readbacks,
+three transfer phases with five actual device scratch renames,
+tar binary input/readback, cp -p and mv -f, sync, original backup
+preservation, catalogue last and removal of the temporary
+directory all passed. No actual map writes, service changes,
+reboot, movement or HA configuration writes. This validates
+the tested BusyBox operations on the real device ext4 mount,
+not power-loss durability or actual live-map writer isolation.
+HA shortly afterward reported docked, charging on, 90%,
+busy/pending=0, review=1. Do not repeat this compatibility test.
+
+Added native_floor_transfer_journal.py: durable private HA
+journal primitives, using the existing exclusive Floor Control
+lock and previously tested strict target/source qualification.
+Both independently pinned reference archives are required.
+Store the original complete ZIP, exact target ZIP and canonical
+immutable manifest with source/target digests and transfer moves.
+File and directory fsync, exact byte verification and atomic
+no-overwrite publication of the distinct pending pointer.
+The prepare operation does not arm pending. The arm operation
+alone never authorizes device operations. Legacy recovery must
+refuse the distinct journal format. Pending is deliberately not
+automatically cleared. Reopening checks both owner pins and the
+immutable plan digest, then exact byte-state prefix classification
+against all live, staged and old members; partial or unknown
+states cannot be inferred from a phase counter. No authority
+to boot the divergent original source, no navigation or restore
+authorization, no transport in this module.
+Five journal regression tests passed (including all eleven
+exact rename boundaries, modified backup/pins/plan, occupied
+lock, existing pending and corrupted partial state).
+All eight CI workflows passed at fa6d5cebebb8d3c2a05d90f89a2bae64c16df14a
+(diagnostic push 48765706103).
+
+Decision: stop separate synthetic storage/preflight and reboot
+rehearsal loops. Integrate the journal with a bounded live
+transaction runner, using the previously reviewed isolation
+primitive with explicit new boot and absent writer processes,
+and fresh byte-exact source verification after isolation, before
+any map write. A complete independently checked target and
+post-boot validation are required before clearing a pending
+gate. If source bytes change during isolation or an unknown
+partial state is observed, retain all evidence and fail closed.
+Recovery from interruption must use the exact journal and be
+separately approved, never boot mixed or divergent rollback
+state automatically. Ensure any combined operation fits the
+bridge deadline or has a documented recovery path.
+The robot is still physically on the ground floor; no loading
+the upstairs target until the owner confirms the actual target
+floor and a specific operation is approved. Journal module
+is code in the draft branch, not deployed to HA. No pending
+live execution plan has been created at this stage.
