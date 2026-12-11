@@ -146,5 +146,140 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(M._viomi_unknown_charger_retry(raw,error(offset=off)), raw[:off]+raw[off+4:])
 
 
+
+RT_FLAGS = FLAGS | 0x80 | 0x800
+REALTIME = P("<I", MID) + bytes(5) + P("<fff", 1100, 1100, 0)
+UNKNOWN = P("<I", MID) + b"\x05\x06\x07"
+RT_START = CHARGER_START + 12 + len(RESTRICTIONS)
+RT_ANGLE = RT_START + 17
+
+
+def realtime_packet(charger_unknown=True):
+    charger = P("<Ifff", MID, 1100, 1100, 0) if charger_unknown else P("<Ifff", MID, 2, 3, 0.5)
+    return P("<I", RT_FLAGS) + STATUS + IMAGE + HISTORY + charger + RESTRICTIONS + REALTIME + UNKNOWN
+
+
+def realtime_error(offset=RT_ANGLE, mid=MID, magic=0):
+    return error(offset=offset, mid=mid, magic=magic, section="unknown1")
+
+
+def realtime_original(self, raw, *args, **kwargs):
+    # Explicit model of the upstream cursor and all fixture payload bytes.
+    self.calls.append(raw)
+    x, y = struct.unpack_from("<ff", raw, CHARGER_START + 4)
+    charger_unknown = 1100.0 in (x, y)
+    pos = CHARGER_START + (12 if charger_unknown else 16)
+    actual = struct.unpack_from("<I", raw, pos)[0]
+    if actual != MID:
+        raise error(pos, magic=actual)
+    if raw[pos:pos+len(RESTRICTIONS)] != RESTRICTIONS:
+        raise ValueError("unexpected restrictions")
+    pos += len(RESTRICTIONS)
+    if raw[pos:pos+4] != P("<I", MID):
+        raise ValueError("unexpected realtime header")
+    x, y = struct.unpack_from("<ff", raw, pos+9)
+    vacuum_unknown = 1100.0 in (x, y)
+    pos += 17 if vacuum_unknown else 21
+    actual = struct.unpack_from("<I", raw, pos)[0]
+    if actual != MID:
+        raise realtime_error(offset=pos, magic=actual)
+    if self.fail_retry or raw[pos:] != UNKNOWN:
+        raise ValueError("later section invalid")
+    return types.SimpleNamespace(
+        image=types.SimpleNamespace(is_empty=False), charger=None if charger_unknown else (2,3),
+        vacuum_position=None if vacuum_unknown else (x,y),
+        walls=[(1,2,3,4)], rooms={10:"synthetic"}, path=HISTORY)
+
+
+class RealtimeRetryTests(unittest.TestCase):
+    def test_double_retry_preserves_every_other_byte_and_identity(self):
+        raw = realtime_packet()
+        normalized = raw[:ANGLE]+raw[ANGLE+4:]
+        final = normalized[:RT_ANGLE]+normalized[RT_ANGLE+4:]
+        with patch.object(Original, "parse", realtime_original):
+            parser = M.ViomiMapDataParser()
+            result = parser.parse(raw)
+        self.assertEqual(parser.calls, [raw, normalized, final])
+        self.assertEqual(result._viomi_cloud_map_id, MID)
+        self.assertIsNone(result.charger)
+        self.assertIsNone(result.vacuum_position)
+        self.assertEqual(result.walls, [(1,2,3,4)])
+        self.assertEqual(result.path, HISTORY)
+        self.assertEqual(result.rooms, {10:"synthetic"})
+        self.assertFalse(parser._viomi_partial)
+        self.assertTrue(parser._viomi_charger_retry_active)
+        self.assertTrue(parser._viomi_realtime_retry_active)
+
+    def test_direct_retry_with_known_charger(self):
+        raw = realtime_packet(charger_unknown=False)
+        with patch.object(Original, "parse", realtime_original):
+            parser = M.ViomiMapDataParser()
+            result = parser.parse(raw)
+        self.assertEqual(parser.calls, [raw, raw[:RT_ANGLE+4]+raw[RT_ANGLE+8:]])
+        self.assertEqual(result.charger, (2,3))
+        self.assertIsNone(result.vacuum_position)
+        self.assertFalse(parser._viomi_charger_retry_active)
+        self.assertEqual(result._viomi_cloud_map_id, MID)
+
+    def test_reject_inexact_realtime_cursor_evidence(self):
+        packet0 = realtime_packet()
+        raw = packet0[:ANGLE]+packet0[ANGLE+4:]
+        variants = [
+            (raw, realtime_error(offset=RT_ANGLE+1)),
+            (raw, realtime_error(mid=0)),
+            (raw, realtime_error(magic=1)),
+            (raw, error(offset=RT_ANGLE, section="rooms")),
+            (raw[:RT_ANGLE]+P("<f", 1.0)+raw[RT_ANGLE+4:], realtime_error()),
+            (raw[:RT_ANGLE-8]+P("<ff", 1.0, 2.0)+raw[RT_ANGLE:], realtime_error()),
+            (raw[:RT_ANGLE-8]+P("<ff", float("nan"), 1100.0)+raw[RT_ANGLE:], realtime_error()),
+            (raw[:RT_ANGLE+4]+P("<I", 1)+raw[RT_ANGLE+8:], realtime_error()),
+            (raw[:RT_ANGLE+7], realtime_error()),
+            (P("<I", RT_FLAGS & ~0x800)+raw[4:], realtime_error()),
+            (P("<I", RT_FLAGS | 0x100)+raw[4:], realtime_error()),
+            (raw[:CHARGER_START+12]+P("<I", 1)+raw[CHARGER_START+16:], realtime_error()),
+        ]
+        for data, exc in variants:
+            with self.subTest(length=len(data), error=str(exc)):
+                self.assertIsNone(M._viomi_unknown_realtime_retry(data, exc))
+
+    def test_later_parse_error_not_suppressed(self):
+        with patch.object(Original, "parse", realtime_original):
+            parser = M.ViomiMapDataParser()
+            parser.fail_retry = True
+            with self.assertRaisesRegex(ValueError, "later section invalid"):
+                parser.parse(realtime_packet())
+        self.assertEqual(len(parser.calls), 3)
+
+
+class FloorIdentityTests(unittest.TestCase):
+    def setUp(self):
+        self.status = dict(v=2, t=1000, p=0, b=0, r=1, i=MID, g=MID, u=MID+1, a="parter")
+
+    def test_matches_only_native_active_archive(self):
+        self.assertTrue(M.viomi_floor_identity_matches(MID, self.status, 1010))
+        self.assertFalse(M.viomi_floor_identity_matches(MID+1, self.status, 1010))
+        upper = dict(self.status, a="pietro", i=MID+1)
+        self.assertTrue(M.viomi_floor_identity_matches(MID+1, upper, 1010))
+        self.assertFalse(M.viomi_floor_identity_matches(MID, upper, 1010))
+
+    def test_missing_stale_conflicting_or_busy_fails_closed(self):
+        for changed in (
+            dict(a=""), dict(a="pietro"), dict(i=MID+1), dict(p=1), dict(b=1),
+            dict(t=954), dict(t=1011), dict(v=1), dict(u=MID), dict(g=0),
+            dict(i=True), dict(p=False), dict(r=2), dict(t=None),
+        ):
+            with self.subTest(changed=changed):
+                self.assertFalse(M.viomi_floor_identity_matches(MID, dict(self.status, **changed), 1010))
+        for invalid in (None, {}, "garbage"):
+            self.assertFalse(M.viomi_floor_identity_matches(MID, invalid, 1010))
+        for invalid in (None, 0, True, float("nan")):
+            self.assertFalse(M.viomi_floor_identity_matches(invalid, self.status, 1010))
+
+    def test_partial_preview_is_not_a_qualified_id(self):
+        data = types.SimpleNamespace()
+        self.assertIsNone(M._viomi_tag_identity(data, packet(), full=False)._viomi_cloud_map_id)
+        self.assertEqual(M._viomi_tag_identity(data, packet(), full=True)._viomi_cloud_map_id, MID)
+
+
 if __name__ == "__main__":
     unittest.main()
