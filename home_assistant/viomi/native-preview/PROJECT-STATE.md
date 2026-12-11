@@ -534,3 +534,9 @@ Zero poleceń do robota i zmian plików map. Dekoder strukturalny jest potwierdz
 - Zgodnie z uzgodnieniem dopiero teraz wywołano `homeassistant.restart` (Core). Wywołanie zwróciło błąd transportu podczas restartu, ale niezależny odczyt po powrocie HA i nowy log potwierdziły aktywację V2; nie ponawiano restartu.
 - O 14:14:27 w logu rzeczywistego adaptera: `Viomi: repaired unknown charger angle; full sections decoded`. Tym samym potwierdzono hipotezę błędu kursora przy nieznanej stacji, a nie tylko test syntetyczny. Encja obrazu ponownie dostępna, raster z 14:14:28, trzy punkty kalibracji, pięć pokoi, świeże raporty HA. Floor Control nadal piętro, pending=0, review=1; blokad nawigacji nie zmieniono. Nie wysłano poleceń robota, nie zmieniono map.
 - Nie zweryfikowano jeszcze wizualnie obrazu i śladu w przeglądarce ani nowej sesji ruchu po restarcie; nie twierdzić, że pokrycie lub pozycja w pikselach są już potwierdzone. Następny etap: po postoju odczyt natywnego checkpointu i sprawdzenie bieżącej geometrii bez zapisu, zachować kopie obu map, oraz ocena rzeczywistego obrazu i przyszłego śladu. V2 już zainstalowana i aktywna, nie ponawiać wdrożenia.
+
+
+### 11.12.2026 — potwierdzenie wizualne podglądu po naprawie V2
+
+- Właściciel przesłał zrzut dashboardu po restarcie i potwierdził „jest ok”. Na obrazie z 14:14:28 CET widoczna jest mapa ze śladem zakończonego sprzątania (50,4 m², 58 min, idle). Naprawa dekodera i wyświetlanie końcowego rastra wraz ze śladem zostały potwierdzone również w przeglądarce. Nie publikowano prywatnego zrzutu, współrzędnych ani geometrii.
+- Archiwalna kopia parteru w osobnej sekcji nie jest mapą aktywną. Ostrzeżenie o nieaktualnej ikonie robota po postoju jest prawidłowe; nie potwierdzono jeszcze odświeżania obrazu i pozycji w pikselach w kolejnej sesji ruchu po naprawie. Nie zmieniano blokad nawigacji. Następny etap: odczyt i porównanie natywnego checkpointu piętra po pełnym cyklu, bez zapisu lub przywracania map.
