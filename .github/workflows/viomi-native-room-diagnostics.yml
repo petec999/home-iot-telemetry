@@ -183,6 +183,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/petec999/viomi-v8-local-map-manager/fad7bd5b955c67a0ed71da4d328d645c40ba8704/tools/native_capture.py -o /tmp/viomi-normal-probe/normal_probe_transport.py
           echo '212a8b103ad2bf305b21d0e70475ff3182f91ec9d50093a1a0f45c883a9434b4  /tmp/viomi-normal-probe/normal_probe_transport.py' | sha256sum -c -
           PYTHONPATH=/tmp/viomi-normal-probe python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_checkpoint_services.py' -v
+          PYTHONPATH=/tmp/viomi-normal-probe python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_floor_storage_compat.py' -v
           PYTHONPATH=/tmp/viomi-normal-probe:home_assistant/viomi/native-preview/native-editor python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_active_everest.py' -v
           PYTHONPATH=/tmp/viomi-normal-probe:home_assistant/viomi/native-preview/native-editor python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_runtime_checkpoint_calls.py' -v
           PYTHONPATH=/tmp/viomi-normal-probe:home_assistant/viomi/native-preview/native-editor python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_runtime_checkpoint_binding.py' -v
