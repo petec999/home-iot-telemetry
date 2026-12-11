@@ -3970,3 +3970,58 @@ existing deployed Floor Control unchanged. Robot last observed
 docked and charging on the ground floor; do not load upper floor
 there. No new Maintenance Bridge execution plan prepared in this
 iteration.
+
+
+### 2026-12-11 — integrated lifecycle and first supervised upper-floor release prepared
+
+Corrected the isolated executor's compound shell guards to explicitly
+fail closed. Added native_floor_transfer_lifecycle.py integrating
+fresh stationary HA reports, owner-pinned archive checks, capacity
+checks, exact current backup, shared exclusive lock and durable
+pending journal. Write-once origin, isolated-boot, boot-intent and
+completion receipts bind to the immutable plan. The lifecycle uses
+the reviewed stock robotManager digest, exact boot identity and
+known writer process absence. Requires a new isolated boot before
+any native file transfer; never trusts command return status alone.
+Rechecks source, target, storage and journal. If the source changes
+during isolation, unknown prefix occurs, post-boot readback differs
+or time expires, retain pending and evidence, do not blindly retry,
+boot mixed state or install the divergent original as a rollback.
+Only exact full target bytes after a distinct normal boot, strict
+production validator and fresh stationary target-floor HA reports
+can clear pending. No automatic cleaning or physical/UI floor
+confirmation inferred. Pending can remain active on interruption
+and the device can be left in maintenance mode; a separately
+approved continuation of the exact digest is required. No claim
+of device power-loss durability or actual live isolation yet.
+
+Eight lifecycle fault tests passed, with a fake device adapter and
+real private local journal, in addition to prior fixed-shell
+integration and real synthetic device storage tests. A static
+release packages 15 SHA-checked source members, including the
+independently pinned native_mrpt decoder. Payloads contain code only,
+no private map data. The entry
+run_upper_floor_transfer_release.py fixes the first operation to
+physical pietro and uses the reviewed source commit
+5e333596c871adc6483cf60f26f62298d87285cc. No network downloads at
+execution. Two package verification/import tests passed. All eight
+push/PR workflows passed for release commit 765616ea7177a16c699b14e2ed78398ef17fdb57
+(diagnostic push 48769416827, PR 48769424052).
+
+Prepared exact Maintenance Bridge plan
+f991f7cc863c4d75bafecbba956dd6b4
+digest 44a0756f25b3815d66fe6d0754de422c144db7ac2b8c6878063bd0ae9f114c50,
+approval EXECUTE:44a0756f25b3815d. Three pinned source artifacts,
+300-second bridge limit, 275-second lifecycle budget.
+THIS IS A REAL native map-write and service/reboot operation,
+not another diagnostic. Not executed. The robot's last HA report
+was docked/charging, 100%, busy/pending=0; report was stale by
+731 seconds at 12:04 CET. Owner must physically move the robot to
+the upper floor, verify stationary idle away from stairs,
+and explicitly approve this exact live operation including
+backup, isolation, two restarts, transfer and readback. The code
+also checks fresh HA state and battery >=50% before isolation.
+Do not start cleaning or manually reboot during a pending
+transaction. Existing deployed Floor Control remains unchanged;
+normal map confirmation and first supervised cleaning remain
+separate after actual successful target verification.
