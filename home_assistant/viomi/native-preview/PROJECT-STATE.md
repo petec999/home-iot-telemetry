@@ -540,3 +540,10 @@ Zero poleceń do robota i zmian plików map. Dekoder strukturalny jest potwierdz
 
 - Właściciel przesłał zrzut dashboardu po restarcie i potwierdził „jest ok”. Na obrazie z 14:14:28 CET widoczna jest mapa ze śladem zakończonego sprzątania (50,4 m², 58 min, idle). Naprawa dekodera i wyświetlanie końcowego rastra wraz ze śladem zostały potwierdzone również w przeglądarce. Nie publikowano prywatnego zrzutu, współrzędnych ani geometrii.
 - Archiwalna kopia parteru w osobnej sekcji nie jest mapą aktywną. Ostrzeżenie o nieaktualnej ikonie robota po postoju jest prawidłowe; nie potwierdzono jeszcze odświeżania obrazu i pozycji w pikselach w kolejnej sesji ruchu po naprawie. Nie zmieniano blokad nawigacji. Następny etap: odczyt i porównanie natywnego checkpointu piętra po pełnym cyklu, bez zapisu lub przywracania map.
+
+
+### 11.12.2026 — przeniesienie do stacji i odczyt checkpointu po sprzątaniu
+
+- Właściciel przeniósł robota do ładowarki po pełnym cyklu piętra (50,43 m², 58 min). HA potwierdził docked, kod 2103 opisany jako ładowanie; atrybut charging nadal off, bateria wzrosła 36→37%. Nie utożsamiać tego z potwierdzeniem aktualnej mapy parteru.
+- O 14:22 CET wykonano standardowy Floor Control op=refresh, po weryfikacji świeżego stanu docked i pending=busy=0. Mostek potwierdził przyjęcie i zakończenie żądania: busy=0, pending=0, review=1, a="", z=0, komunikat `Niepelna mapa; zapisano dowody. Brak potwierdzonej mapy pietra.`. Jest to odmowa ścisłego walidatora po nowym odczycie, a nie jeszcze rozstrzygnięcie dokładnego zestawu plików lub przyczyny. Nie zakładać bez audytu, że chodzi na pewno o unfinished_*.
+- Nie wykonywano przełączenia map, przywracania ani ruchu robota. Kopie referencyjne zachowane. Następna czynność: odczytowa analiza nowej prywatnej kopii dowodowej, rozróżnienie zgodności statycznej mapy piętra od zmienionego checkpointu SLAM i zweryfikowanie rzeczywistej kompletności plików przed ewentualną odrębną decyzją o powrocie do mapy parteru. Nie nadpisywać referencji, nie zatwierdzać nawigacji.
