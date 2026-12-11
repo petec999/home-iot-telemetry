@@ -118,7 +118,7 @@ def start(j,device,kw,*,physical_floor,deadline):
     device.fresh_stationary(physical_floor,min_battery=50)
     need(device.probe()==first)
     device.references_unchanged()
-    need(time.monotonic()+35<deadline)
+    need(time.monotonic()+75<deadline)
     prepared=j.prepare(raw,**kw)
     checked=j.verify(prepared["id"],references_raw=kw["references_raw"],
                      source_label=kw["source_label"],target_label=kw["target_label"],
@@ -162,7 +162,9 @@ def advance(j,device,kw,*,digest,physical_floor,deadline):
         need(current==checked["source"])
         device.fresh_stationary(physical_floor,min_battery=50)
         recheck()
-        if not budget(45):
+        device.storage_guard(sum(map(len,checked["source"].values()))+
+                             sum(map(len,checked["target"].values()))+16*1048576)
+        if not budget(75):
             return result("paused_before_isolation")
         if observed["enabled"]:
             need(observed["normal"])
@@ -179,7 +181,9 @@ def advance(j,device,kw,*,digest,physical_floor,deadline):
         need(iso["boot"]==observed["boot"])
         device.quiet_twice(iso["boot"])
         recheck()
-        remaining=int(deadline-time.monotonic())-35
+        device.storage_guard(sum(map(len,checked["source"].values()))+
+                             sum(map(len,checked["target"].values()))+16*1048576)
+        remaining=int(deadline-time.monotonic())-50
         if remaining<45:
             return result("paused_isolated_before_transfer")
         moved=device.transfer(j,kw,digest,physical_floor,iso["boot"],min(240,remaining))
@@ -378,6 +382,7 @@ battery=v.attributes.get('battery_level'),error=v.attributes.get('error_code'))|
 
     def capture(self,label,*,strict=False):
         self.seconds()
+        need(self.deadline-time.monotonic()>20)
         # Existing reviewed capture library performs two matching SSH
         # reads and validates the inventory. No native writes.
         manifest,files=self.reader.c.collect(self.t,label)
@@ -404,7 +409,7 @@ battery=v.attributes.get('battery_level'),error=v.attributes.get('error_code'))|
             need(type(obj.get("data")) is dict and "tx" in obj["data"] and obj["data"]["tx"] is None)
 
     def storage_guard(self,required):
-        raw=self.call(self.identity()+r"""for p in tar mv mkdir sync cp cat wc readlink awk chmod; do
+        raw=self.call(self.identity()+r"""for p in tar mv mkdir sync cp cat wc readlink awk chmod grep df; do
     command -v "$p" >/dev/null 2>&1
 done
 for p in /mnt /mnt/UDISK /mnt/UDISK/log /mnt/UDISK/config; do
@@ -448,6 +453,7 @@ def run(*,physical_floor,expected_pending_digest=None,timeout=275):
     """
     need(physical_floor in journal.LABELS and type(timeout) is int and 90<=timeout<=275)
     source_label=next(x for x in journal.LABELS if x!=physical_floor)
+    need(expected_pending_digest is None or journal.SHA.fullmatch(expected_pending_digest))
     deadline=time.monotonic()+timeout
     import native_mrpt
     wrapper=preflight.load_reviewed(preflight.WRAPPER,preflight.WRAPPER_SHA,250000)
