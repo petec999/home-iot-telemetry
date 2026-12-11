@@ -3819,3 +3819,46 @@ Prepared specific read-only plan 85e36d33e8914312908c9f9baccd3a52,
 EXECUTE:08478902fc0392c6, two pinned files. Not executed. Further
 live work requires the owner's exact approval; no transfer is
 authorized by a successful storage observation.
+
+
+### 2026-12-11 — storage compatibility PASS; bounded synthetic device trial prepared
+
+Approved plan 85e36d33e8914312908c9f9baccd3a52 completed
+with returncode 0, no truncation and empty stderr. Both fresh docked
+guards passed; no map recapture. Mountinfo establishes one common
+full ext4 read-write mount, no nested mounts under the transaction
+root. All eight core command names are available directly.
+Only stat and sha256sum were absent in the queried command inventory;
+neither was listed as a BusyBox applet. HA-side exact byte readback
+can replace remote SHA calculation. Command option compatibility
+and device rename behavior remain unverified. No writes or robot
+actions. HA at 11:29 CET: docked, charging on, 86%, busy/pending=0.
+
+Added trial_floor_storage_synthetic.py, an explicitly bounded test
+of real device storage operations, using only small synthetic files
+in a newly created private randomly named scratch directory directly
+under /mnt/UDISK. Never touches live log/, config/, map contents,
+service state or autostart. Rechecks reviewed modules, takes existing
+exclusive floor lock and fresh docked guards, verifies mount layout
+and tool presence before scratch creation. Uses fixed synthetic
+tar stdin input, cp -p, chmod, five mv operations in three phases,
+sync, and four separate SSH tar readbacks compared byte-for-byte
+in HA. Publishes the synthetic catalogue last and retains original
+synthetic backup. Successful cleanup removes only exact scratch
+members and empty directories, no recursive deletion. On failure
+after possible creation, reports the scratch identifier for separate
+review, never blindly retries or removes unverified files.
+Four synthetic regression methods, including real local shell
+operations in a disposable fixture, passed in diagnostic push
+48764594088 at 8e090b7c3c0bdd834d491edda589078c8f14f1e9. Both push workflows passed.
+All six PR workflows also passed.
+Three exact pinned scripts staged in plan
+8ae03b7c58904736b8a2204d87b81b0e, EXECUTE:942bb58b19248510.
+Not executed; requires specific approval because it creates,
+moves and deletes temporary synthetic files on the robot.
+No real map writes, service changes, isolation, restart, motion
+or restore. A successful result is command compatibility evidence,
+not power-loss durability or actual map transaction qualification.
+Next after this trial: review a durable live transaction journal
+and controlled writer-isolation test, with separate approval and
+physical floor checks. Do not start a new round of map recaptures.
