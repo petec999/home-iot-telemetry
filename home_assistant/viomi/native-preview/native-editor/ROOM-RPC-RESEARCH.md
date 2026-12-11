@@ -3920,3 +3920,53 @@ the upstairs target until the owner confirms the actual target
 floor and a specific operation is approved. Journal module
 is code in the draft branch, not deployed to HA. No pending
 live execution plan has been created at this stage.
+
+
+### 2026-12-11 — isolated transfer executor integrated with durable journal
+
+Added native_floor_transfer_executor.py, an internal bounded executor
+for an already isolated device. The owner-approved caller must first
+hold the existing exclusive floor lock, establish the target physical
+floor, arm the exact private journal, and verify a separately established
+isolated new boot. The library itself provides no CLI, service control,
+reboot, movement, pending clearance, or navigation authorization.
+
+Every generated remote operation binds to the known device MAC, expected
+boot ID, absent robotManager autostart links, absent known writer processes
+and unique complete ext4 RW mount without nested mounts. Transfer paths
+derive solely from the immutable journal's validated native inventory.
+The marker and unrelated ordinary logs remain untouched. Unknown map-like
+members, unexpected scratch paths and nonregular tar members are refused.
+An absent stage is created only after the isolated live bytes exactly
+match the preserved source. Stage the complete target with fixed 0644
+permissions before renaming any native member. Require independent
+readback, exact staged/live/old prefix, unchanged durable plan and
+archive bytes. Each subsequent operation is a single guarded rename
+with sync and independent complete readback. The target catalogue
+remains last. Bound the number of moves and deadline per invocation.
+No blind cleanup or retry of a partial stage. On transport loss,
+the next specifically approved invocation can re-open the same
+verified pending journal and classify the observed exact prefix.
+Unknown prefix fails closed. Completed transfer leaves pending intact
+and does not authorize boot.
+
+Six integration test methods passed. Actual fixed shell transfer
+scripts executed in disposable local fixtures with only the real
+device identity/isolation guard replaced by a local directory guard;
+global sync was skipped in shared CI. Tested complete transfer across
+separate lock contexts, lost response after a successful rename,
+wrong physical target label and plan digest, corrupted partial state,
+unknown native member/malformed tar and absence of service/boot
+operations. Verified original backup, quarantined source, exact
+target and unrelated log preservation. All eight push/PR workflows
+passed at 99d02139a796bbcc2ebd4568cf08796727d7cf7d, including diagnostic push 48767005422.
+These are local executor tests, not device map writes, isolation,
+power-loss durability or actual post-boot proof.
+
+Next: connect fresh off-dock preparation and separately authorized
+service-isolation lifecycle to this executor; verify target and
+post-boot device state before any pending clearance. Keep the
+existing deployed Floor Control unchanged. Robot last observed
+docked and charging on the ground floor; do not load upper floor
+there. No new Maintenance Bridge execution plan prepared in this
+iteration.
