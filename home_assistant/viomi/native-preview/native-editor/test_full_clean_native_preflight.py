@@ -152,7 +152,7 @@ class CompletedNativeEvidenceTests(unittest.TestCase):
 
     def test_pending_reappears_or_archive_changes_refused(self):
         p = self.j.root / "pending.json"
-        def create_pending(*a):
+        def create_pending(*a, **kw):
             p.write_text("{}")
             return {}, b"", self.checked["target"]
         self.device.capture.side_effect = create_pending
