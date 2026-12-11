@@ -3709,3 +3709,51 @@ post-cleaning archive and both pinned references using private local
 scratch only. Source archives remain read-only; temporary working
 copies are created and removed in HA's terminal environment.
 No live robot install, map mutation, reboot, movement or HA API.
+
+
+### 2026-12-11 — real archived filesystem trial PASS; device prerequisites prepared
+
+Owner-approved plan b2b8985d807843e490f85944baf43538 completed
+with returncode 0, empty stderr and no truncation. Actual private
+temporary filesystem test with newest stored post-cleaning source
+and both independent owner-pinned reference archives: source 7
+members, coherent opposite target 5 members, 10486/17535 differing
+cells relative to scheme. Ten local renames, eleven recovered
+interruption boundaries, twenty-two child process runs and seven
+invalid filesystem states correctly refused. Original source backup
+and target bytes matched exactly, old members quarantined, marker
+untouched, catalogue last, file and directory fsync. Both original
+reference archives and stored capture remained unchanged.
+The private temporary copies were removed. No SSH, robot motion,
+service changes, map writes, HA configuration changes or private
+byte export. This does not demonstrate power-loss durability,
+device filesystem rename behavior, or live writer isolation.
+
+HA at 11:10 CET confirmed docked, charging on, 75%, report age
+4 seconds, pending/busy=0 and review=1. No need for another
+cleaning cycle.
+
+Added native_floor_transfer_device_preflight.py, a read-only
+preflight for the eventual real transfer. Uses SHA-pinned existing
+local capture and Floor Control modules, two fresh docked guards,
+shared floor lock, dual-pass fresh native bytes, verified complete
+inventory and both independently pinned archives. Strict target
+qualification remains mandatory. Queries only device tool presence,
+same filesystem device IDs, /mnt/UDISK mount options, free space,
+known robotManager content and normal autostart link. The reserve
+policy is source plus target bytes plus 16 MiB. No writes or
+service operations. A pass would establish prerequisites only,
+not isolation or authorization to switch. A missing command or
+unrecognized output fails safely.
+
+Four new parser/inventory tests and all eight CI workflows passed
+at 018668d71263ebebbce56c078df2bd10600887bb (diagnostic push
+48761765162). Eleven pinned code files prepared in Maintenance
+Bridge plan f063da95ca5e421e90c1ab898145fa03; not executed.
+The next step requires explicit approval for this specific
+read-only SSH and HA status verification. Actual transfer needs
+a separately reviewed and approved durable device journal,
+verified backup and writer isolation, then byte-level post-boot
+validation and physical floor confirmation. Do not execute a
+transfer on the currently wrong physical floor or bypass the
+production navigation guard.
