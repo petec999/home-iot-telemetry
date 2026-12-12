@@ -1,5 +1,5 @@
 """Shared coordinator sensors."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from functools import partial
 import re
 import time
@@ -66,15 +66,45 @@ class ViomiSensor(CoordinatorEntity,SensorEntity):
 # Protocol reference: Hypfer/Valetudo, ViomiVoicePackManagementCapability.
 # get_downloadstatus is a read operation; curVoice is the applied pack.
 # Never infer the current language from targetVoice or a requested setter.
-def voice_language(raw):
+# VIOMI_VOICE_OPERATION_READBACK_V2
+# Operation classification follows Valetudo's Viomi capability, with
+# explicit unknown for absent or malformed optional telemetry.
+def _voice_code(value):
+    return value if type(value) is str and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", value) else None
+
+
+def voice_status(raw):
     if type(raw) is list and len(raw) == 1:
         raw = raw[0]
     if type(raw) is not dict:
         return None
-    current = raw.get("curVoice")
-    if type(current) is not str or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", current) is None:
+    current = _voice_code(raw.get("curVoice"))
+    if current is None:
         return None
-    return current
+    value = raw.get("targetVoice")
+    target = _voice_code(value)
+    progress = raw.get("progress")
+    if type(progress) is not int or not 0 <= progress <= 100:
+        progress = None
+    if type(value) is str and value == "":
+        operation = "idle"
+    elif target is None:
+        operation = "unknown"
+    elif target in ("en", "zh") or progress == 100:
+        operation = "installing"
+    elif progress is not None:
+        operation = "downloading"
+    else:
+        operation = "unknown"
+    # Do not let a previous progress value imply an active operation.
+    return {"current": current, "target": target,
+            "progress": progress if target is not None else None,
+            "operation": operation}
+
+
+def voice_language(raw):
+    status = voice_status(raw)
+    return status["current"] if status is not None else None
 
 
 class ViomiVoiceLanguageSensor(SensorEntity):
@@ -90,6 +120,7 @@ class ViomiVoiceLanguageSensor(SensorEntity):
         self._attr_unique_id = coordinator.uid + "_voice_language"
         self._attr_device_info = coordinator.device_info
         self._last_attempt = float("-inf")
+        self._attr_extra_state_attributes = {}
 
     async def async_update(self):
         # Share the installed coordinator's serial MIIO channel. Throttle
@@ -101,14 +132,23 @@ class ViomiVoiceLanguageSensor(SensorEntity):
             self._last_attempt = now
             self._attr_native_value = None
             self._attr_available = False
+            self._attr_extra_state_attributes = {}
             if not self.coordinator.last_update_success:
                 return
             try:
                 raw = await self.coordinator.hass.async_add_executor_job(
                     partial(self.coordinator.device.send, "get_downloadstatus", [], retry_count=1)
                 )
-                current = voice_language(raw)
+                status = voice_status(raw)
             except (DeviceException, OSError, ValueError, TypeError, IndexError, KeyError):
                 return
-            self._attr_native_value = current
-            self._attr_available = current is not None
+            if status is None:
+                return
+            self._attr_native_value = status["current"]
+            self._attr_extra_state_attributes = {
+                "target_language": status["target"],
+                "download_progress": status["progress"],
+                "voice_operation": status["operation"],
+                "voice_sampled_at": datetime.now(timezone.utc).isoformat(),
+            }
+            self._attr_available = True
