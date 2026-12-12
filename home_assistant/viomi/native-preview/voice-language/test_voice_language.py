@@ -20,12 +20,14 @@ def load():
     names = ("homeassistant", "homeassistant.components",
              "homeassistant.components.sensor", "homeassistant.const",
              "homeassistant.helpers", "homeassistant.helpers.update_coordinator",
+             "homeassistant.helpers.event",
              "miio", "_voice_test", "_voice_test.const")
     modules = {name: types.ModuleType(name) for name in names}
     modules["homeassistant.components.sensor"].SensorEntity = Entity
     modules["homeassistant.components.sensor"].SensorDeviceClass = types.SimpleNamespace(BATTERY="battery")
     modules["homeassistant.const"].EntityCategory = types.SimpleNamespace(DIAGNOSTIC="diagnostic")
     modules["homeassistant.helpers.update_coordinator"].CoordinatorEntity = type("CoordinatorEntity", (), {})
+    modules["homeassistant.helpers.event"].async_track_time_interval = lambda *a, **k: None
     modules["miio"].DeviceException = DeviceError
     modules["_voice_test.const"].DOMAIN = "xiaomi_viomi"
     spec = importlib.util.spec_from_file_location("_voice_test.sensor", pathlib.Path(__file__).with_name("sensor.py"))
@@ -158,6 +160,59 @@ class PollTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.sensor._attr_available)
         self.assertEqual(self.sensor._attr_extra_state_attributes,{})
         self.assertIsNone(self.sensor._attr_native_value)
+
+
+class FastReadTests(PollTests):
+    def set_active(self, age=0, script_state="on", robot_state="docked",
+                   current=1, charging="on"):
+        from datetime import datetime, timezone, timedelta
+        self.coordinator.hass.states = {
+            "script.viomi_voice_language_change": types.SimpleNamespace(
+                state=script_state, attributes={"current":current,
+                    "last_triggered":datetime.now(timezone.utc)-timedelta(seconds=age)}),
+            "vacuum.viomi_v8_local": types.SimpleNamespace(
+                state=robot_state, attributes={"charging":charging}),
+        }
+
+    async def test_active_throttle_then_return_to_normal(self):
+        self.set_active()
+        with patch.object(M.time, "monotonic", return_value=1000):
+            await self.sensor.async_update()
+        with patch.object(M.time, "monotonic", return_value=1024):
+            await self.sensor.async_update()
+        self.assertEqual(len(self.calls),1)
+        with patch.object(M.time, "monotonic", return_value=1030):
+            await self.sensor.async_update()
+        self.assertEqual(len(self.calls),2)
+        self.set_active(script_state="off")
+        with patch.object(M.time, "monotonic", return_value=1060):
+            await self.sensor.async_update()
+        self.assertEqual(len(self.calls),2)
+        with patch.object(M.time, "monotonic", return_value=1331):
+            await self.sensor.async_update()
+        self.assertEqual(len(self.calls),3)
+
+    async def test_active_guard(self):
+        for kw in (dict(age=600),dict(age=-60),dict(script_state="off"),
+                   dict(robot_state="cleaning"),dict(current=0),dict(charging="off")):
+            self.set_active(**kw)
+            self.assertFalse(self.sensor._fast_read_active(), kw)
+        self.set_active()
+        self.assertTrue(self.sensor._fast_read_active())
+
+    async def test_timer_only_active_and_one_pending(self):
+        from unittest.mock import AsyncMock
+        self.sensor.async_update_ha_state = AsyncMock()
+        await self.sensor._active_refresh(None)
+        self.sensor.async_update_ha_state.assert_not_awaited()
+        self.set_active()
+        self.sensor._fast_refresh_pending = True
+        await self.sensor._active_refresh(None)
+        self.sensor.async_update_ha_state.assert_not_awaited()
+        self.sensor._fast_refresh_pending = False
+        await self.sensor._active_refresh(None)
+        self.sensor.async_update_ha_state.assert_awaited_once_with(force_refresh=True)
+        self.assertFalse(self.sensor._fast_refresh_pending)
 
 
 if __name__ == "__main__":
