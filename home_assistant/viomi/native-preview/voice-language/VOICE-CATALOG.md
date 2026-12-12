@@ -2,36 +2,38 @@
 
 Reference device: Viomi V8, stock 3.5.3_0017. This is a candidate for the existing household integration, not the public portable component.
 
-## Known languages
+## Current state, 2026-12-12
+
+The reference household integration now has an owner-operated HA language selector with eleven options. This is separate from the public portable component. The archive audit, physical device readback and UI verification are different evidence classes.
 
 | Code | Language | Qualification |
 |---|---|---|
-| pl | Polish | Exact Xiaomi ZIP: 81/81 internal MD5s and stock audio filenames verified. Owner used normal HA action successfully; Polish speech and fresh curVoice=pl confirmed. |
-| en | English | Factory audio observed. Valetudo treats as built-in. Selector local/local arguments need V8 hardware test. |
-| zh | Mandarin Chinese | Factory audio observed. Valetudo treats as built-in. Selector local/local arguments need V8 hardware test. |
-| zh_hk | Cantonese | Historical Xiaomi catalog for SE; not qualified for reference V8. |
-| de | German | Historical catalog only. |
-| es | Spanish | Historical catalog only. |
-| it | Italian | Historical catalog only. |
-| ko | Korean | Historical catalog only. |
-| ru | Russian | Historical catalog only. |
-| th | Thai | Historical catalog only. |
-| fr | French | Historical catalog only. |
-| pt | Portuguese | Historical catalog only. |
-| tr | Turkish | Historical catalog only. |
+| pl | Polish | Exact Xiaomi ZIP: 81/81 internal MD5s and stock audio filenames verified. Owner confirmed Polish speech; actual curVoice=pl and EN → PL selector transition confirmed. |
+| en | English | Factory audio present; PL → EN selector transition and actual curVoice=en confirmed. |
+| zh | Mandarin Chinese | Factory audio present; selectable, hardware transition not yet tested. |
+| zh_hk | Cantonese | Archive qualified (81/81, exact reference filenames); selectable, hardware transition not yet tested. |
+| de | German | Archive qualified; selectable, hardware transition not yet tested. |
+| es | Spanish | Archive qualified; selectable, hardware transition not yet tested. |
+| it | Italian | Archive qualified; selectable, hardware transition not yet tested. |
+| ko | Korean | Archive qualified; selectable, hardware transition not yet tested. |
+| ru | Russian | Archive qualified; selectable, hardware transition not yet tested. |
+| th | Thai | Archive qualified; selectable, hardware transition not yet tested. |
+| fr | French | Archive qualified; selectable, hardware transition not yet tested. |
+| pt | Portuguese | 80/80 internal checks passed, one filename missing relative to PL; excluded. |
+| tr | Turkish | 80/80 internal checks passed, one filename missing relative to PL; excluded. |
 
-Historical catalog: https://github.com/rytilahti/python-miio/issues/837#issuecomment-717948526. The source discusses Viomi SE/V19 and V13, not the V8 RPC schema. Do not copy old checksums into the selector; the old Polish archive MD5 did not match the currently downloaded package. For V8, confirmed PL MD5 is 7a15a99efff18d753b563d79f407ec7a. Before enabling another downloaded language, qualify the exact public vendor archive, paths, MP3 names, internal manifest and checksums, and test the resulting actual voice. Do not confuse language packages for Dreame, Roborock, Xiaomi 1C or Viomi SE with V8 packages. No audio files, signed URLs or device credentials are committed here.
+Historical catalog: https://github.com/rytilahti/python-miio/issues/837#issuecomment-717948526. The source discusses Viomi SE/V19 and V13, not the V8 RPC schema. None of the historical archive checksums matched the current downloads. The audit below records the actual archive identities, not signatures or guaranteed compatibility on every device.
 
-## Candidate HA package
+## Reference HA implementation
 
-File: voice-language-select.yaml. Installed using normal HA packages, after owner approval and configuration validation. No action runs at startup. Existing V2 sensor remains the source of actual language; select is not optimistic.
+- [Read-only sensor V3](sensor.py) retains the installed coordinator's serial MIIO channel. It derives active language from actual curVoice and reports a genuine UTC sample timestamp, target, progress and operation when available. It never uses the requested language as readback.
+- Normal polling is every 300 seconds. While the existing owner-operated language script is active, additional 30-second refreshes are allowed with a 25-second minimum attempt interval and a bounded operation age, only when docked and charging. No separate MIIO connection is created. The [synthetic regression tests](test_voice_language.py) are independent from hardware evidence.
+- The owner-operated select is non-optimistic, guarded by fresh idle language telemetry, docking, battery/firmware and map transaction state. The operation must produce a new genuine sample with the requested language and idle status. No automatic retry.
+- The existing [three-option YAML template](voice-language-select.yaml) is the original public reference source, not a byte-for-byte export of the installed eleven-option package. The expanded package uses the audited source checksums and locally retained vendor URLs. Its configuration check and script/template reload succeeded. The signed URLs are not published.
+- The live selector is available on the existing dashboard, with read-only operation status. A candidate [native control for the volume-test panel](volume-panel-voice-control.js) is prepared; exact frontend integration and browser verification remain open. The existing card must remain usable until the new placement is verified.
+- Hardware observation: PL → EN confirmation after about 247 seconds with V2; EN → PL confirmation after 8.895 seconds with V3. These are elapsed times to confirming telemetry, not guaranteed download/installation durations.
 
-Owner configures the public Polish archive URL once in local HA helper input_text.viomi_voice_pl_source (password mode is display masking only, not encrypted storage). Do not use a device token or a private credential in the helper. Initial options: Polish, English, Mandarin. Factory return parameters local/local are a hypothesis based on the SE catalog and Valetudo built-in treatment; not yet confirmed on this V8. Only the owner initiates selections from HA. Never invoke the selector from an agent as an alternate route to a blocked tool call.
-
-Select: select.viomi_v8_local_voice_language. It requires the known vendor host and PL ZIP path, a genuine recent V2 sample, idle voice operation, docked/charging state, fresh Floor Control heartbeat, and no active map transaction. Before the device action the script refreshes vacuum status and checks firmware, battery and fresh reported time. Single mode prevents duplicate script runs. No action if language already matches. A single requested change must produce a new genuine V2 sample, the desired current language and idle state within eight minutes. Failure or timeout is not success and is not retried automatically. Five-minute polling can miss brief intermediate operation states.
-
-This package does not change the robot, map or firmware when loaded. Never treat a staged package, YAML syntax or synthetic template render as a successful HA runtime installation.
-
+Do not expose private HA configuration, tokens, signed URLs or the owner's maps. This document records qualified results; it is not an installation script or a replacement for the existing integration.
 
 ## Archive qualification, 2026-12-12 (V2)
 
@@ -51,4 +53,4 @@ The approved read-only audit completed with returncode=0, no stderr and no trunc
 | pt | 4768727 | `5bb5586d4a33c77b46578f0a2e7ced0b` | `714387e0bb7cc1865f1f3b2ced4b7ea1ea6acfe764f5d81d0fff756e3d8013a9` | 80/80 | 1 | INCOMPLETE |
 | tr | 3916347 | `73ee2168665bf425127411e18e09f9ab` | `e17618b0f8951182f7c7079f2f6a4f6847402aff28be579a601b6b074bfb18e9` | 80/80 | 1 | INCOMPLETE |
 
-These are archive integrity and filename-compatibility results, not hardware playback tests or manufacturer signatures. Only PL has confirmed installation and speech on the reference V8. The eight other complete downloads are candidates for further device qualification. PT and TR remain excluded from a verified-compatible list until the missing filename and its significance are established; their internal manifests are intact. The audit did not identify which filename is missing or whether the omissions are identical. No new languages were activated, no HA selector changed, and no restart was requested. EN/ZH factory options remain separately untested through the selector. No signed URLs or device credentials are included here.
+These are archive integrity and filename-compatibility results, not hardware playback tests or manufacturer signatures. PL has confirmed speech, and PL/EN transitions have confirmed device readback on the reference V8. The eight other complete downloads are available in the reference selector but remain candidates for hardware qualification. PT and TR remain excluded from a verified-compatible list until the missing filename and its significance are established; their internal manifests are intact. The audit did not identify which filename is missing or whether the omissions are identical. The audit itself did not activate any languages or change the selector. Subsequent reference HA deployment added the eight options, with PL/EN transitions confirmed separately; ZH and the newly added languages remain untested on hardware. No signed URLs or device credentials are included here.
