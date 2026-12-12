@@ -1,12 +1,25 @@
 # Viomi V8 (firmware 3.5.3_0017)
 
-## Stan referencyjny po testach 07.12.2026
+## Aktualny stan referencyjny — 12.12.2026
 
-- Zachowano dwie **odrębne, sprawdzone natywne kopie**: parter i piętro; użytkownik potwierdził wygląd piętra. Na jednostce referencyjnej powrót z piętra na parter przeszedł porównanie wszystkich plików po rozruchu. To wynik **tej jednej instalacji**, nie gwarancja obsługi wielu map w innym firmware.
-- Po potwierdzeniu fizycznego parteru wykonano krótki przejazd i samodzielny powrót do stacji. Pierwszą próbę przerwał brak pojemnika na kurz; druga, po poprawieniu pojemnika, zakończyła się prawidłowym dokowaniem. Nie zastępuje to pełnego testu sprzątania ani niezależnej kalibracji pokoi.
-- Natywny podgląd MRPT v2 działa w HA i wskazuje aktualnie używaną mapę. Osobna integracja obrazu Xiaomi Cloud nadal może być niedostępna lub wskazywać niezgodną geometrię. Nie używać jej do wysyłania stref lub pokoi bez potwierdzenia tożsamości i kalibracji.
-- Natywne maski pokoi to na razie **kandydaci diagnostyczni**. [Eksport kandydatów](native-preview/ROOM-DIAGNOSTICS.md) pracuje tylko na lokalnych zapisanych archiwach i wymaga sprawdzenia na obu rzeczywistych kondygnacjach przed integracją z kartą. Nie odblokowuje poleceń sprzątania pokoi.
-- Edytor dodatkowych pomieszczeń w domowej integracji wymaga odrębnej kwalifikacji przed uznaniem za działający. Nie umieszczać map, identyfikatorów urządzeń, kluczy ani plików prywatnych w repozytorium.
+**To dokumentacja działającej instalacji referencyjnej i prac rozwojowych, nie gotowy instalator publicznego wydania.** Publiczna integracja pozostaje osobnym projektem.
+
+| Obszar | Stan na jednostce referencyjnej |
+|---|---|
+| Mapy kondygnacji | Dwie odrębne natywne kopie, prywatne nazwy, galeria i pełnoekranowe podglądy |
+| Transfer natywny | Przeniesienie na piętro i powrót na parter potwierdzone odczytem wszystkich plików po normalnym rozruchu; kopie źródłowe zachowane |
+| Sprzątanie całego piętra | Pełny cykl 11.12 ukończony bez raportowanego błędu; nie kwalifikuje sterowania pojedynczym pokojem |
+| Bieżący obraz | Parser Viomi V3 naprawia dwa rzeczywiście zaobserwowane przypadki brakującej synchronizacji kursora przy nieznanej pozycji stacji lub robota. Ścisła bramka tożsamości ukrywa niezweryfikowany obraz |
+| Ślad i pozycja | V4 wdrożony, ukrywanie nieświeżej lub niezgodnej pozycji; V5 obsługi asynchronicznej historii pozostaje kandydatem |
+| Język komunikatów | Lokalny selektor HA z 11 opcjami; rzeczywiste przełączenia PL ↔ EN potwierdzone odczytem robota |
+| Telemetria głosu | V3: odczyt co 5 min w spoczynku i dodatkowe odświeżanie co 30 s podczas operacji; rzeczywiste EN → PL potwierdzone po 8,9 s od rozpoczęcia skryptu |
+| Pakiety głosowe | 11 pobranych archiwów, 889/889 istniejących nagrań zgodnych z manifestem; 9 kompletnych pakietów, PT/TR po jednym brakującym nagraniu |
+| Interfejs głosu | Selektor i status wdrożone na dashboardzie. Osadzenie wewnątrz sekcji „Głośność komunikatów / Test głosu” jest przygotowanym kandydatem, nie wdrożeniem |
+| Natywna edycja pokoi | Rekonstrukcja i diagnostyka kandydatów; natywny zapis, podział i scalanie niezakwalifikowane |
+
+Pełne rozróżnienie wyników sprzętowych, testów syntetycznych i dalszych bramek: **[Stan projektu](native-preview/STATUS.md)**. Szczegóły głosu: [katalog i kwalifikacja pakietów](native-preview/voice-language/VOICE-CATALOG.md). Historyczny dziennik prac: [PROJECT-STATE.md](native-preview/PROJECT-STATE.md).
+
+Przełączenie natywnej mapy nie stanowi pozwolenia na sprzątanie pokoi lub stref. Wymagane są świeże dane, zgodność obrazu i kalibracji, potwierdzenie fizycznego położenia oraz ponowna kontrola mostka. Nie należy odblokowywać nawigacji z samej galerii archiwalnej.
 
 ## Ujednolicenie z publiczną wersją — 07.12.2026
 
