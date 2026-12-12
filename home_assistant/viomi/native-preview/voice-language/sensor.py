@@ -7,6 +7,7 @@ from miio import DeviceException
 from homeassistant.components.sensor import SensorEntity,SensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.event import async_track_time_interval
 from .const import DOMAIN
 
 SCAN_INTERVAL = timedelta(minutes=5)
@@ -107,6 +108,29 @@ def voice_language(raw):
     return status["current"] if status is not None else None
 
 
+# VIOMI_VOICE_FAST_READBACK_V3
+VOICE_NORMAL_SECONDS = 300
+VOICE_ACTIVE_MIN_SECONDS = 25
+VOICE_ACTIVE_TICK_SECONDS = 30
+VOICE_ACTIVE_MAX_AGE = 540
+
+def voice_fast_active(states, now):
+    """Only accelerate during the existing, owner-initiated HA script."""
+    if states is None:
+        return False
+    script = states.get("script.viomi_voice_language_change")
+    robot = states.get("vacuum.viomi_v8_local")
+    if (script is None or robot is None or script.state != "on"
+            or script.attributes.get("current") != 1
+            or robot.state != "docked" or robot.attributes.get("charging") != "on"):
+        return False
+    started = script.attributes.get("last_triggered")
+    if not isinstance(started, datetime) or started.tzinfo is None:
+        return False
+    age = (now - started).total_seconds()
+    return 0 <= age <= VOICE_ACTIVE_MAX_AGE
+
+
 class ViomiVoiceLanguageSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_name = "Voice language"
@@ -121,13 +145,39 @@ class ViomiVoiceLanguageSensor(SensorEntity):
         self._attr_device_info = coordinator.device_info
         self._last_attempt = float("-inf")
         self._attr_extra_state_attributes = {}
+        self._fast_refresh_pending = False
+
+    def _fast_read_active(self):
+        return voice_fast_active(
+            getattr(self.coordinator.hass, "states", None),
+            datetime.now(timezone.utc),
+        )
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(async_track_time_interval(
+            self.hass, self._active_refresh,
+            timedelta(seconds=VOICE_ACTIVE_TICK_SECONDS),
+        ))
+
+    async def _active_refresh(self, _now):
+        if (self._fast_refresh_pending or not self._fast_read_active()
+                or not self.coordinator.last_update_success):
+            return
+        self._fast_refresh_pending = True
+        try:
+            await self.async_update_ha_state(force_refresh=True)
+        finally:
+            self._fast_refresh_pending = False
 
     async def async_update(self):
         # Share the installed coordinator's serial MIIO channel. Throttle
         # even manual update requests; never introduce a second connection.
         async with self.coordinator.io_lock:
             now = time.monotonic()
-            if now - self._last_attempt < 300:
+            interval = (VOICE_ACTIVE_MIN_SECONDS if self._fast_read_active()
+                        else VOICE_NORMAL_SECONDS)
+            if now - self._last_attempt < interval:
                 return
             self._last_attempt = now
             self._attr_native_value = None
