@@ -1,11 +1,25 @@
 # Viomi V8 (firmware 3.5.3_0017)
 
-## Aktualny stan 05.12.2026
+## Aktualny stan referencyjny — 12.12.2026
 
-- Natywne archiwum parteru zostało sprawdzone; odtworzenie tych samych plików po restarcie potwierdzone.
-- Mostek SSH rozpoznaje mapę parteru. **Obraz z niezależnej integracji chmurowej może nadal pokazywać inną kondygnację**, także przy prawidłowej natywnej mapie. Nie potwierdzaj obrazu i nie zaczynaj sprzątania na niezgodnej mapie.
-- Natywna kopia piętra i test odtworzenia różnych map pozostają niepotwierdzone.
-- Edytor dodatkowych pomieszczeń 0.1.14 jest kandydatem migracji, nie potwierdzonym wdrożeniem.
+**To dokumentacja działającej instalacji referencyjnej i prac rozwojowych, nie gotowy instalator publicznego wydania.** Publiczna integracja pozostaje osobnym projektem.
+
+| Obszar | Stan na jednostce referencyjnej |
+|---|---|
+| Mapy kondygnacji | Dwie odrębne natywne kopie, prywatne nazwy, galeria i pełnoekranowe podglądy |
+| Transfer natywny | Przeniesienie na piętro i powrót na parter potwierdzone odczytem wszystkich plików po normalnym rozruchu; kopie źródłowe zachowane |
+| Sprzątanie całego piętra | Pełny cykl 11.12 ukończony bez raportowanego błędu; nie kwalifikuje sterowania pojedynczym pokojem |
+| Bieżący obraz | Parser Viomi V3 naprawia dwa rzeczywiście zaobserwowane przypadki brakującej synchronizacji kursora przy nieznanej pozycji stacji lub robota. Ścisła bramka tożsamości ukrywa niezweryfikowany obraz |
+| Ślad i pozycja | V4 wdrożony, ukrywanie nieświeżej lub niezgodnej pozycji; V5 obsługi asynchronicznej historii pozostaje kandydatem |
+| Język komunikatów | Lokalny selektor HA z 11 opcjami; rzeczywiste przełączenia PL ↔ EN potwierdzone odczytem robota |
+| Telemetria głosu | V3: odczyt co 5 min w spoczynku i dodatkowe odświeżanie co 30 s podczas operacji; rzeczywiste EN → PL potwierdzone po 8,9 s od rozpoczęcia skryptu |
+| Pakiety głosowe | 11 pobranych archiwów, 889/889 istniejących nagrań zgodnych z manifestem; 9 kompletnych pakietów, PT/TR po jednym brakującym nagraniu |
+| Interfejs głosu | Selektor i status wdrożone na dashboardzie. Osadzenie wewnątrz sekcji „Głośność komunikatów / Test głosu” jest przygotowanym kandydatem, nie wdrożeniem |
+| Natywna edycja pokoi | Rekonstrukcja i diagnostyka kandydatów; natywny zapis, podział i scalanie niezakwalifikowane |
+
+Pełne rozróżnienie wyników sprzętowych, testów syntetycznych i dalszych bramek: **[Stan projektu](native-preview/STATUS.md)**. Szczegóły głosu: [katalog i kwalifikacja pakietów](native-preview/voice-language/VOICE-CATALOG.md). Historyczny dziennik prac: [PROJECT-STATE.md](native-preview/PROJECT-STATE.md).
+
+Przełączenie natywnej mapy nie stanowi pozwolenia na sprzątanie pokoi lub stref. Wymagane są świeże dane, zgodność obrazu i kalibracji, potwierdzenie fizycznego położenia oraz ponowna kontrola mostka. Nie należy odblokowywać nawigacji z samej galerii archiwalnej.
 
 ## Ujednolicenie z publiczną wersją — 07.12.2026
 
@@ -19,6 +33,15 @@ python3 preview-core-freshness.py /config/custom_components/xiaomi_viomi/coordin
 ```
 
 Skrypt generuje diff do przeglądu, nie instaluje plików, nie restartuje HA i nie komunikuje się z robotem. Test syntetyczny przeszedł; zgodność z dokładnym zainstalowanym źródłem, rzeczywiste czasy odczytów oraz obciążenie i historia wymagają weryfikacji przed wdrożeniem.
+
+## Natywna edycja pokoi na dowolnej obsługiwanej mapie
+
+Docelowy edytor ma zmieniać pokoje bezpośrednio w natywnych mapach urządzenia,
+bez ograniczenia do parteru/K11 i bez zastępowania tej funkcji strefami HA.
+Po wczytaniu nowej zgodnej mapy ma sam rozpoznać jej identyfikator i pokoje.
+**Natywny zapis zmian nie jest jeszcze wdrożony ani zweryfikowany.**
+Bramki odczytu, serializacji, bezpieczeństwa zapisu i testów opisano w
+[natywnej specyfikacji edytora](native-preview/NATIVE-ROOM-EDITOR-ROADMAP.md).
 
 ## Moduły
 
@@ -78,7 +101,7 @@ python3 /config/viomi-tools/audit-map-sections.py \
 
 Ponowne uruchomienie pomija identyczne wyniki. Jeśli nazwa celu jest zajęta przez inny plik, wybierz nowy katalog wyjściowy. Dotychczasowy raport JSON uzyskasz, podając jeden plik bez opcji `--preview-dir`.
 
-**PNG/SVG nie przywracają mapy nawigacyjnej. Odtworzenie tej samej natywnej mapy potwierdzono; odtworzenie różnych map pozostaje otwarte.** Obrazy przedstawiają stan z chwili eksportu. Wygenerowanie lub otwarcie podglądu nie wysyła poleceń do robota.
+**PNG/SVG nie przywracają mapy nawigacyjnej.** Na jednostce referencyjnej zweryfikowano natywne przełączenie z piętra na parter i późniejszy krótki powrót do stacji. Nie dowodzi to poprawności dowolnych przyszłych przełączeń ani nawigacji między kondygnacjami. Obrazy przedstawiają stan z chwili eksportu; ich wygenerowanie lub otwarcie nie wysyła poleceń do robota.
 
 ## Testy
 

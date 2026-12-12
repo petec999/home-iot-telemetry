@@ -1,0 +1,25 @@
+type: markdown
+title: Język komunikatów Viomi
+content: |-
+  {% set eid = 'sensor.viomi_v8_local_voice_language' %}
+  {% set lang = states(eid) %}
+  {% set names = {'pl':'Polski','en':'Angielski','zh':'Chiński','cn':'Chiński'} %}
+  {% set sampled = state_attr(eid,'voice_sampled_at') %}
+  {% set age = as_timestamp(now()) - as_timestamp(sampled,0) if sampled else none %}
+  {% set fresh = age is not none and 0 <= age <= 360 %}
+  {% set op = state_attr(eid,'voice_operation') %}
+  {% set target = state_attr(eid,'target_language') %}
+  {% set progress = state_attr(eid,'download_progress') %}
+  **Aktualny język:** {% if lang in ['unknown','unavailable'] %}brak odczytu{% else %}{{ names.get(lang,lang) }} ({{ lang }}){% endif %}
+  
+  {% if sampled and not fresh %}⚠️ Ostatnia próbka jest nieaktualna. Nie potwierdzono bieżącego języka.{% elif fresh %}Odczyt z robota: {{ age|int }} s temu.{% else %}Czujnik V1 — brak osobnego czasu próbki i statusu pakietu.{% endif %}
+  
+  {% if fresh and op in ['downloading','installing'] %}
+  **Operacja:** {{ 'Pobieranie' if op == 'downloading' else 'Instalacja' }}{% if target %} — {{ names.get(target,target) }}{% endif %}{% if progress is number and 0 <= progress <= 100 %}, {{ progress }}%{% endif %}.
+  {% elif fresh and op == 'idle' %}
+  **Operacja:** brak aktywnej zmiany pakietu.
+  {% else %}
+  **Operacja:** brak potwierdzonego statusu.
+  {% endif %}
+  
+  *Podgląd tylko do odczytu. Zmianę pakietu potwierdza dopiero aktualny odczyt języka z robota.*

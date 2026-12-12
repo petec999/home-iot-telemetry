@@ -1,0 +1,120 @@
+# Owner-operated HA package; never invokes a device action at load time.
+# URL is configured locally by the owner after the package is installed.
+# PL archive qualified on reference V8; EN/ZH built-ins documented by Valetudo,
+# but local/local arguments for those two need hardware qualification.
+input_text:
+  viomi_voice_pl_source:
+    name: Viomi - adres polskiego pakietu glosowego
+    max: 255
+    mode: password
+
+template:
+  - select:
+      - name: "Viomi - jezyk komunikatow"
+        default_entity_id: select.viomi_v8_local_voice_language
+        unique_id: viomi_v8_local_voice_language_selector_v1
+        icon: mdi:translate
+        optimistic: false
+        state: >-
+          {{ {'pl':'Polski','en':'Angielski','zh':'Chinski'}.get(states('sensor.viomi_v8_local_voice_language')) }}
+        options: "{{ ['Polski','Angielski','Chinski'] }}"
+        availability: >-
+          {% set s = 'sensor.viomi_v8_local_voice_language' %}
+          {% set f = states('input_text.viomi_floor_status') | from_json({}) %}
+          {% set age = as_timestamp(now()) - as_timestamp(state_attr(s,'voice_sampled_at'),0) %}
+          {% set u = states('input_text.viomi_voice_pl_source') | trim %}
+          {{ states(s) in ['pl','en','zh'] and 0 <= age <= 360
+             and state_attr(s,'voice_operation') == 'idle'
+             and is_state('script.viomi_voice_language_change','off')
+             and is_state('vacuum.viomi_v8_local','docked')
+             and state_attr('vacuum.viomi_v8_local','charging') == 'on'
+             and f is mapping and f.get('p') == 0 and f.get('b') == 0
+             and 0 <= as_timestamp(now()) - (f.get('t',0) | float(0)) <= 45
+             and u | regex_match('^https://(awsde0|cnbj2)[.]fds[.]api[.]xiaomi[.]com/vacuum-voice/pl[.]zip[?][^\\s#]+$') }}
+        select_option:
+          - action: script.turn_on
+            target:
+              entity_id: script.viomi_voice_language_change
+            data:
+              variables:
+                requested: "{{ option }}"
+
+script:
+  viomi_voice_language_change:
+    alias: Viomi - wybierz jezyk komunikatow
+    mode: single
+    max_exceeded: warning
+    fields:
+      requested:
+        name: Jezyk
+        required: true
+        selector:
+          select:
+            options:
+              - Polski
+              - Angielski
+              - Chinski
+    sequence:
+      - variables:
+          code: "{{ {'Polski':'pl','Angielski':'en','Chinski':'zh'}.get(requested | default(''), '') }}"
+          s: sensor.viomi_v8_local_voice_language
+          url: "{{ states('input_text.viomi_voice_pl_source') | trim }}"
+      - if:
+          - condition: template
+            value_template: "{{ code not in ['pl','en','zh'] }}"
+        then:
+          - stop: Nieznany jezyk
+            error: true
+      - if:
+          - condition: template
+            value_template: "{{ not (url | regex_match('^https://(awsde0|cnbj2)[.]fds[.]api[.]xiaomi[.]com/vacuum-voice/pl[.]zip[?][^\\s#]+$')) }}"
+        then:
+          - stop: Najpierw ustaw zweryfikowany adres pakietu PL w lokalnym pomocniku HA
+            error: true
+      - action: homeassistant.update_entity
+        target:
+          entity_id: vacuum.viomi_v8_local
+      - if:
+          - condition: template
+            value_template: >-
+              {% set f = states('input_text.viomi_floor_status') | from_json({}) %}
+              {% set v = states.vacuum.viomi_v8_local %}
+              {% set age = as_timestamp(now()) - as_timestamp(state_attr(s,'voice_sampled_at'),0) %}
+              {{ not (v is not none and v.state == 'docked'
+                and state_attr('vacuum.viomi_v8_local','charging') == 'on'
+                and state_attr('vacuum.viomi_v8_local','firmware') == '3.5.3_0017'
+                and state_attr('vacuum.viomi_v8_local','battery_level') | int(0) >= 50
+                and 0 <= as_timestamp(now()) - as_timestamp(v.last_reported,0) <= 45
+                and f is mapping and f.get('p') == 0 and f.get('b') == 0
+                and 0 <= as_timestamp(now()) - (f.get('t',0) | float(0)) <= 45
+                and states(s) in ['pl','en','zh'] and 0 <= age <= 360
+                and state_attr(s,'voice_operation') == 'idle') }}
+        then:
+          - stop: Brak swiezego postoju, gotowosci pakietu lub bezpiecznego stanu map
+            error: true
+      - if:
+          - condition: template
+            value_template: "{{ is_state(s,code) }}"
+        then:
+          - stop: Wybrany jezyk jest juz aktywny
+      - variables:
+          started: "{{ as_timestamp(now()) }}"
+      # Only explicit selection in the owner UI reaches this normal HA action.
+      # Do not call this script automatically or use it to bypass tool restrictions.
+      - action: vacuum.send_command
+        target:
+          entity_id: vacuum.viomi_v8_local
+        data:
+          command: download_voice
+          params: "{{ [code,url,'7a15a99efff18d753b563d79f407ec7a'] if code == 'pl' else [code,'local','local'] }}"
+      - wait_template: >-
+          {{ as_timestamp(state_attr(s,'voice_sampled_at'),0) > (started | float(0))
+             and is_state(s,code) and state_attr(s,'voice_operation') == 'idle' }}
+        timeout: "00:08:00"
+        continue_on_timeout: true
+      - if:
+          - condition: template
+            value_template: "{{ not wait.completed }}"
+        then:
+          - stop: Nie potwierdzono zmiany jezyka w ciagu 8 minut. Nie ponawiaj automatycznie.
+            error: true

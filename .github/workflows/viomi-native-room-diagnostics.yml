@@ -1,0 +1,331 @@
+name: Viomi native room diagnostics
+
+on:
+  push:
+    paths:
+      - 'home_assistant/viomi/native-preview/**'
+      - '.github/workflows/viomi-native-room-diagnostics.yml'
+  pull_request:
+    paths:
+      - 'home_assistant/viomi/native-preview/**'
+      - '.github/workflows/viomi-native-room-diagnostics.yml'
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Syntax and standalone checks
+        run: |
+          python -m py_compile home_assistant/viomi/native-preview/native_room_diagnostics.py
+          python home_assistant/viomi/native-preview/native_room_diagnostics.py --self-test
+          python -m py_compile home_assistant/viomi/native-preview/unassigned_regions.py
+          python -m py_compile home_assistant/viomi/native-preview/label_room_review.py
+          python -m py_compile home_assistant/viomi/native-preview/manual_area_names.py
+          python -m py_compile home_assistant/viomi/native-preview/private_named_preview.py
+          python home_assistant/viomi/native-preview/private_named_preview.py --self-test
+          python -m py_compile home_assistant/viomi/native-preview/export_native_masks.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/customer_map_codec.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_map_catalogue.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_frame_registration.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/threeirobotix_frame_reference.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_3i_cross_frame.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_3i_cross_frame.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_frame_reference.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_image_block.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/threeirobotix_upload_probe.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_upload_probe.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/threeirobotix_upload_inventory.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/audit_saved_3i_upload.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_audit_saved_3i_upload.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_upload_inventory.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/threeirobotix_segment_evidence.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_segment_evidence.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_3i_segment_correspondence.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_3i_segment_correspondence.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/threeirobotix_segment_raster.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_segment_raster.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/threeirobotix_segment_topology.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_segment_topology.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/threeirobotix_cut_geometry.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_threeirobotix_cut_geometry.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_3i_readiness.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_3i_readiness.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_room_intent.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_room_intent.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_frame_registration.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_room_binding.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/probe_stock_room_rpc.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/trace_stock_room_dispatch.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/arm_relative_room_xrefs.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/arm_room_call_windows.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/arm_room_parser_contract.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/arm_room_value_flow.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/arm_room_parser_phases.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/arm_room_type_trace.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_arm_room_type_trace.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_arm_room_parser_phases.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_arm_room_value_flow.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_arm_room_parser_contract.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_arm_room_call_windows.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/probe_stock_room_pic.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_probe_stock_room_pic.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_arm_relative_room_xrefs.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_trace_stock_room_dispatch.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_probe_stock_room_rpc.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_split_rpc_preview.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_split_rpc_preview.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/audit_saved_door_evidence.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_audit_saved_door_evidence.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_door_evidence.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_door_evidence.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_delta_guard.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_delta_guard.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/audit_saved_room_binding.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_audit_saved_room_binding.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_room_binding.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_area_codec.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/native_scheme_container.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/audit_saved_native_codec.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_audit_saved_native_codec.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_scheme_container.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_area_codec.py
+          python -m py_compile home_assistant/viomi/native-preview/native-editor/test_native_map_catalogue.py
+          python home_assistant/viomi/native-preview/export_native_masks.py --self-test
+          python -m py_compile home_assistant/viomi/native-preview/visual-editor/publish_parter_native_mask.py
+          bash -n home_assistant/viomi/native-preview/visual-editor/owner_install_k11.sh
+          bash -n home_assistant/viomi/native-preview/visual-editor/owner_persist_k11.sh
+          python -m py_compile home_assistant/viomi/native-preview/private_named_hook.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_private_backend.py
+          python -m py_compile home_assistant/viomi/native-preview/install_private_named_preview.py
+          python -m py_compile home_assistant/viomi/native-preview/saved_gallery_index.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_saved_gallery_card.py
+          python -m py_compile home_assistant/viomi/native-preview/install_saved_gallery.py
+          python -m py_compile home_assistant/viomi/native-preview/refresh_gallery_lovelace_resource.py
+          python -m py_compile home_assistant/viomi/native-preview/diagnose_unfinished.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_live_tracking_card.py
+          python -m py_compile home_assistant/viomi/native-preview/install_live_tracking.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_live_tracking_v2.py
+          python -m py_compile home_assistant/viomi/native-preview/install_live_tracking_v2.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_live_tracking_v3.py
+          python -m py_compile home_assistant/viomi/native-preview/install_live_tracking_v3.py
+          python -m py_compile home_assistant/viomi/native-preview/install_live_tracking_v4_owner.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_live_tracking_v5.py
+          python -m py_compile home_assistant/viomi/native-preview/visual-editor/register_visual_editor_resource.py
+          python -m py_compile home_assistant/viomi/native-preview/visual-editor/inspect_lovelace_viomi.py
+          python -m py_compile home_assistant/viomi/native-preview/visual-editor/plan_viomi_sidebar.py
+          python -m py_compile home_assistant/viomi/native-preview/install_live_tracking_v5_owner.py
+          python -m py_compile home_assistant/viomi/native-preview/audit_native_decoder_roundtrip.py
+          python -m py_compile home_assistant/viomi/native-preview/build_decoder_json_fix.py
+          python -m py_compile home_assistant/viomi/native-preview/install_decoder_json_fix.py
+          python -m py_compile home_assistant/viomi/native-preview/compare_current_saved_floor.py
+          python -m py_compile home_assistant/viomi/native-preview/audit_scheme_grid_consistency.py
+          python -m py_compile home_assistant/viomi/native-preview/audit_scheme_semantic_sections.py
+          python -m py_compile home_assistant/viomi/native-preview/observe_floor_identity.py
+          python -m py_compile home_assistant/viomi/native-preview/mqtt_floor_advisory.py
+          python -m py_compile home_assistant/viomi/native-preview/publish_archival_floor.py
+          python -m py_compile home_assistant/viomi/native-preview/patch_archival_advisory_card.py
+          python -m py_compile home_assistant/viomi/native-preview/install_archival_advisory_ui.py
+          python -m py_compile home_assistant/viomi/native-preview/rollback_archival_advisory_ui.py
+          python -m py_compile home_assistant/viomi/native-preview/install_standard_markdown_dashboard.py
+          python -m py_compile home_assistant/viomi/native-preview/upgrade_viomi_maps_dashboard.py
+          python -m py_compile home_assistant/viomi/native-preview/execute_maps_gallery_ha_v4.py
+          python -m py_compile home_assistant/viomi/native-preview/upgrade_viomi_layout_v3.py
+          python -m py_compile home_assistant/viomi/native-preview/audit_stored_checkpoint_timeline.py
+          python -m py_compile home_assistant/viomi/native-preview/audit_stored_checkpoint_timeline_v2.py
+          python -m py_compile home_assistant/viomi/native-preview/audit_stored_scheme_semantics.py
+          python home_assistant/viomi/native-preview/mqtt_floor_advisory.py
+          sh -n home_assistant/viomi/native-preview/manual-install-decoder-json-fix.sh
+          bash -n home_assistant/viomi/native-preview/run-viomi-map-gallery-v2.sh
+          bash -n home_assistant/viomi/native-preview/run-viomi-layout-v3.sh
+          bash -n home_assistant/viomi/native-preview/run-live-tracking-v4.sh
+          bash -n home_assistant/viomi/native-preview/run-stored-checkpoint-timeline.sh
+          bash -n home_assistant/viomi/native-preview/run-stored-checkpoint-timeline-v2.sh
+          bash -n home_assistant/viomi/native-preview/run-stored-scheme-semantics.sh
+      - name: Run isolated synthetic regression tests
+        run: |
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_room_diagnostics.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_customer_map_codec.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_unassigned_regions.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_label_room_review.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_manual_area_names.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_private_named_preview.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_saved_gallery.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_saved_gallery.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_refresh_gallery_lovelace_resource.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_diagnose_unfinished.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_card.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v2.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v2.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v3.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v4.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_live_tracking_v5.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v4_owner.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v5_owner.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_register_visual_editor_resource.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_inspect_lovelace_viomi.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_plan_viomi_sidebar.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_publish_parter_native_mask.py' -v
+          python -m py_compile home_assistant/viomi/native-preview/visual-editor/private_native_split_store.py
+          python -m unittest discover -s home_assistant/viomi/native-preview/visual-editor -p 'test_private_native_split_store.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_live_tracking_v4.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_live_tracking_v3.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_native_decoder_roundtrip.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_build_decoder_json_fix.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_decoder_json_fix.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_decoder_json_fix_operator_launcher.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_compare_current_saved_floor.py' -v
+          mkdir -p /tmp/viomi-normal-probe
+          curl -fsSL https://raw.githubusercontent.com/petec999/viomi-v8-local-map-manager/fad7bd5b955c67a0ed71da4d328d645c40ba8704/tools/native_capture.py -o /tmp/viomi-normal-probe/normal_probe_transport.py
+          echo '212a8b103ad2bf305b21d0e70475ff3182f91ec9d50093a1a0f45c883a9434b4  /tmp/viomi-normal-probe/normal_probe_transport.py' | sha256sum -c -
+          PYTHONPATH=/tmp/viomi-normal-probe python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_checkpoint_services.py' -v
+          PYTHONPATH=/tmp/viomi-normal-probe python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_floor_storage_compat.py' -v
+          PYTHONPATH=/tmp/viomi-normal-probe python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_trial_floor_storage_synthetic.py' -v
+          PYTHONPATH=/tmp/viomi-normal-probe:home_assistant/viomi/native-preview/native-editor python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_active_everest.py' -v
+          PYTHONPATH=/tmp/viomi-normal-probe:home_assistant/viomi/native-preview/native-editor python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_runtime_checkpoint_calls.py' -v
+          PYTHONPATH=/tmp/viomi-normal-probe:home_assistant/viomi/native-preview/native-editor python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_runtime_checkpoint_binding.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_fresh_native_baseline.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_scheme_grid_consistency.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_stored_checkpoint_timeline.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_stored_checkpoint_timeline_v2.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_stored_scheme_semantics.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_stored_scheme_semantics.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_stored_checkpoint_timeline_v2.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_stored_checkpoint_timeline.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_scheme_semantic_sections.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_floor_identity.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_mqtt_floor_advisory.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_publish_archival_floor.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_publish_archival_floor_exact.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_archive_refresh_local.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_archival_advisory_ui.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_standard_markdown_card.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_install_standard_markdown_dashboard.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_upgrade_viomi_maps_dashboard.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_execute_maps_gallery_ha_v4.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_upgrade_viomi_layout_v3.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_viomi_layout_v3.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_viomi_live_freshness_card.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_run_map_gallery_wrapper.py' -v
+      - name: Verify pinned public native MRPT scheme parser
+        run: |
+          curl --fail --silent --show-error --location --retry 2 --connect-timeout 12 \
+            https://raw.githubusercontent.com/petec999/viomi-v8-local-map-manager/fad7bd5b955c67a0ed71da4d328d645c40ba8704/tools/native_mrpt.py \
+            -o /tmp/viomi-native-mrpt-pinned.py
+          echo 'ffc26d41902164a9f82d713d990aa61273b67dc8bef82cad11bfb80bc02464b4  /tmp/viomi-native-mrpt-pinned.py' | sha256sum -c -
+          python /tmp/viomi-native-mrpt-pinned.py --self-test
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_map_catalogue.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_frame_registration.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_frame_reference.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_image_block.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_upload_probe.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_upload_inventory.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_audit_saved_3i_upload.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_segment_evidence.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_segment_correspondence.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_segment_raster.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_segment_topology.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_threeirobotix_cut_geometry.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_readiness.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_cross_frame.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_geometry_match.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_room_anchor_audit.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_region_overlap.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_dual_split_preview.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_3i_fragment_audit.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_intent.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_binding.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_probe_stock_room_rpc.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_trace_stock_room_dispatch.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_relative_room_xrefs.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_room_call_windows.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_room_parser_contract.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_room_value_flow.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_room_type_trace.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_room_parser_phases.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_room_rename_contract.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_room_rename_consumer.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_everest_case_trace.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_everest_dynamic_imports.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_everest_storage_calls.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_calls.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_squashfs.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_field_binding.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_dispatch.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_arm_checkpoint_io_imports.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_probe_stock_room_pic.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_split_rpc_preview.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_audit_saved_door_evidence.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_door_evidence.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_delta_guard.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_rename_guard.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_rename_preflight.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_room_name_preview.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_workspace_rename_intent.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_rename_transaction.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_rename_capture_comparison.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_rename_checkpoint_shadow.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_shadow.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_fs_trial.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_journal.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_executor.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_lifecycle.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_floor_transfer_release.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_finalize_verified_floor_transfer.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_full_clean_native_preflight.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/cloud-map-parser -p 'test_unknown_charger_angle.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/voice-language -p 'test_voice_language.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_floor_transfer_device_preflight.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_workspace_rename_service.py' -v
+          python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_ha_native_rename_adapter.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_audit_saved_room_binding.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_area_codec.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_audit_fresh_scheme_semantics.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview -p 'test_observe_floor_identity_exact.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_native_scheme_container.py' -v
+          VIOMI_NATIVE_MRPT_PATH=/tmp/viomi-native-mrpt-pinned.py python -m unittest discover -s home_assistant/viomi/native-preview/native-editor -p 'test_audit_saved_native_codec.py' -v
+      - name: Validate strictly inert archival floor advisory UI
+        run: |
+          node --check home_assistant/viomi/native-preview/archival-floor-advisory-ui.js
+          node --check home_assistant/viomi/native-preview/test_archival_floor_advisory.cjs
+          node home_assistant/viomi/native-preview/test_archival_floor_advisory.cjs
+          python -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_archival_advisory_card import suffix; pathlib.Path('/tmp/viomi-archival-advisory-suffix.js').write_bytes(suffix())"
+          node --check /tmp/viomi-archival-advisory-suffix.js
+          node home_assistant/viomi/native-preview/test_archival_floor_card_runtime.cjs /tmp/viomi-archival-advisory-suffix.js
+      - name: Validate private visual map editor
+        run: |
+          node --check home_assistant/viomi/native-preview/visual-editor/visual_editor_engine.js
+          node --check home_assistant/viomi/native-preview/visual-editor/visual_editor_ui.js
+          node --check home_assistant/viomi/native-preview/visual-editor/viomi_visual_editor.js
+          node home_assistant/viomi/native-preview/visual-editor/test_visual_editor.cjs
+          node --check home_assistant/viomi/native-preview/visual-editor/native_k_split.js
+          node home_assistant/viomi/native-preview/visual-editor/test_native_k_split.cjs
+          node home_assistant/viomi/native-preview/visual-editor/test_native_bundle.cjs
+          node home_assistant/viomi/native-preview/visual-editor/test_dual_split_viewer.cjs
+          python home_assistant/viomi/native-preview/native-editor/synthetic_native_workspace_fixture.py /tmp/viomi-workspace-synthetic.png /tmp/viomi-workspace-synthetic.json
+          node home_assistant/viomi/native-preview/visual-editor/test_native_workspace.cjs /tmp/viomi-workspace-synthetic.png /tmp/viomi-workspace-synthetic.json /tmp/viomi-rename-intent-synthetic.json
+          python -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview/native-editor'); import native_workspace_rename_intent as i; p=pathlib.Path('/tmp/viomi-workspace-synthetic.png').read_bytes(); v=i.parse_intent(pathlib.Path('/tmp/viomi-rename-intent-synthetic.json').read_bytes()); m=i.workspace_metadata(p,expected_sha=i.sha(p)); assert v['workspace_png_sha256']==i.sha(p) and all(v[k]==m[k] for k in ('archive_label','archive_sha256','source_fingerprints','pixels_sha256','room_count')); assert v['room_ordinal']==1 and v['update_exact_plan_name_mirrors'] is True and v['native_delta_verified'] is False; print('PASS: Python workspace and browser intent contract')"
+          node --check home_assistant/viomi/native-preview/visual-editor/native_plan_media.js
+          node home_assistant/viomi/native-preview/visual-editor/test_native_plan_media.cjs
+      - name: Validate saved-map gallery browser JavaScript
+        run: |
+          python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_saved_gallery_card import SUFFIX; pathlib.Path('/tmp/viomi-saved-gallery.js').write_text(SUFFIX,encoding='utf-8')"
+          node --check /tmp/viomi-saved-gallery.js
+          python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_card import SUFFIX; pathlib.Path('/tmp/viomi-live-cleaning.js').write_text(SUFFIX,encoding='utf-8')"
+          node --check /tmp/viomi-live-cleaning.js
+          python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_v2 import upgraded_suffix; pathlib.Path('/tmp/viomi-live-v2.js').write_text(upgraded_suffix(),encoding='utf-8')"
+          node --check /tmp/viomi-live-v2.js
+          node home_assistant/viomi/native-preview/test_live_tracking_v2.cjs /tmp/viomi-live-v2.js
+          python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_v3 import upgraded_suffix; pathlib.Path('/tmp/viomi-live-v3.js').write_text(upgraded_suffix(),encoding='utf-8')"
+          node --check /tmp/viomi-live-v3.js
+          node home_assistant/viomi/native-preview/test_live_tracking_v3.cjs /tmp/viomi-live-v3.js
+          python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_v4 import upgraded_suffix; pathlib.Path('/tmp/viomi-live-v4.js').write_text(upgraded_suffix(),encoding='utf-8')"
+          node --check /tmp/viomi-live-v4.js
+          node home_assistant/viomi/native-preview/test_live_tracking_v4.cjs /tmp/viomi-live-v4.js
+          python3 -c "import sys,pathlib; sys.path.insert(0,'home_assistant/viomi/native-preview'); from patch_live_tracking_v5 import upgraded_suffix; pathlib.Path('/tmp/viomi-live-v5.js').write_text(upgraded_suffix(),encoding='utf-8')"
+          node --check /tmp/viomi-live-v5.js
+          node home_assistant/viomi/native-preview/test_live_tracking_v5.cjs /tmp/viomi-live-v5.js
