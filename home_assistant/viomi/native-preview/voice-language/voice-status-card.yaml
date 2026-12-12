@@ -1,6 +1,6 @@
 type: markdown
 title: Język komunikatów Viomi
-content: >-
+content: |-
   {% set eid = 'sensor.viomi_v8_local_voice_language' %}
   {% set lang = states(eid) %}
   {% set names = {'pl':'Polski','en':'Angielski','zh':'Chiński','cn':'Chiński'} %}
