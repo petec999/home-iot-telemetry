@@ -82,14 +82,14 @@ template:
         unique_id: haierpi_unified_ha_counters_v01
         state: "{{ capture }}"
         attributes:
-          schema: 1
-          diagnostic_only: true
-          write_authorized: false
+          schema: "{{ 1 }}"
+          diagnostic_only: "{{ true }}"
+          write_authorized: "{{ false }}"
           status: raw_only
           window_start: "{{ start_iso }}"
           window_end: "{{ end_iso }}"
           aliases: "{{ counters_ids }}"
-          columns: ["start_epoch","end_epoch","change","state"]
+          columns: "{{ ['start_epoch','end_epoch','change','state'] }}"
           rows: >-
             {% set ns = namespace(out={}) %}
             {% for alias, entity in counters_ids.items() %}
@@ -105,14 +105,14 @@ template:
         unique_id: haierpi_unified_ha_measurements_v01
         state: "{{ capture }}"
         attributes:
-          schema: 1
-          diagnostic_only: true
-          write_authorized: false
+          schema: "{{ 1 }}"
+          diagnostic_only: "{{ true }}"
+          write_authorized: "{{ false }}"
           status: raw_only
           window_start: "{{ start_iso }}"
           window_end: "{{ end_iso }}"
           aliases: "{{ measurements_ids }}"
-          columns: ["start_epoch","end_epoch","mean","min","max"]
+          columns: "{{ ['start_epoch','end_epoch','mean','min','max'] }}"
           rows: >-
             {% set ns = namespace(out={}) %}
             {% for alias, entity in measurements_ids.items() %}
@@ -128,14 +128,14 @@ template:
         unique_id: haierpi_unified_ha_history_v01
         state: "{{ capture }}"
         attributes:
-          schema: 1
-          diagnostic_only: true
-          write_authorized: false
+          schema: "{{ 1 }}"
+          diagnostic_only: "{{ true }}"
+          write_authorized: "{{ false }}"
           status: raw_only
           window_start: "{{ start_iso }}"
           window_end: "{{ end_iso }}"
           aliases: "{{ history_ids }}"
-          columns: ["start_epoch","end_epoch","state"]
+          columns: "{{ ['start_epoch','end_epoch','state'] }}"
           rows: >-
             {% set ns = namespace(out={}) %}
             {% for alias, entity in history_ids.items() %}
@@ -151,16 +151,16 @@ template:
         unique_id: haierpi_unified_ha_collector_v01
         state: "{{ capture }}"
         attributes:
-          schema: 1
-          diagnostic_only: true
-          write_authorized: false
-          intervention_authorized: false
+          schema: "{{ 1 }}"
+          diagnostic_only: "{{ true }}"
+          write_authorized: "{{ false }}"
+          intervention_authorized: "{{ false }}"
           status: raw_only
           window_start: "{{ start_iso }}"
           window_end: "{{ end_iso }}"
-          expected_statistics_windows: 15
-          supervisor_coverage_confirmed: false
-          native_evidence_verified: false
+          expected_statistics_windows: "{{ 15 }}"
+          supervisor_coverage_confirmed: "{{ false }}"
+          native_evidence_verified: "{{ false }}"
           qualification: hold_pending_native_and_supervisor
           context: >-
             {% set ns = namespace(out={}) %}
