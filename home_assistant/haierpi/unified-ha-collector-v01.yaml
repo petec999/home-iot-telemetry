@@ -75,6 +75,17 @@ template:
           allow_truncation: false
         response_variable: history_result
       - variables:
+          room_event_start: "{{ as_datetime((end_s | int) - 25500).isoformat() }}"
+          room_event_result: {}
+      - action: recorder.get_history
+        data:
+          start_time: "{{ room_event_start }}"
+          end_time: "{{ end_iso }}"
+          entity_id: "{{ [context_ids.room] }}"
+          allow_truncation: false
+        response_variable: room_event_result
+        continue_on_error: true
+      - variables:
           capture: "{{ now().isoformat() }}"
     sensor:
       - name: "HaierPi Unified HA Counters"
@@ -170,6 +181,15 @@ template:
               {% set ns.out = dict(ns.out, **{alias: v}) %}
             {% endfor %}
             {{ ns.out }}
+          room_event_history: >-
+            {% set raw = room_event_result.get('history', {}).get(context_ids.room, []) if room_event_result is mapping and room_event_result.get('history') is mapping else [] %}
+            {% set ns = namespace(rows=[]) %}
+            {% if raw is sequence and raw is not string and 0 < raw | length <= 1000 %}
+              {% for x in raw %}
+                {% set ns.rows = ns.rows + [[as_timestamp(x.get('start'), none), as_timestamp(x.get('end'), none), x.get('state')]] %}
+              {% endfor %}
+            {% endif %}
+            {{ {'schema':1,'source':context_ids.room,'status':'raw_only' if ns.rows | length > 0 else 'unavailable','capture':capture,'window_start':(end_s | int)-25500,'window_end':end_s | int,'rows':ns.rows} }}
           native_archive_markers: >-
             {% set legacy = 'sensor.haierpi_unified_shadow_archive' %}
             {% set native = 'sensor.haierpi_unified_native_evidence' %}
