@@ -295,6 +295,7 @@ from adaptive.unified_comfort_shadow import evaluate_comfort
 from adaptive.thermal_demand_shadow import evaluate_model
 
 VERSION='0.7.2'
+REVISION='pv_optional_v1'
 PASSIVE={'diagnostic_only':True,'write_authorized':False,'intervention_authorized':False}
 CIDS={'liw':'sensor.zamel_liw_01_electricity_meter_value','integrator':'sensor.haier_bilans_prad_suma','gross':'sensor.haier_bilans_cieplo_brutto_suma','taken':'sensor.haier_bilans_cieplo_odebrane_suma','net':'sensor.haier_bilans_cieplo_netto_suma'}
 MIDS={'power_kw':'sensor.pompa_moc_chwilowa_liw_01','power_est_kw':'sensor.haier_bilans_moc_pradu','fact':'sensor.haierpi_compressor_fact','fset':'sensor.haierpi_compressor_fset','two':'sensor.haier_history_two','twi':'sensor.haier_history_twi','target':'sensor.haierpi_heating_curve_value','room':'sensor.temperature_and_humidity_sensor_5_temperatura','outdoor':'sensor.haierpi_outside_temperature','airwell_w':'sensor.zamel_lew_01_electricity_meter_power_active_phase_1','pv_w':'sensor.pv_produkcja_moc_chwilowa'}
@@ -330,12 +331,21 @@ def collection(c,now):
         out[kind]={}
         for k,r in a['rows'].items():
             need(isinstance(r,list) and len(r)<=1000,'collector_series_bound')
-            if kind!='history': need(len(r)==15,'collector_statistics_count')
+            optional_pv=kind=='measurements' and k=='pv_w'
+            if optional_pv: need(len(r)<=15,'collector_pv_count')
+            elif kind!='history': need(len(r)==15,'collector_statistics_count')
             parsed=[]
+            previous_start=None
             for i,z in enumerate(r):
                 need(isinstance(z,list) and len(z)==len(cols) and all(number(t) for t in z[:2]) and end-4500<=z[0]<z[1]<=end,'collector_row')
                 if kind!='history':
-                    need(z[0]==end-4500+300*i and z[1]==z[0]+300,'collector_grid')
+                    if optional_pv:
+                        # PV may stop reporting after sunset or during an outage.
+                        # Preserve the actual sparse series; do not infer zero.
+                        need((z[0]-(end-4500))%300==0 and z[1]==z[0]+300 and (previous_start is None or z[0]>previous_start),'collector_pv_grid')
+                        previous_start=z[0]
+                    else:
+                        need(z[0]==end-4500+300*i and z[1]==z[0]+300,'collector_grid')
                     need(all(v is None or number(v) for v in z[2:]),'collector_number')
                 else: need(isinstance(z[2],str),'collector_history_state')
                 parsed.append(dict(start=iso(z[0]),end=iso(z[1]),**dict(zip(cols[2:],z[2:]))))
@@ -400,11 +410,16 @@ def supervisor(bundle,proof,now):
 
 
 def evaluate(c,l,n,proof,now,*,archive_item=None):
-    out=dict(version=VERSION,**PASSIVE,status='hold',reason='input_unconfirmed',as_of=now,
+    out=dict(version=VERSION,revision=REVISION,**PASSIVE,status='hold',reason='input_unconfirmed',as_of=now,
              native_verified=False,collector_verified=False,supervisor_coverage_confirmed=False,
              active_co_windows=0,native_target_windows=0,strict_room_windows=0,energy_windows=None)
     try:
         bundle,data,ctx,cap=collection(c,now);out.update(collector_verified=True,collector_capture=cap,window_end=epoch(bundle['end']))
+        # Optional PV observations are audited but never used as a heat or
+        # solar-gain substitute. Count complete numeric source windows only.
+        pv=data['measurements']['pv_w']
+        pv_hour=[r for r in pv if epoch(r['start'])>=epoch(bundle['start'])]
+        out['optional_pv']=dict(expected_windows=12,reported_windows=len(pv_hour),numeric_windows=sum(all(number(r[k]) for k in ('mean','min','max')) for r in pv_hour),missing_windows=12-len(pv_hour),zero_imputed=False)
         native_data=native(l,n,now);nr=native_data['rows'];out.update(native_verified=True,native_capture_id=native_data['capture_id'],native_session=native_data['session_id'],native_rows=len(nr),native_confirmed_rows=sum(x['valid'] is True for x in nr))
         # Never construct a new supervisor anchor from Recorder availability.
         sup=supervisor(bundle,proof,now);out['supervisor_coverage_confirmed']=sup
@@ -413,7 +428,7 @@ def evaluate(c,l,n,proof,now,*,archive_item=None):
         except (TypeError,ValueError):rv=None
         for i in range(12):
             a=end-3600+300*i;b=a+300
-            ms={k:v[i+3] for k,v in data['measurements'].items()}; hs=data['history']
+            ms={k:v[i+3] for k,v in data['measurements'].items() if k!='pv_w'}; hs=data['history']
             nrows=native_span(nr,a,b)
             target=ms['target']['mean']; rset=nrows[0]['target'] if nrows else None
             readback=bool(nrows and number(target) and abs(target-rset)<=.100001 and all(number(ms['target'][k]) for k in ('min','max')) and ms['target']['min']<=target+1e-6 and target<=ms['target']['max']+1e-6 and 0<=ms['target']['max']-ms['target']['min']<=.100001)
@@ -622,7 +637,7 @@ def main():
         items=[];out=evaluate(c,l,n,proof,now,archive_item=items)
         out['supervisor_transport']=transport if out.get('supervisor_coverage_confirmed') is True else 'coverage_unconfirmed'
         out['thermal_hour_archive']=archive_hour(out,items[0] if items else None,c,l,n,proof,now)
-    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):out=dict(version=VERSION,**PASSIVE,status='hold',reason='input_decode_failed',as_of=now)
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):out=dict(version=VERSION,revision=REVISION,**PASSIVE,status='hold',reason='input_decode_failed',as_of=now)
     print(json.dumps(out,ensure_ascii=True,separators=(',',':'),allow_nan=False))
 
 
