@@ -294,7 +294,7 @@ from adaptive.recorder_collector import collect, restart_intervals
 from adaptive.unified_comfort_shadow import evaluate_comfort
 from adaptive.thermal_demand_shadow import evaluate_model
 
-VERSION='0.7.0'
+VERSION='0.7.1'
 PASSIVE={'diagnostic_only':True,'write_authorized':False,'intervention_authorized':False}
 CIDS={'liw':'sensor.zamel_liw_01_electricity_meter_value','integrator':'sensor.haier_bilans_prad_suma','gross':'sensor.haier_bilans_cieplo_brutto_suma','taken':'sensor.haier_bilans_cieplo_odebrane_suma','net':'sensor.haier_bilans_cieplo_netto_suma'}
 MIDS={'power_kw':'sensor.pompa_moc_chwilowa_liw_01','power_est_kw':'sensor.haier_bilans_moc_pradu','fact':'sensor.haierpi_compressor_fact','fset':'sensor.haierpi_compressor_fset','two':'sensor.haier_history_two','twi':'sensor.haier_history_twi','target':'sensor.haierpi_heating_curve_value','room':'sensor.temperature_and_humidity_sensor_5_temperatura','outdoor':'sensor.haierpi_outside_temperature','airwell_w':'sensor.zamel_lew_01_electricity_meter_power_active_phase_1','pv_w':'sensor.pv_produkcja_moc_chwilowa'}
@@ -416,9 +416,9 @@ def evaluate(c,l,n,proof,now):
             ms={k:v[i+3] for k,v in data['measurements'].items()}; hs=data['history']
             nrows=native_span(nr,a,b)
             target=ms['target']['mean']; rset=nrows[0]['target'] if nrows else None
-            readback=bool(nrows and number(target) and abs(target-rset)<=.100001 and all(number(ms['target'][k]) for k in ('min','max')) and ms['target']['max']-ms['target']['min']<=.100001)
+            readback=bool(nrows and number(target) and abs(target-rset)<=.100001 and all(number(ms['target'][k]) for k in ('min','max')) and ms['target']['min']<=target+1e-6 and target<=ms['target']['max']+1e-6 and 0<=ms['target']['max']-ms['target']['min']<=.100001)
             # Native phase/owner is independently checked, not inferred from Hz.
-            active=bool(nrows and spans(hs['co'],a,b)=={'on'} and spans(hs['pch'],a,b)=={'on'} and spans(hs['defrost'],a,b)=={'off'} and spans(hs['dhw'],a,b)=={'off'} and spans(hs['error'],a,b)=={'0'})
+            active=bool(nrows and spans(hs['co'],a,b)=={'on'} and spans(hs['pch'],a,b)=={'on'} and spans(hs['defrost'],a,b)=={'off'} and spans(hs['dhw'],a,b)=={'off'} and spans(hs['error'],a,b)=={'0'} and spans(hs['mode'],a,b)=={nrows[0]['preset']} and spans(hs['flimit'],a,b)=={'on' if nrows[0]['flimit'] else 'off'} and all(number(ms[k]['min']) and ms[k]['min']>=20 for k in ('fact','fset')))
             room_states=spans(hs['room'],a,b); room_cont=bool(sup and room_states and number(rv) and number(report) and end-4500<=report<=b and spans(hs['room'],report,b))
             room_ok=bool(room_cont and a<report<=b and number(ms['room']['mean']) and abs(rv-ms['room']['mean'])<=.100001)
             aux=bool(nrows and spans(hs['heater'],a,b)=={'off'} and spans(hs['airwell_mode'],a,b)=={'off'} and number(ms['airwell_w']['max']) and 0<=ms['airwell_w']['max']<=30)
