@@ -1,0 +1,96 @@
+# Unified v0.7.0: passive analysis of already collected HA and native data.
+# Existing collector, exporter, recorder settings, controls and services unchanged.
+# No credentials or external network access in the Python evaluator.
+shell_command:
+  haierpi_unified_analysis_v07: >-
+    python3 -I -B /config/packages/haierpi_unified_analysis_v07.py {{ collector_arg }} {{ legacy_arg }} {{ native_arg }} {{ supervisor_arg }}
+template:
+  - triggers:
+      - trigger: mqtt
+        topic: haierpi_unified/diagnostics/supervisor/v1
+    actions:
+      - variables:
+          proof: >-
+            {{ trigger.payload_json if trigger.payload | length <= 16000 and trigger.payload_json is defined and trigger.payload_json is mapping else {} }}
+    sensor:
+      - name: "HaierPi Unified Supervisor Evidence"
+        default_entity_id: sensor.haierpi_unified_supervisor_evidence
+        unique_id: haierpi_unified_supervisor_evidence_v07
+        state: "{{ proof.get('checked_at', 'invalid') }}"
+        attributes:
+          diagnostic_only: "{{ true }}"
+          write_authorized: "{{ false }}"
+          proof: "{{ proof }}"
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+        seconds: 55
+      - trigger: event
+        event_type: event_template_reloaded
+      - trigger: state
+        entity_id: sensor.haierpi_unified_supervisor_evidence
+    actions:
+      - variables:
+          collector_arg: >-
+            {%- set ns = namespace(data={}) -%}
+            {%- for k in ['counters','measurements','history','collector'] -%}
+              {%- set s = states['sensor.haierpi_unified_ha_' ~ k] -%}
+              {%- if s is not none -%}
+                {%- set ns.data = dict(ns.data, **{k: dict(state=s.state, attributes=dict(s.attributes))}) -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{ ns.data | to_json | base64_encode }}
+          legacy_arg: >-
+            {%- set s = states['sensor.haierpi_unified_shadow_archive'] -%}
+            {%- set ns = namespace(parts=[]) -%}
+            {%- for i in range(1,7) -%}
+              {%- set p = states['sensor.haierpi_unified_shadow_part_' ~ i] -%}
+              {%- if p is not none -%}
+                {%- set ns.parts = ns.parts + [dict(state=p.state,attributes=dict(p.attributes))] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{ (dict(summary=dict(state=s.state,attributes=dict(s.attributes)),parts=ns.parts) if s is not none else {}) | to_json | base64_encode }}
+          native_arg: >-
+            {%- set s = states['sensor.haierpi_unified_native_evidence'] -%}
+            {%- set ns = namespace(parts=[]) -%}
+            {%- for i in range(1,7) -%}
+              {%- set p = states['sensor.haierpi_unified_native_evidence_part_' ~ i] -%}
+              {%- if p is not none -%}
+                {%- set ns.parts = ns.parts + [dict(state=p.state,attributes=dict(p.attributes))] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{ (dict(summary=dict(state=s.state,attributes=dict(s.attributes)),parts=ns.parts) if s is not none else {}) | to_json | base64_encode }}
+          supervisor_arg: >-
+            {{ (state_attr('sensor.haierpi_unified_supervisor_evidence', 'proof') or {}) | to_json | base64_encode }}
+          analysis_response: {}
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ [collector_arg | length, legacy_arg | length, native_arg | length, supervisor_arg | length] | max <= 100000
+                     and (collector_arg | length + legacy_arg | length + native_arg | length + supervisor_arg | length) <= 220000 }}
+            sequence:
+              - action: shell_command.haierpi_unified_analysis_v07
+                data:
+                  collector_arg: "{{ collector_arg }}"
+                  legacy_arg: "{{ legacy_arg }}"
+                  native_arg: "{{ native_arg }}"
+                  supervisor_arg: "{{ supervisor_arg }}"
+                response_variable: analysis_response
+                continue_on_error: true
+      - variables:
+          report: >-
+            {%- set raw = analysis_response.get('stdout', '{}') | from_json({}) if analysis_response is mapping and analysis_response.get('returncode') == 0 else {} -%}
+            {{ raw if raw is mapping and raw.get('version') == '0.7.0' and raw.get('diagnostic_only') is sameas true and raw.get('write_authorized') is sameas false and raw.get('intervention_authorized') is sameas false else {'version':'0.7.0','diagnostic_only':true,'write_authorized':false,'intervention_authorized':false,'status':'hold','reason':'worker_unavailable_or_size_limit','as_of':as_timestamp(now())} }}
+    sensor:
+      - name: "HaierPi Unified Analysis"
+        default_entity_id: sensor.haierpi_unified_analysis
+        unique_id: haierpi_unified_analysis_v07
+        state: "{{ report.get('status', 'hold') }}"
+        attributes:
+          diagnostic_only: "{{ true }}"
+          write_authorized: "{{ false }}"
+          intervention_authorized: "{{ false }}"
+          reason: "{{ report.get('reason', 'unavailable') }}"
+          as_of: "{{ report.get('as_of') }}"
+          report: "{{ report }}"
