@@ -1,4 +1,4 @@
-# Unified v0.7.0: passive analysis of already collected HA and native data.
+# Unified v0.7.1: passive analysis of already collected HA and native data.
 # Existing collector, exporter, recorder settings, controls and services unchanged.
 # No credentials or external network access in the Python evaluator.
 shell_command:
@@ -29,6 +29,8 @@ template:
         event_type: event_template_reloaded
       - trigger: state
         entity_id: sensor.haierpi_unified_supervisor_evidence
+      - trigger: state
+        entity_id: sensor.haierpi_unified_native_evidence
     actions:
       - variables:
           collector_arg: >-
@@ -81,7 +83,7 @@ template:
       - variables:
           report: >-
             {%- set raw = analysis_response.get('stdout', '{}') | from_json({}) if analysis_response is mapping and analysis_response.get('returncode') == 0 else {} -%}
-            {{ raw if raw is mapping and raw.get('version') == '0.7.0' and raw.get('diagnostic_only') is sameas true and raw.get('write_authorized') is sameas false and raw.get('intervention_authorized') is sameas false else {'version':'0.7.0','diagnostic_only':true,'write_authorized':false,'intervention_authorized':false,'status':'hold','reason':'worker_unavailable_or_size_limit','as_of':as_timestamp(now())} }}
+            {{ raw if raw is mapping and raw.get('version') == '0.7.1' and raw.get('diagnostic_only') is sameas true and raw.get('write_authorized') is sameas false and raw.get('intervention_authorized') is sameas false else {'version':'0.7.1','diagnostic_only':true,'write_authorized':false,'intervention_authorized':false,'status':'hold','reason':'worker_unavailable_or_size_limit','as_of':as_timestamp(now())} }}
     sensor:
       - name: "HaierPi Unified Analysis"
         default_entity_id: sensor.haierpi_unified_analysis
