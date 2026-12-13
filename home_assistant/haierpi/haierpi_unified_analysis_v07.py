@@ -295,7 +295,7 @@ from adaptive.unified_comfort_shadow import evaluate_comfort
 from adaptive.thermal_demand_shadow import evaluate_model
 
 VERSION='0.7.2'
-REVISION='pv_optional_v1_supervisor_snapshot_v2'
+REVISION='pv_optional_v1_supervisor_snapshot_v2_room_event_v1'
 PASSIVE={'diagnostic_only':True,'write_authorized':False,'intervention_authorized':False}
 CIDS={'liw':'sensor.zamel_liw_01_electricity_meter_value','integrator':'sensor.haier_bilans_prad_suma','gross':'sensor.haier_bilans_cieplo_brutto_suma','taken':'sensor.haier_bilans_cieplo_odebrane_suma','net':'sensor.haier_bilans_cieplo_netto_suma'}
 MIDS={'power_kw':'sensor.pompa_moc_chwilowa_liw_01','power_est_kw':'sensor.haier_bilans_moc_pradu','fact':'sensor.haierpi_compressor_fact','fset':'sensor.haierpi_compressor_fset','two':'sensor.haier_history_two','twi':'sensor.haier_history_twi','target':'sensor.haierpi_heating_curve_value','room':'sensor.temperature_and_humidity_sensor_5_temperatura','outdoor':'sensor.haierpi_outside_temperature','airwell_w':'sensor.zamel_lew_01_electricity_meter_power_active_phase_1','pv_w':'sensor.pv_produkcja_moc_chwilowa'}
@@ -377,6 +377,85 @@ def spans(rows,a,b,allowed=None):
     return states_for(rows,datetime.fromtimestamp(a,timezone.utc),datetime.fromtimestamp(b,timezone.utc),allowed)
 
 
+"""Pure, provisional Recorder evidence, never strict physical room evidence."""
+ROOM_EVENT_LOOKBACK=25500  # 7 h 5 min: 6 h at earliest reporting window + predecessor
+
+
+def room_event_evidence(c,bundle,data,rows,ctx,proof,now):
+    """Use a genuine transition, not the clipped first Recorder segment.
+    Only the diagnostic comfort copy may use this evidence. No physical sensor
+    freshness, gains, training or actuator authorization is inferred.
+    """
+    report=dict(status='hold',reason='room_event_history_unavailable',expected_windows=12,
+                held_windows_2h=0,held_windows_6h=0,windows=[],
+                device_availability_confirmed=False,diagnostic_only=True,write_authorized=False)
+    copies=[dict(r) for r in rows]
+    try:
+        h=c['collector']['attributes'].get('room_event_history')
+        if not isinstance(h,dict):return copies,report
+        end=epoch(bundle['end']);begin=end-ROOM_EVENT_LOOKBACK
+        need(h.get('schema')==1 and h.get('source')==MIDS['room'] and h.get('status')=='raw_only' and h.get('capture')==c['collector']['state'] and h.get('window_start')==begin and h.get('window_end')==end,'room_event_contract')
+        raw=h['rows'];need(isinstance(raw,list) and 0<len(raw)<=1000,'room_event_rows')
+        parsed=[];prev=None;anchors=[]
+        def room_value(v):
+            try:
+                x=float(v);return x if number(x) and -10<x<45 else None
+            except (TypeError,ValueError):return None
+        for z in raw:
+            need(isinstance(z,list) and len(z)==3 and all(number(t) for t in z[:2]) and begin<=z[0]<z[1]<=end and isinstance(z[2],str),'room_event_row')
+            a,b,state=z;v=room_value(state)
+            if prev is not None:
+                need(a>=prev[1],'room_event_order')
+                if prev[1]==a and v is not None and prev[2] is not None and v!=prev[2]:
+                    anchors.append((a,v,'recorder_state_change'))
+            prev=(a,b,v)
+            parsed.append(dict(start=iso(a),end=iso(b),state=state))
+        # Cross-check the separate history response against the original one.
+        def clipped(rs,a,b):
+            return [(max(a,epoch(r['start'])),min(b,epoch(r['end'])),r['state']) for r in rs if epoch(r['start'])<b and epoch(r['end'])>a]
+        need(clipped(parsed,end-4500,end)==clipped(data['history']['room'],end-4500,end),'room_event_history_mismatch')
+        room=ctx['room'];t=room.get('last_reported');v=room_value(room.get('state'))
+        if number(t) and begin<t<end and v is not None and number(room.get('last_changed')) and room['last_changed']<=t:
+            anchors.append((t,v,'ha_last_reported'))
+        anchors.sort(key=lambda z:(z[0],z[2]=='ha_last_reported'))
+        # Require the verified Supervisor pages to cover each proposed anchor,
+        # including a conservative 5 min pre-anchor guard against restoration.
+        if not bundle.get('supervisor_pages'):
+            report['reason']='room_event_supervisor_missing';return copies,report
+        for i,r in enumerate(copies):
+            b=r['at'];a=b-300
+            options=[z for z in anchors if z[0]<b]
+            entry=dict(at=b,status='unconfirmed',reason='no_original_report')
+            if options:
+                stamp,value,basis=options[-1];age=b-stamp
+                entry.update(report_at=stamp,report_value=value,report_basis=basis,age_s=age)
+                if age>21600:entry['reason']='report_age_limit'
+                else:
+                    try:
+                        guard=stamp-300
+                        restarts=restart_intervals(bundle['supervisor_pages'],timestamp(iso(guard)),timestamp(iso(b)))
+                        need(not any(epoch(x['start'])<b and (x.get('end') is None or epoch(x['end'])>=guard) for x in restarts),'room_event_restart')
+                        states=spans(parsed,stamp,b)
+                        need(states and all(room_value(x)==value for x in states),'room_event_discontinuity')
+                        need(spans(parsed,a,b) is not None,'room_event_window_gap')
+                        need(number(r.get('room')) and abs(r['room']-value)<=.100001,'room_event_mean_mismatch')
+                        entry.update(status='held_recorder_only',reason='continuous_recorded_state')
+                        if not r.get('room_confirmed'):
+                            r.update(room_report_at=stamp,room_report_value=value,room_report_basis=basis,
+                                     room_available=True,room_source_continuous=True)
+                        # This is the diagnostic copy only. Never promote room_confirmed.
+                        report['held_windows_6h']+=1
+                        report['held_windows_2h']+=int(age<=7200)
+                    except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as e:
+                        reason=str(e);entry['reason']=reason if reason.startswith('room_event_') else 'room_event_lifecycle_unconfirmed'
+            report['windows'].append(entry)
+        report.update(status='ok',reason='diagnostic_held_state_only')
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError,IndexError) as e:
+        report.update(status='hold',reason=str(e) if str(e).startswith('room_event_') else 'room_event_invalid')
+        return [dict(r) for r in rows],report
+    return copies,report
+
+
 def native_span(rows,a,b):
     """Use a predecessor and a following sample, never extrapolate a frame."""
     left=[i for i,x in enumerate(rows) if x['at']<=a]
@@ -452,7 +531,9 @@ def evaluate(c,l,n,proof,now,*,archive_item=None):
         # The real upper curve bound is not present in the collector. No guessed
         # operational limit; evaluate only with the explicit conservative bound
         # of the pinned evaluator (45 C) for research, all intervention flags false.
-        comfort=evaluate_comfort(bundle,rows,now,45.)
+        comfort_rows,room_audit=room_event_evidence(c,bundle,data,rows,ctx,proof,now)
+        out['room_event_evidence']=room_audit
+        comfort=evaluate_comfort(bundle,comfort_rows,now,45.)
         comfort.pop('room_source_id',None);comfort.pop('outdoor_source_id',None)
         item=dict(bundle=bundle,rows=rows,scope_id=None,representative_room_confirmed=False,heat_scope_confirmed=False,storage_effect_screened=False,weather_conditions_screened=False)
         if archive_item is not None:archive_item.append(item)
