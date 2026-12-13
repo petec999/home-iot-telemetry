@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Unified live analysis v0.7.0. Reviewed pure modules packaged losslessly.
-# No network, configuration changes, filesystem writes, or device commands.
+# v0.7.2: local Supervisor GET and private bounded diagnostic archive only.
 import base64 as _b64, lzma as _lzma, json as _json, hashlib as _hash, sys as _sys, types as _types
 _sys.dont_write_bytecode=True
 _PAYLOAD=(
@@ -279,7 +279,7 @@ for _name in ('native_provenance', 'provenance_export', 'recorder_quality', 'rec
     _m=_types.ModuleType('adaptive.'+_name);_sys.modules[_m.__name__]=_m;setattr(_PACKAGE,_name,_m)
     exec(compile(_src,_m.__name__+'.py','exec'),_m.__dict__)
 """Passive Unified HA analysis adapter. Accepts only bounded JSON/Base64 inputs.
-No network, file writes, configuration reads, actuator or service APIs.
+Local read-only Supervisor journal access and private diagnostic archive. No actuators.
 The reviewed pure adaptive modules are loaded by the packaging preamble.
 """
 import base64
@@ -294,7 +294,7 @@ from adaptive.recorder_collector import collect, restart_intervals
 from adaptive.unified_comfort_shadow import evaluate_comfort
 from adaptive.thermal_demand_shadow import evaluate_model
 
-VERSION='0.7.1'
+VERSION='0.7.2'
 PASSIVE={'diagnostic_only':True,'write_authorized':False,'intervention_authorized':False}
 CIDS={'liw':'sensor.zamel_liw_01_electricity_meter_value','integrator':'sensor.haier_bilans_prad_suma','gross':'sensor.haier_bilans_cieplo_brutto_suma','taken':'sensor.haier_bilans_cieplo_odebrane_suma','net':'sensor.haier_bilans_cieplo_netto_suma'}
 MIDS={'power_kw':'sensor.pompa_moc_chwilowa_liw_01','power_est_kw':'sensor.haier_bilans_moc_pradu','fact':'sensor.haierpi_compressor_fact','fset':'sensor.haierpi_compressor_fset','two':'sensor.haier_history_two','twi':'sensor.haier_history_twi','target':'sensor.haierpi_heating_curve_value','room':'sensor.temperature_and_humidity_sensor_5_temperatura','outdoor':'sensor.haierpi_outside_temperature','airwell_w':'sensor.zamel_lew_01_electricity_meter_power_active_phase_1','pv_w':'sensor.pv_produkcja_moc_chwilowa'}
@@ -399,7 +399,7 @@ def supervisor(bundle,proof,now):
     except (ValueError,TypeError,KeyError,AttributeError,OverflowError):return False
 
 
-def evaluate(c,l,n,proof,now):
+def evaluate(c,l,n,proof,now,*,archive_item=None):
     out=dict(version=VERSION,**PASSIVE,status='hold',reason='input_unconfirmed',as_of=now,
              native_verified=False,collector_verified=False,supervisor_coverage_confirmed=False,
              active_co_windows=0,native_target_windows=0,strict_room_windows=0,energy_windows=None)
@@ -433,7 +433,9 @@ def evaluate(c,l,n,proof,now):
         # of the pinned evaluator (45 C) for research, all intervention flags false.
         comfort=evaluate_comfort(bundle,rows,now,45.)
         comfort.pop('room_source_id',None);comfort.pop('outdoor_source_id',None)
-        thermal=evaluate_model([dict(bundle=bundle,rows=rows,scope_id=None,representative_room_confirmed=False,heat_scope_confirmed=False,storage_effect_screened=False,weather_conditions_screened=False)],now)
+        item=dict(bundle=bundle,rows=rows,scope_id=None,representative_room_confirmed=False,heat_scope_confirmed=False,storage_effect_screened=False,weather_conditions_screened=False)
+        if archive_item is not None:archive_item.append(item)
+        thermal=evaluate_model([item],now)
         out.update(comfort_curve_shadow=comfort,thermal_demand_shadow=thermal,
                    comfort_coordination=dict(version='0.1',**PASSIVE,status='hold',reason='native_stop_and_gain_context_unconfirmed',candidate_curve_c=None,hypothetical_curve_c=None),
                    reason='independent_supervisor_evidence_missing' if not sup else 'joined_observation_only',status='hold',gains_screened=False,thermal_scope_confirmed=False,external_shadow_as_of=now)
@@ -445,10 +447,181 @@ def evaluate(c,l,n,proof,now):
     return out
 
 
+# Local observation/archival extension. No controls or remote writes.
+import hashlib
+import os
+import re
+import sqlite3
+import stat
+import shutil
+import zlib
+from pathlib import Path
+from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
+from adaptive.thermal_demand_shadow import block as thermal_block
+
+ARCHIVE = Path('/config/haierpi_unified_hours')
+CAP = 32 * 1024 * 1024
+HOURS = 672
+MAX_RAW = 512 * 1024
+LOG_LIMIT = 4 * 1024 * 1024
+LOG_URL = 'http://supervisor/host/logs/identifiers/hassio_supervisor'
+LOG_LINE = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)) \S+ hassio_supervisor(?:\[\d+\])?: (.*)$')
+CORE_TRANSITION = re.compile(r"\[supervisor\.homeassistant\.core\] Home Assistant Core state changed to APIState\(core_state='([^']+)'")
+RESTART_MARKER = '[supervisor.docker.manager] Restarting homeassistant'
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs): return None
+
+def canonical(x):
+    return json.dumps(x,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
+
+def parse_journal(raw):
+    need(isinstance(raw,bytes) and 0<len(raw)<=LOG_LIMIT and raw.endswith(b'\n'),'journal_body')
+    records=[]
+    for line in raw.decode('utf-8','strict').splitlines():
+        match=LOG_LINE.fullmatch(line)
+        if match:
+            t=epoch(match[1]);msg=match[2]
+            need(not records or t>=records[-1][0],'journal_clock_order')
+            records.append((t,msg,line))
+        else:
+            # Unformatted continuations must not hide a transition or another
+            # timestamped record (e.g. Docker fallback or unexpected identifier).
+            need(bool(records) and not re.match(r'^\d{4}-\d\d-\d\d',line) and not CORE_TRANSITION.search(line) and RESTART_MARKER not in line,'journal_format')
+    need(bool(records),'journal_empty')
+    return records
+
+def local_log_read(lines):
+    key=os.environ.get('SUPERVISOR_TOKEN','')
+    need(bool(key),'supervisor_api_unavailable')
+    # Fixed local Supervisor host and journal endpoint. No proxy or redirects.
+    op=build_opener(ProxyHandler({}),NoRedirect())
+    req=Request(LOG_URL+'?lines='+str(lines)+'&no_colors',headers={'Authorization':'Bearer '+key,'Accept':'text/x-log'},method='GET')
+    with op.open(req,timeout=7) as r:
+        need(r.status==200 and r.headers.get_content_type()=='text/plain' and bool(r.headers.get('X-First-Cursor')),'journal_transport_unconfirmed')
+        cursor=r.headers['X-First-Cursor'];raw=r.read(LOG_LIMIT+1)
+    return raw,cursor
+
+def local_proof(bundle,now,reader=local_log_read):
+    """Complete bounded journal suffix, actual RUNNING anchor, actual last record.
+    Verify its end against a second tail query to reject a truncated response.
+    Never extend coverage to the clock merely because the HTTP call succeeded.
+    """
+    raw,cursor=reader(4000);records=parse_journal(raw)
+    tail_raw,_=reader(16);tail=parse_journal(tail_raw)
+    need(bool(cursor) and records[-1][2] in {r[2] for r in tail},'journal_tail_unconfirmed')
+    # All available overlapping tail entries at/before first response end must
+    # occur in the first response in order. New records do not extend coverage.
+    suffix=[r[2] for r in tail if r[0]<=records[-1][0]]
+    first=[r[2] for r in records]
+    need(bool(suffix) and first[-len(suffix):]==suffix,'journal_tail_mismatch')
+    start,end=records[0][0],records[-1][0]
+    need(start<=epoch(bundle['start'])-600 and epoch(bundle['end'])<=end<=now+1,'journal_coverage')
+    events=[]
+    for t,msg,_ in records:
+        if CORE_TRANSITION.search(msg) or RESTART_MARKER in msg:
+            need(len(msg)<=1024,'journal_transition_length')
+            events.append(dict(time=iso(t),source='supervisor',message=msg))
+    need(len(events)<=256,'journal_transition_limit')
+    proof=dict(source='supervisor_complete_transition_projection_v1',complete=True,diagnostic_only=True,write_authorized=False,checked_at=iso(now),transport='local_supervisor_journal_verified_suffix_v1',records_scanned=len(records),cursor_sha256=hashlib.sha256(cursor.encode()).hexdigest(),pages=[dict(request=dict(source=['supervisor'],start_time=iso(start),end_time=iso(end)),response=dict(records=events,next_start_time=None))])
+    need(supervisor(bundle,proof,now),'journal_running_anchor_missing')
+    return proof
+
+def auto_proof(c,proof,now,reader=local_log_read):
+    # Existing verified MCP projection remains the independent fallback.
+    try:
+        bundle,_,_,_=collection(c,now)
+        if supervisor(bundle,proof,now): return proof,'external_projection'
+        return local_proof(bundle,now,reader),'local_journal'
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,UnicodeError):
+        return proof,'coverage_unconfirmed'
+
+def private_db(directory):
+    directory=Path(directory)
+    need(directory.parent.is_dir() and not directory.is_symlink(),'archive_path')
+    directory.mkdir(mode=0o700,exist_ok=True)
+    st=directory.stat();need(stat.S_ISDIR(st.st_mode) and not st.st_mode&0o077 and st.st_uid==os.geteuid(),'archive_directory_not_private')
+    path=directory/'hours.sqlite3'
+    for p in (path,path.with_name(path.name+'-journal'),path.with_name(path.name+'-wal'),path.with_name(path.name+'-shm')):
+        need(not p.is_symlink(),'archive_symlink')
+        if p.exists():
+            st=p.stat();need(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and not st.st_mode&0o077 and st.st_uid==os.geteuid(),'archive_file_not_private')
+    need(shutil.disk_usage(directory).free>=2*CAP,'archive_disk_reserve')
+    # A private directory and pre-created private regular file; no permissive
+    # file even if the caller's umask differs.
+    if not path.exists():
+        try: os.close(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600))
+        except FileExistsError: pass
+    db=sqlite3.connect(path,timeout=2)
+    try:
+        db.execute('PRAGMA journal_mode=DELETE');db.execute('PRAGMA synchronous=FULL')
+        size=db.execute('PRAGMA page_size').fetchone()[0]
+        need(db.execute('PRAGMA max_page_count='+str(CAP//size)).fetchone()[0]*size<=CAP,'archive_size_cap')
+        db.execute('CREATE TABLE IF NOT EXISTS hours (end INTEGER PRIMARY KEY, score TEXT NOT NULL, accepted INTEGER NOT NULL CHECK(accepted IN (0,1)), reason TEXT NOT NULL, sha TEXT NOT NULL, payload BLOB NOT NULL)')
+        return db
+    except BaseException:
+        db.close();raise
+
+def archive_hour(out,item,c,l,n,proof,now,directory=ARCHIVE):
+    """One independent hour ending at a UTC boundary. Preserve rejected evidence;
+    fit only on items revalidated by thermal_block. No overlapping training.
+    Keep the strongest whole capture, never combine fields from different ones.
+    """
+    report=dict(status='hold',reason='no_complete_hour_yet',stored_hours=0,accepted_hours=0,retention_days=28,write_authorized=False,diagnostic_only=True)
+    db=None
+    try:
+        db=private_db(directory)
+        with db:
+            db.execute('DELETE FROM hours WHERE end<? OR end>?',(int(now)-28*86400,int(now)))
+            end=out.get('window_end')
+            if item is not None and number(end) and end%3600==0 and 0<=now-end<=600 and out.get('collector_verified') is True and out.get('native_verified') is True:
+                need(epoch(item['bundle']['end'])==end and epoch(item['bundle']['start'])==end-3600,'archive_hour_boundary')
+                accepted=False
+                reason='thermal_evidence_unqualified'
+                try:
+                    thermal_block(item);accepted=True;reason='qualified'
+                except (ValueError,TypeError,KeyError,AttributeError,OverflowError,IndexError) as e:
+                    reason=str(e)[:160]
+                payload=dict(item=item,collector=c,legacy=l,native=n,supervisor=proof,capture=out.get('collector_capture'),native_capture=out.get('native_capture_id'),accepted=accepted,reason=reason)
+                raw=canonical(payload);need(len(raw)<=MAX_RAW,'archive_payload_limit')
+                packed=zlib.compress(raw,6);digest=hashlib.sha256(raw).hexdigest()
+                score=(int(accepted),int(out.get('supervisor_coverage_confirmed') is True),int(out.get('energy_windows') or 0),int(out.get('active_co_windows') or 0),int(out.get('native_target_windows') or 0),int(out.get('strict_room_windows') or 0))
+                prior=db.execute('SELECT score,accepted FROM hours WHERE end=?',(int(end),)).fetchone()
+                if prior is None or score>tuple(json.loads(prior[0])):
+                    db.execute('INSERT INTO hours VALUES(?,?,?,?,?,?) ON CONFLICT(end) DO UPDATE SET score=excluded.score,accepted=excluded.accepted,reason=excluded.reason,sha=excluded.sha,payload=excluded.payload',(int(end),json.dumps(score),int(accepted),reason,digest,packed))
+                report.update(last_candidate_end=end,last_candidate_accepted=accepted,last_candidate_reason=reason)
+            db.execute('DELETE FROM hours WHERE end IN (SELECT end FROM hours ORDER BY end DESC LIMIT -1 OFFSET ?)',(HOURS,))
+        total,accepted=db.execute('SELECT count(*),coalesce(sum(accepted),0) FROM hours').fetchone()
+        report.update(status='ok',reason='archive_ready',stored_hours=total,accepted_hours=accepted,bytes=db.execute('PRAGMA page_count').fetchone()[0]*db.execute('PRAGMA page_size').fetchone()[0])
+        items=[]
+        for end,digest,payload in db.execute('SELECT end,sha,payload FROM hours WHERE accepted=1 ORDER BY end'):
+            dec=zlib.decompressobj();raw=dec.decompress(payload,MAX_RAW+1)
+            need(len(raw)<=MAX_RAW and dec.eof and not dec.unused_data and not dec.unconsumed_tail and hashlib.sha256(raw).hexdigest()==digest,'archive_integrity')
+            value=json.loads(raw);need(value['accepted'] is True and epoch(value['item']['bundle']['end'])==end,'archive_contract')
+            thermal_block(value['item']);items.append(value['item'])
+        if items:
+            model=evaluate_model(items,now)
+            # Archived model may be fitted, but a live scenario cannot be
+            # asserted unless matched to current qualified comfort evidence.
+            if not (out.get('strict_room_windows')==12 and out.get('active_co_windows')==12 and model.get('window_end')==out.get('window_end') and item is not None and items[-1]==item):
+                model.update(predictions=[],holding_heat_kw=None);model.pop('scenario',None)
+            out['thermal_demand_shadow']=model
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,sqlite3.Error,zlib.error) as e:
+        report.update(status='hold',reason='archive_'+type(e).__name__)
+    finally:
+        if db is not None:db.close()
+    return report
+
+
 def main():
     now=time.time()
     try:
-        need(len(sys.argv)==5,'argument_count');out=evaluate(*(decode(x) for x in sys.argv[1:]),now)
+        need(len(sys.argv)==5,'argument_count')
+        c,l,n,proof=(decode(x) for x in sys.argv[1:])
+        proof,transport=auto_proof(c,proof,now)
+        items=[];out=evaluate(c,l,n,proof,now,archive_item=items)
+        out['supervisor_transport']=transport if out.get('supervisor_coverage_confirmed') is True else 'coverage_unconfirmed'
+        out['thermal_hour_archive']=archive_hour(out,items[0] if items else None,c,l,n,proof,now)
     except (ValueError,TypeError,KeyError,AttributeError,OverflowError):out=dict(version=VERSION,**PASSIVE,status='hold',reason='input_decode_failed',as_of=now)
     print(json.dumps(out,ensure_ascii=True,separators=(',',':'),allow_nan=False))
 
