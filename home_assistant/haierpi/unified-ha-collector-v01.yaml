@@ -1,0 +1,178 @@
+# Unified HA collector v0.1. Raw evidence only. No device controls.
+# Three bounded snapshots share a capture ID and exact UTC boundaries.
+# Restored values and native archive markers are not proof of continuity.
+# Keep old Recorder/Unified gates; a consumer must verify all source evidence.
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+        seconds: 50
+      - trigger: event
+        event_type: event_template_reloaded
+    actions:
+      - variables:
+          end_s: "{{ ((as_timestamp(now()) // 300) * 300) | int }}"
+      - variables:
+          start_iso: "{{ as_datetime((end_s | int) - 4500).isoformat() }}"
+          end_iso: "{{ as_datetime(end_s | int).isoformat() }}"
+          counters_ids:
+            liw: sensor.zamel_liw_01_electricity_meter_value
+            integrator: sensor.haier_bilans_prad_suma
+            gross: sensor.haier_bilans_cieplo_brutto_suma
+            taken: sensor.haier_bilans_cieplo_odebrane_suma
+            net: sensor.haier_bilans_cieplo_netto_suma
+          measurements_ids:
+            power_kw: sensor.pompa_moc_chwilowa_liw_01
+            power_est_kw: sensor.haier_bilans_moc_pradu
+            fact: sensor.haierpi_compressor_fact
+            fset: sensor.haierpi_compressor_fset
+            two: sensor.haier_history_two
+            twi: sensor.haier_history_twi
+            target: sensor.haierpi_heating_curve_value
+            room: sensor.temperature_and_humidity_sensor_5_temperatura
+            outdoor: sensor.haierpi_outside_temperature
+            airwell_w: sensor.zamel_lew_01_electricity_meter_power_active_phase_1
+            pv_w: sensor.pv_produkcja_moc_chwilowa
+          history_ids:
+            mode: select.haierpi_preset
+            flimit: binary_sensor.haierpi_flimiton
+            defrost: binary_sensor.haierpi_defrost
+            dhw: binary_sensor.haierpi_dhw_heating_active
+            heater: binary_sensor.haierpi_heater
+            airwell_mode: climate.typ_split_ac
+            room: sensor.temperature_and_humidity_sensor_5_temperatura
+            co: binary_sensor.haierpi_ch_heating_active
+            pch: switch.haierpi_pch_control
+            error: sensor.haierpi_active_error
+          context_ids:
+            room: sensor.temperature_and_humidity_sensor_5_temperatura
+            outdoor: sensor.haierpi_outside_temperature
+            airwell: climate.typ_split_ac
+            airwell_w: sensor.zamel_lew_01_electricity_meter_power_active_phase_1
+            pv_w: sensor.pv_produkcja_moc_chwilowa
+            weather: weather.forecast_dom
+      - action: recorder.get_statistics
+        data:
+          start_time: "{{ start_iso }}"
+          end_time: "{{ end_iso }}"
+          statistic_ids: "{{ counters_ids.values() | list }}"
+          period: 5minute
+          types: [change, state]
+        response_variable: counter_result
+      - action: recorder.get_statistics
+        data:
+          start_time: "{{ start_iso }}"
+          end_time: "{{ end_iso }}"
+          statistic_ids: "{{ measurements_ids.values() | list }}"
+          period: 5minute
+          types: [mean, min, max]
+        response_variable: measurement_result
+      - action: recorder.get_history
+        data:
+          start_time: "{{ start_iso }}"
+          end_time: "{{ end_iso }}"
+          entity_id: "{{ history_ids.values() | list }}"
+          allow_truncation: false
+        response_variable: history_result
+      - variables:
+          capture: "{{ now().isoformat() }}"
+    sensor:
+      - name: "HaierPi Unified HA Counters"
+        default_entity_id: sensor.haierpi_unified_ha_counters
+        unique_id: haierpi_unified_ha_counters_v01
+        state: "{{ capture }}"
+        attributes:
+          schema: 1
+          diagnostic_only: true
+          write_authorized: false
+          status: raw_only
+          window_start: "{{ start_iso }}"
+          window_end: "{{ end_iso }}"
+          aliases: "{{ counters_ids }}"
+          columns: ["start_epoch","end_epoch","change","state"]
+          rows: >-
+            {% set ns = namespace(out={}) %}
+            {% for alias, entity in counters_ids.items() %}
+              {% set v = namespace(rows=[]) %}
+              {% for x in counter_result.get('statistics', {}).get(entity, []) %}
+                {% set v.rows = v.rows + [[as_timestamp(x.get('start'), none), as_timestamp(x.get('end'), none), x.get('change'), x.get('state')]] %}
+              {% endfor %}
+              {% set ns.out = dict(ns.out, **{alias: v.rows}) %}
+            {% endfor %}
+            {{ ns.out }}
+      - name: "HaierPi Unified HA Measurements"
+        default_entity_id: sensor.haierpi_unified_ha_measurements
+        unique_id: haierpi_unified_ha_measurements_v01
+        state: "{{ capture }}"
+        attributes:
+          schema: 1
+          diagnostic_only: true
+          write_authorized: false
+          status: raw_only
+          window_start: "{{ start_iso }}"
+          window_end: "{{ end_iso }}"
+          aliases: "{{ measurements_ids }}"
+          columns: ["start_epoch","end_epoch","mean","min","max"]
+          rows: >-
+            {% set ns = namespace(out={}) %}
+            {% for alias, entity in measurements_ids.items() %}
+              {% set v = namespace(rows=[]) %}
+              {% for x in measurement_result.get('statistics', {}).get(entity, []) %}
+                {% set v.rows = v.rows + [[as_timestamp(x.get('start'), none), as_timestamp(x.get('end'), none), x.get('mean'), x.get('min'), x.get('max')]] %}
+              {% endfor %}
+              {% set ns.out = dict(ns.out, **{alias: v.rows}) %}
+            {% endfor %}
+            {{ ns.out }}
+      - name: "HaierPi Unified HA History"
+        default_entity_id: sensor.haierpi_unified_ha_history
+        unique_id: haierpi_unified_ha_history_v01
+        state: "{{ capture }}"
+        attributes:
+          schema: 1
+          diagnostic_only: true
+          write_authorized: false
+          status: raw_only
+          window_start: "{{ start_iso }}"
+          window_end: "{{ end_iso }}"
+          aliases: "{{ history_ids }}"
+          columns: ["start_epoch","end_epoch","state"]
+          rows: >-
+            {% set ns = namespace(out={}) %}
+            {% for alias, entity in history_ids.items() %}
+              {% set v = namespace(rows=[]) %}
+              {% for x in history_result.get('history', {}).get(entity, []) %}
+                {% set v.rows = v.rows + [[as_timestamp(x.get('start'), none), as_timestamp(x.get('end'), none), x.get('state')]] %}
+              {% endfor %}
+              {% set ns.out = dict(ns.out, **{alias: v.rows}) %}
+            {% endfor %}
+            {{ ns.out }}
+      - name: "HaierPi Unified HA Collector"
+        default_entity_id: sensor.haierpi_unified_ha_collector
+        unique_id: haierpi_unified_ha_collector_v01
+        state: "{{ capture }}"
+        attributes:
+          schema: 1
+          diagnostic_only: true
+          write_authorized: false
+          intervention_authorized: false
+          status: raw_only
+          window_start: "{{ start_iso }}"
+          window_end: "{{ end_iso }}"
+          expected_statistics_windows: 15
+          supervisor_coverage_confirmed: false
+          native_evidence_verified: false
+          qualification: hold_pending_native_and_supervisor
+          context: >-
+            {% set ns = namespace(out={}) %}
+            {% for alias, entity in context_ids.items() %}
+              {% set s = states[entity] %}
+              {% set v = {'entity_id': entity, 'state': s.state, 'last_reported': as_timestamp(s.last_reported, none), 'last_changed': as_timestamp(s.last_changed, none), 'last_updated': as_timestamp(s.last_updated, none), 'unit': s.attributes.get('unit_of_measurement')} if s is not none else {'entity_id': entity, 'state': 'unavailable', 'last_reported': none} %}
+              {% set ns.out = dict(ns.out, **{alias: v}) %}
+            {% endfor %}
+            {{ ns.out }}
+          native_archive_markers: >-
+            {% set legacy = 'sensor.haierpi_unified_shadow_archive' %}
+            {% set native = 'sensor.haierpi_unified_native_evidence' %}
+            {{ {'legacy_status': states(legacy), 'legacy_capture': state_attr(legacy, 'capture_id'), 'legacy_captured_at': state_attr(legacy, 'captured_at'), 'native_status': states(native), 'native_capture': state_attr(native, 'capture_id'), 'native_captured_at': state_attr(native, 'captured_at'), 'native_session': state_attr(native, 'session_id')} }}
+          weather_context: >-
+            {{ {'source': 'weather.forecast_dom', 'wind_kmh': state_attr('weather.forecast_dom', 'wind_speed'), 'wind_bearing': state_attr('weather.forecast_dom', 'wind_bearing'), 'cloud_coverage': state_attr('weather.forecast_dom', 'cloud_coverage'), 'temperature_c': state_attr('weather.forecast_dom', 'temperature'), 'modelled_weather': true} }}
