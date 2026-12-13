@@ -295,7 +295,7 @@ from adaptive.unified_comfort_shadow import evaluate_comfort
 from adaptive.thermal_demand_shadow import evaluate_model
 
 VERSION='0.7.2'
-REVISION='pv_optional_v1'
+REVISION='pv_optional_v1_supervisor_snapshot_v2'
 PASSIVE={'diagnostic_only':True,'write_authorized':False,'intervention_authorized':False}
 CIDS={'liw':'sensor.zamel_liw_01_electricity_meter_value','integrator':'sensor.haier_bilans_prad_suma','gross':'sensor.haier_bilans_cieplo_brutto_suma','taken':'sensor.haier_bilans_cieplo_odebrane_suma','net':'sensor.haier_bilans_cieplo_netto_suma'}
 MIDS={'power_kw':'sensor.pompa_moc_chwilowa_liw_01','power_est_kw':'sensor.haier_bilans_moc_pradu','fact':'sensor.haierpi_compressor_fact','fset':'sensor.haierpi_compressor_fset','two':'sensor.haier_history_two','twi':'sensor.haier_history_twi','target':'sensor.haierpi_heating_curve_value','room':'sensor.temperature_and_humidity_sensor_5_temperatura','outdoor':'sensor.haierpi_outside_temperature','airwell_w':'sensor.zamel_lew_01_electricity_meter_power_active_phase_1','pv_w':'sensor.pv_produkcja_moc_chwilowa'}
@@ -401,6 +401,12 @@ def supervisor(bundle,proof,now):
     try:
         need(0<=now-epoch(proof['checked_at'])<=7200,'supervisor_proof_stale')
         pages=proof['pages'];need(isinstance(pages,list) and 0<len(pages)<=64,'supervisor_pages')
+        if proof.get('transport')=='local_supervisor_journal_snapshot_v2':
+            obs=proof['observation']; checked=epoch(proof['checked_at']); begin=epoch(obs['query_started_at']); finish=epoch(obs['query_finished_at']); last=epoch(obs['last_record_at']); covered=epoch(obs['observed_through'])
+            need(len(pages)==1 and obs.get('queries')==3 and obs.get('ingestion_guard_s')==30 and obs.get('max_quiet_gap_s')==1200 and obs.get('transport') in ('unix_socket','legacy_tcp'),'supervisor_snapshot_contract')
+            count=obs['records_scanned'];need(type(count) is int and 1<=count<=4000 and obs['tail_records']==min(16,count) and obs['last_records']==min(2,count),'supervisor_snapshot_counts')
+            need(0<=begin-checked<=15 and 0<=finish-begin<=27 and last<=finish+1 and covered==min(checked,max(last,min(checked,begin-30))) and covered-last<=1200 and epoch(pages[0]['request']['end_time'])==covered,'supervisor_snapshot_horizon')
+            need(all(isinstance(obs.get(k),str) and len(obs[k])==64 and all(ch in '0123456789abcdef' for ch in obs[k]) for k in ('cursor_sha256','tail_cursor_sha256','last_cursor_sha256')),'supervisor_snapshot_cursors')
         warm=timestamp(bundle['start']); from datetime import timedelta
         warm-=timedelta(minutes=10)
         restart_intervals(pages,warm,timestamp(bundle['end']))
@@ -464,8 +470,10 @@ def evaluate(c,l,n,proof,now,*,archive_item=None):
 
 # Local observation/archival extension. No controls or remote writes.
 import hashlib
+import http.client
 import os
 import re
+import socket
 import sqlite3
 import stat
 import shutil
@@ -506,50 +514,116 @@ def parse_journal(raw):
     need(bool(records),'journal_empty')
     return records
 
-def local_log_read(lines):
-    key=os.environ.get('SUPERVISOR_TOKEN','')
-    need(bool(key),'supervisor_api_unavailable')
-    # Fixed local Supervisor host and journal endpoint. No proxy or redirects.
-    op=build_opener(ProxyHandler({}),NoRedirect())
-    req=Request(LOG_URL+'?lines='+str(lines)+'&no_colors',headers={'Authorization':'Bearer '+key,'Accept':'text/x-log'},method='GET')
-    with op.open(req,timeout=7) as r:
-        need(r.status==200 and r.headers.get_content_type()=='text/plain' and bool(r.headers.get('X-First-Cursor')),'journal_transport_unconfirmed')
-        cursor=r.headers['X-First-Cursor'];raw=r.read(LOG_LIMIT+1)
+class SupervisorUnixConnection(http.client.HTTPConnection):
+    """Use the official Core-to-Supervisor socket, not a TCP bearer token."""
+    def __init__(self,path):
+        super().__init__('supervisor',timeout=7)
+        self.path=path
+
+    def connect(self):
+        sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+        try:
+            sock.settimeout(self.timeout)
+            sock.connect(self.path)
+        except BaseException:
+            sock.close()
+            raise
+        self.sock=sock
+
+
+def journal_response(r):
+    cursor=r.headers.get('X-First-Cursor','')
+    need(r.status==200 and r.headers.get_content_type()=='text/plain' and isinstance(cursor,str) and 0<len(cursor)<=2048,'journal_transport_unconfirmed')
+    raw=r.read(LOG_LIMIT+1)
+    need(0<len(raw)<=LOG_LIMIT,'journal_size')
     return raw,cursor
 
-def local_proof(bundle,now,reader=local_log_read):
-    """Complete bounded journal suffix, actual RUNNING anchor, actual last record.
-    Verify its end against a second tail query to reject a truncated response.
-    Never extend coverage to the clock merely because the HTTP call succeeded.
+
+def local_log_read(lines):
+    need(type(lines) is int and lines in (4000,16,2),'journal_lines')
+    path='/host/logs/identifiers/hassio_supervisor?lines='+str(lines)+'&no_colors'
+    unix=os.environ.get('SUPERVISOR_SOCKET')
+    if unix:
+        # The path is provided by Supervisor itself to the Core container.
+        # No discovery of other sockets, authentication bypass, or TCP fallback
+        # if the configured socket is present but fails.
+        need(os.path.isabs(unix) and len(os.fsencode(unix))<=107 and stat.S_ISSOCK(os.stat(unix).st_mode),'supervisor_socket_unavailable')
+        conn=SupervisorUnixConnection(unix)
+        try:
+            conn.request('GET',path,headers={'Accept':'text/x-log','Connection':'close'})
+            with conn.getresponse() as r: raw,cursor=journal_response(r)
+            return raw,cursor,'unix_socket'
+        finally: conn.close()
+    # Compatibility only for older Core environments without the socket.
+    key=os.environ.get('SUPERVISOR_TOKEN','')
+    need(bool(key),'supervisor_api_unavailable')
+    op=build_opener(ProxyHandler({}),NoRedirect())
+    req=Request('http://supervisor'+path,headers={'Authorization':'Bearer '+key,'Accept':'text/x-log'},method='GET')
+    with op.open(req,timeout=7) as r: raw,cursor=journal_response(r)
+    return raw,cursor,'legacy_tcp'
+
+
+def local_proof(bundle,now,reader=local_log_read,*,clock=time.time,monotonic=time.monotonic):
+    """Verified journal snapshot, not an invented log heartbeat.
+
+    Supervisor 2026.12.2's host journal endpoint returns the latest N records
+    via a negative-offset range. Read the bounded unfiltered suffix and verify
+    its complete tail against independent 16- and 2-record queries. A changing
+    or truncated tail is not usable. The query horizon is distinct from the
+    last actual record: reserve 30 seconds for journal ingestion, and never
+    claim coverage beyond the worker's real start time. Every lifecycle event
+    is projected from the real records. The original RUNNING-anchor and restart
+    interval validator still decides whether the hour is usable.
     """
-    raw,cursor=reader(4000);records=parse_journal(raw)
-    tail_raw,_=reader(16);tail=parse_journal(tail_raw)
-    need(bool(cursor) and records[-1][2] in {r[2] for r in tail},'journal_tail_unconfirmed')
-    # All available overlapping tail entries at/before first response end must
-    # occur in the first response in order. New records do not extend coverage.
-    suffix=[r[2] for r in tail if r[0]<=records[-1][0]]
-    first=[r[2] for r in records]
-    need(bool(suffix) and first[-len(suffix):]==suffix,'journal_tail_mismatch')
-    start,end=records[0][0],records[-1][0]
-    need(start<=epoch(bundle['start'])-600 and epoch(bundle['end'])<=end<=now+1,'journal_coverage')
+    begin=clock();mono=monotonic()
+    need(number(now) and number(begin) and 0<=begin-now<=15,'journal_query_clock')
+    raw,cursor,transport=reader(4000);records=parse_journal(raw)
+    tail_raw,tail_cursor,tail_transport=reader(16);tail=parse_journal(tail_raw)
+    last_raw,last_cursor,last_transport=reader(2);last=parse_journal(last_raw)
+    finish=clock();elapsed=monotonic()-mono
+    need(number(finish) and 0<=elapsed<=25 and 0<=finish-begin<=27 and abs((finish-begin)-elapsed)<=2,'journal_query_clock')
+    need(transport in ('unix_socket','legacy_tcp') and transport==tail_transport==last_transport,'journal_transport_changed')
+    need(all(isinstance(x,str) and 0<len(x)<=2048 for x in (cursor,tail_cursor,last_cursor)),'journal_cursor')
+    need(1<=len(records)<=4000 and len(tail)==min(16,len(records)) and len(last)==min(2,len(records)),'journal_tail_count')
+    need(records[-len(tail):]==tail and tail[-len(last):]==last,'journal_tail_mismatch')
+    # Identical starting records must have identical real journal cursors.
+    if len(records)==len(tail): need(cursor==tail_cursor,'journal_cursor_mismatch')
+    if len(tail)==len(last): need(tail_cursor==last_cursor,'journal_cursor_mismatch')
+    start,last_at=records[0][0],records[-1][0]
+    need(last_at<=finish+1,'journal_future_record')
+    # Two independent recent-tail confirmations establish the query's observed
+    # horizon even when the journal has no new messages. Use the actual last
+    # timestamp if it provides later evidence, not a synthetic event.
+    observed_through=min(now,begin-30)
+    end=min(now,max(last_at,observed_through))
+    need(end-last_at<=1200,'journal_quiet_gap_limit')
+    need(start<=epoch(bundle['start'])-600 and epoch(bundle['end'])<=end,'journal_coverage')
     events=[]
     for t,msg,_ in records:
-        if CORE_TRANSITION.search(msg) or RESTART_MARKER in msg:
+        if t<=end and (CORE_TRANSITION.search(msg) or RESTART_MARKER in msg):
             need(len(msg)<=1024,'journal_transition_length')
             events.append(dict(time=iso(t),source='supervisor',message=msg))
     need(len(events)<=256,'journal_transition_limit')
-    proof=dict(source='supervisor_complete_transition_projection_v1',complete=True,diagnostic_only=True,write_authorized=False,checked_at=iso(now),transport='local_supervisor_journal_verified_suffix_v1',records_scanned=len(records),cursor_sha256=hashlib.sha256(cursor.encode()).hexdigest(),pages=[dict(request=dict(source=['supervisor'],start_time=iso(start),end_time=iso(end)),response=dict(records=events,next_start_time=None))])
+    observation=dict(query_started_at=iso(begin),query_finished_at=iso(finish),last_record_at=iso(last_at),observed_through=iso(end),ingestion_guard_s=30,max_quiet_gap_s=1200,records_scanned=len(records),tail_records=len(tail),last_records=len(last),queries=3,transport=transport,cursor_sha256=hashlib.sha256(cursor.encode()).hexdigest(),tail_cursor_sha256=hashlib.sha256(tail_cursor.encode()).hexdigest(),last_cursor_sha256=hashlib.sha256(last_cursor.encode()).hexdigest())
+    proof=dict(source='supervisor_complete_transition_projection_v1',complete=True,diagnostic_only=True,write_authorized=False,checked_at=iso(now),transport='local_supervisor_journal_snapshot_v2',observation=observation,pages=[dict(request=dict(source=['supervisor'],start_time=iso(start),end_time=iso(end)),response=dict(records=events,next_start_time=None))])
     need(supervisor(bundle,proof,now),'journal_running_anchor_missing')
     return proof
+
 
 def auto_proof(c,proof,now,reader=local_log_read):
     # Existing verified MCP projection remains the independent fallback.
     try:
         bundle,_,_,_=collection(c,now)
-        if supervisor(bundle,proof,now): return proof,'external_projection'
-        return local_proof(bundle,now,reader),'local_journal'
-    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,UnicodeError):
-        return proof,'coverage_unconfirmed'
+        if supervisor(bundle,proof,now): return proof,'external_projection',dict(status='ok',reason='verified_external_projection')
+        local=local_proof(bundle,now,reader)
+        obs=local['observation']
+        return local,'local_journal_'+obs['transport'],dict(status='ok',reason='verified_journal_snapshot',**{k:v for k,v in obs.items() if not k.endswith('_sha256')})
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,UnicodeError,http.client.HTTPException) as exc:
+        reason=str(exc)
+        # Never publish exception text from sockets or HTTP responses.
+        if not (type(exc) is ValueError and reason.isascii() and reason.startswith(('journal_','collector_','supervisor_')) and reason.replace('_','').isalnum() and len(reason)<=80): reason=type(exc).__name__
+        return proof,'coverage_unconfirmed',dict(status='hold',reason=reason)
+
 
 def private_db(directory):
     directory=Path(directory)
@@ -633,9 +707,10 @@ def main():
     try:
         need(len(sys.argv)==5,'argument_count')
         c,l,n,proof=(decode(x) for x in sys.argv[1:])
-        proof,transport=auto_proof(c,proof,now)
+        proof,transport,supervisor_check=auto_proof(c,proof,now)
         items=[];out=evaluate(c,l,n,proof,now,archive_item=items)
         out['supervisor_transport']=transport if out.get('supervisor_coverage_confirmed') is True else 'coverage_unconfirmed'
+        out['supervisor_check']=supervisor_check
         out['thermal_hour_archive']=archive_hour(out,items[0] if items else None,c,l,n,proof,now)
     except (ValueError,TypeError,KeyError,AttributeError,OverflowError):out=dict(version=VERSION,revision=REVISION,**PASSIVE,status='hold',reason='input_decode_failed',as_of=now)
     print(json.dumps(out,ensure_ascii=True,separators=(',',':'),allow_nan=False))
